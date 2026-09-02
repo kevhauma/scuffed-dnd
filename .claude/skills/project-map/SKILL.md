@@ -64,9 +64,27 @@ per-mode navigation; `useAppMode` keeps `useUIStore.mode` in step with the route
 `/config/*` to `/play` while in play mode** (Req 19.6 — see TICKET-NAV-01 for why a redirect
 rather than a read-only config UI).
 
+**Everything except `/`** (TICKET-NAV-03). `AppFrame`, a local component in `__root.tsx`, reads the
+pathname and renders the landing page **bare** — no beam, no rail, no footer — because it is the one
+screen with no work on it. **Bare is not roomless**: `AppFrame` still supplies `TavernBackdrop` and
+the full-height centring on that path, the way `AppShell` does everywhere else, because the two
+hydration branches render a notice *instead of* the route and a route-owned backdrop would leave them
+on flat timber. The choice sits above those branches, so a storage failure on `/` does not put the
+beam back either.
+
+**What the rail offers lives in `components/shared/appNav.ts`, not in `AppShell`** (TICKET-NAV-03):
+`configNavFor(hasRuleset)` returns `Rulesets` + `Dashboard` alone with nothing open, and those plus
+the fourteen gated sections once a ruleset is. `AppShell` supplies the answer from
+`useConfigStore((state) => state.config?.name ?? null)` — **store state, never the URL** — and names
+the open ruleset above the tabs. `PLAY_NAV` is Characters + Games and is **not** gated: a session is
+not a ruleset (D6), and creating a character is an action on the Characters page rather than a tab.
+The three arrays are `as const satisfies readonly NavItem[]` and the rail is typed `NavEntry`, never
+`NavItem`: annotating them `readonly NavItem[]` widens `to` to `string`, which silently switches off
+TanStack's route-path check at `<Link to={item.to}>` — `appNav.test.ts` scans the source for it.
+
 | Route | File | State |
 |---|---|---|
-| `/` | `routes/index.tsx` | landing page, feature overview |
+| `/` | `routes/index.tsx` | landing page, feature overview. **The one route outside `AppShell`** (TICKET-NAV-03) — no beam, rail or footer. The route is content only; `AppFrame` supplies the backdrop and the full-height centring, because the two hydration branches render *instead of* this route and need the same room |
 | `/rulesets` | `routes/rulesets.tsx` | `RulesetsPanel` (components/rulesets/) — **Configuration mode's entry point** since TICKET-RUL-01: the two homes a ruleset can live in, *this browser* and *your account*, never merged (v3 Req 36.8). **Deliberately not protected** — signed out it is the local row plus a sign-in prompt (v3 Req 36.1) |
 | `/config` | `routes/config/index.tsx` | `ConfigDashboard` (components/config/dashboard/) — validation status, the "Validate Configuration" action, the `ConfigTransferPanel` (rename/export/import), and a card index of the `/config/*` sections below |
 | `/config/skills` | `routes/config/skills.tsx` | `SkillsPanel` alone (main skills merged into stats — TICKET-STAT-01; the speciality panel became the weighted `SkillsPanel` — TICKET-SKL-02; the combat panel moved to `/config/rolls` as roll definitions — TICKET-ROLL-06) |
@@ -83,7 +101,7 @@ rather than a read-only config UI).
 | `/config/constants` | `routes/config/constants.tsx` | `ConstantsConfigPanel` — named tunables (`const.*`), each card listing the formulas that name it |
 | `/config/curves` | `routes/config/curves.tsx` | `CurvesConfigPanel` — progressions as editable tables (`curve.*(x)`), with per-cell override highlighting and a regenerate action (TICKET-CRV-03) |
 | `/play` | `routes/play/index.tsx` | `CharacterList` — the play-mode entry point |
-| `/play/create` | `routes/play/create.tsx` | `CharacterCreationWizard` — the five-step wizard |
+| `/play/create` | `routes/play/create.tsx` | `CharacterCreationWizard` — the five-step wizard. **Reached from the Characters page, not from the rail** (TICKET-NAV-03): creating is an action, not a destination, so it is offered in that page's header and from its empty state. The route itself is unchanged and still resolves by URL |
 | `/play/character/$id` | `routes/play/character.$id.tsx` | `CharacterSheet` — takes the route param as `characterId`. **Serves both homes since TICKET-PLY-01**: a character in this browser, or one at a game session, which `useOpenTableCharacter` reads from the server along with its table's Snapshot. Deliberately **not** protected — the local half is play mode, and the server refuses the read anyway |
 | `/signin` | `routes/signin.tsx` | `AuthForm` in sign-in mode (TICKET-AUTH-01). A page rather than a dialog because TICKET-AUTH-03 sends an unauthenticated visitor here and returns them |
 | `/signup` | `routes/signup.tsx` | `AuthForm` in sign-up mode — carries the "there is no password reset" warning (v3 Req 30.10). **Honours `?redirect=` since TICKET-GAM-02**, which it never did: an invitee without an account is the common case for an invitation, and they used to create one and land on the home page with the invitation gone |
@@ -1548,7 +1566,9 @@ carries) and cannot be out of order (sorted by **`seq`**, the log's own order ra
 network's).
 
 **`shared/`** — cross-mode components and hooks, barrelled by `shared/index.ts`:
-`AppShell.tsx` (the medieval frame + mode switcher + per-mode nav), `useAppMode.ts` (route↔mode
+`AppShell.tsx` (the medieval frame + mode switcher + per-mode nav), `appNav.ts` (**what** that nav
+offers — `configNavFor(hasRuleset)` and `PLAY_NAV`, held apart from how the rail looks so the gate is
+testable without rendering one; TICKET-NAV-03), `useAppMode.ts` (route↔mode
 sync and the play-mode config lock), `useAppHydration.ts` (the app-wide LocalStorage restore,
 called only by `RootLayout`), `StorageNotice.tsx` (the storage-unavailable message it drives) and
 `IncompatibleDataNotice.tsx` (the pre-v2-data refusal, with the backup offer and the two-step

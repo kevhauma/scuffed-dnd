@@ -12,57 +12,27 @@
  *
  * Layout lives here; the primitives supply the styling.
  *
+ * **The configuration rail is nested under an open ruleset** (TICKET-NAV-03, v4.1 D5). What it
+ * offers comes from [`appNav`](./appNav.ts) and the gate is driven by `useConfigStore` — **the store,
+ * never the current URL**, because what is open is a fact about the app rather than about where the
+ * User happens to be standing. Signed out is the same path: a LocalStorage ruleset is an open
+ * ruleset, so nothing here branches on which home it lives in (D6).
+ *
  * **Validates: Requirements 19.1, 19.2, 19.3, 19.4, 19.5, 21.4, 21.5, 22.1-22.6**
  */
 
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { useConfigStore } from '../../stores/configStore';
 import { AccountBadge } from '../auth/AccountBadge';
 import { Button } from '../ui/Button/Button';
 import { Divider } from '../ui/Divider/Divider';
 import { Ornament } from '../ui/Ornament/Ornament';
 import { Text } from '../ui/Text/Text';
+import { configNavFor, type NavEntry, PLAY_NAV } from './appNav';
 import { TavernBackdrop } from './TavernBackdrop';
 import { TavernSign } from './TavernSign';
 import { useAppMode } from './useAppMode';
-
-/** Sections reachable in configuration mode (Requirement 19.4) */
-const CONFIG_NAV = [
-  // First, because it is the mode's entry point since TICKET-RUL-01: which ruleset you are editing
-  // is a question that comes before every section below it
-  { to: '/rulesets', label: 'Rulesets' },
-  { to: '/config', label: 'Dashboard' },
-  { to: '/config/skills', label: 'Skills' },
-  { to: '/config/stats', label: 'Stats' },
-  { to: '/config/materials', label: 'Materials' },
-  // Beside Materials, because they are the two ingredients a composed item is made of
-  // (v4 systems/10, systems/12)
-  { to: '/config/inlays', label: 'Inlays' },
-  { to: '/config/items', label: 'Items' },
-  { to: '/config/equipment', label: 'Equipment' },
-  { to: '/config/races', label: 'Races' },
-  { to: '/config/archetypes', label: 'Archetypes' },
-  { to: '/config/rolls', label: 'Rolls' },
-  // After Rolls rather than beside Items: a spell is what a caster *does*, not something carried
-  // (v4 systems/13)
-  { to: '/config/spells', label: 'Spells' },
-  // Beside Spells because it is the other catalog of *things a character has rather than carries*
-  // — and, like Spells, nothing about it is wired into races or items yet (v4 systems/14, D5)
-  { to: '/config/passives', label: 'Passives' },
-  { to: '/config/currency', label: 'Currency' },
-  { to: '/config/constants', label: 'Constants' },
-  { to: '/config/curves', label: 'Curves' },
-] as const;
-
-/** Screens reachable in play mode (Requirement 19.5) */
-const PLAY_NAV = [
-  { to: '/play', label: 'Characters' },
-  { to: '/play/create', label: 'New Character' },
-  // Play mode rather than configuration mode, because a game session is where you *play* — and it
-  // sits after the two local entries deliberately: signed out those still work completely and this
-  // one asks for an account (D6, TICKET-GAM-02)
-  { to: '/sessions', label: 'Games' },
-] as const;
 
 /**
  * A nav item is a wooden tab in the rail, and the current one is a parchment tab pulled forward
@@ -105,7 +75,15 @@ export interface AppShellProps {
 export function AppShell({ children }: AppShellProps) {
   const { mode, switchMode } = useAppMode();
 
-  const navItems = mode === 'play' ? PLAY_NAV : CONFIG_NAV;
+  // The name rather than the document: the rail renders one string, and subscribing to the whole
+  // `Configuration` would re-render the frame on every edit made inside it
+  const openRulesetName = useConfigStore((state) => state.config?.name ?? null);
+
+  const hasRuleset = openRulesetName !== null;
+  const configNav = configNavFor(hasRuleset);
+  // `NavEntry`, not `NavItem`: the literal `to` has to survive to the `Link` below or the route-tree
+  // check goes quiet — `appNav.ts` has the reasoning
+  const navItems: readonly NavEntry[] = mode === 'play' ? PLAY_NAV : configNav;
 
   return (
     <div className="relative flex min-h-screen flex-col">
@@ -156,6 +134,15 @@ export function AppShell({ children }: AppShellProps) {
           className="border-t border-oak-900/80 bg-oak-900/50"
         >
           <div className="mx-auto max-w-7xl px-4 pt-2 sm:px-6 lg:px-8">
+            {/* Which ruleset the sections below belong to, answerable without leaving the page
+                (TICKET-NAV-03). Above the tabs rather than beside them: it labels the whole rail,
+                and on the same row it would compete with sixteen tabs for the fold. */}
+            {mode === 'config' && openRulesetName !== null && (
+              <Text variant="caption" as="p" inverse className="mb-1">
+                Editing {openRulesetName}
+              </Text>
+            )}
+
             <div className="flex flex-wrap gap-1">
               {navItems.map((item) => (
                 <Link

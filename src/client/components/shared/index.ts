@@ -6,6 +6,7 @@
 
 export * from './AppShell';
 export * from './affinityGroups';
+export * from './appNav';
 export * from './equipmentGrid';
 export * from './IncompatibleDataNotice';
 export * from './labelledGroups';

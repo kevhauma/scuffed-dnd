@@ -36,6 +36,19 @@ describe('/', () => {
     expect(screen.getByRole('link', { name: 'Play Now' }).getAttribute('href')).toBe('/play');
   });
 
+  it('should be content only, leaving the room to the frame', () => {
+    // TICKET-NAV-03: `/` lost the beam, but not the timber wall — `AppFrame` supplies the backdrop
+    // and the full-height centring for the bare path, because the notice branches that render
+    // *instead of* this component need them too. `__root.test.tsx` owns that assertion; this one
+    // pins the other half, that the page did not grow a second copy of the room.
+    const { container } = render(<Home />);
+
+    const svgTitles = container.querySelectorAll('title');
+    const named = [...svgTitles].map((node) => node.textContent);
+    expect(named).not.toContain('Candlelit timber wall');
+    expect(source).not.toMatch(/min-h-screen/);
+  });
+
   it('should describe what each mode does', () => {
     render(<Home />);
 

@@ -1,8 +1,9 @@
 # Test Status
 
-_Last verified: 2026-09-02 (`npx vitest run`) at **TICKET-POL-03 — deployment shape: build,
-environment, data directory, backup**, the current count-setter at **4348** across 263 files. The
+_Last verified: 2026-09-02 (`npx vitest run`) at **TICKET-NAV-03 — nested navigation, and a landing
+page with no frame**, the current count-setter at **4369** across 264 files. The
 checkpoints before it were
+**TICKET-POL-03 — deployment shape: build, environment, data directory, backup** at 4348,
 **TICKET-DM-04 — the session roster with quick actions** at 4245 (and 4289 once LIVE-04 landed),
 **TICKET-LIVE-03 — presence, reconnect and replay** at 4183,
 **TICKET-LIVE-02 — Event fan-out and client reconciliation** at 4092,
@@ -62,12 +63,12 @@ CR-08, CR-20) at 1674._
 
 ## Summary
 
-- **Total tests**: 4348
-- **Passing**: 4348 (100%)
+- **Total tests**: 4369
+- **Passing**: 4369 (100%)
 - **Skipped**: 0
 - **Failing**: 0
 
-Split across **263 files**: `server` in node, everything else in happy-dom.
+Split across **264 files**: `server` in node, everything else in happy-dom.
 
 > **This block had gone three checkpoints stale** (it read 3863 / 232 files, last true at DM-03)
 > and was corrected at LIVE-01. A summary that disagrees with the header of the very file whose job
@@ -314,6 +315,43 @@ Split across **263 files**: `server` in node, everything else in happy-dom.
 > gap is not a regression — nothing was failing at either number — it is a checkpoint that was
 > written from a partial run. PLY-01's delta is stated against the measured 2827, and the rule this
 > corrects is worth writing down: **re-measure the baseline, don't quote the last row.**
+
+## TICKET-NAV-03 — +21 tests, +1 file (4348 → 4369), and a rail that follows the store
+
+**One new file, `components/shared/appNav.test.ts` (+7)**, and it is new because the ticket moved a
+decision out of a component: which tabs the configuration rail offers is now `configNavFor(hasRuleset)`
+in `appNav.ts`, so *what is reachable* is testable without rendering a beam, a router or a store. The
+other fourteen are spread over four existing files — `AppShell.test.tsx` (+7: the cold rail, the
+reveal and re-hide as a ruleset opens and closes, the store-not-the-URL case, the ruleset name and its
+play-mode absence, and the beam's sign text), `__root.test.tsx` (+5: `/` bare, `/` roomed, every other
+route framed, and both hydration branches staying bare *and* roomed on `/`), `index.test.tsx` (+1: the
+landing page being content only) and `CharacterList.test.tsx` (+1: creation offered with a list, not
+only from the empty state).
+
+**One of `appNav.test.ts`'s seven is a source scan, and it guards a type through text because the
+failure mode is silence.** The review of this ticket caught the split having quietly disabled
+TanStack's route-path check: `const NAV: readonly NavItem[] = [...]` widens `to` to `string`, and
+`RelativeToPathAutoComplete` short-circuits on `string extends TTo`, so `<Link to={item.to}>` stops
+being compared against the route tree and a typo'd `/config/curvs` compiles into a dead tab. The fix
+is `as const satisfies readonly NavItem[]` plus a `NavEntry` return type that carries the literals to
+the call site; **it was proved by typo'ing a path and watching `tsc` fail at `AppShell.tsx:150`**, and
+the scan exists so the next annotation cannot switch it off again without a red test. The general
+lesson is worth more than the case: **a constraint that a type expresses can be removed by a widening
+that compiles**, and only a test that reads the declaration catches it.
+
+**The beam's sign text had no test until now**, which the POL-04 reviewer flagged: the most visible
+surface of the rename was guarded by nothing. It arrives here rather than as a follow-up because
+AC5 has to prove `/` carries *no* beam, and the honest marker for a beam's absence is the sign — so
+the negative needed a positive counterpart in the same pass.
+
+**Four assertions in `__root.test.tsx` are about a branch rather than a route**, and that is
+deliberate: the frame is chosen by `AppFrame` from the pathname, above the three hydration branches,
+so a storage failure on `/` must not put a beam back on the one page that must not have one. A test
+that only checked the happy path would have passed on an implementation that framed the notice — and
+the review found the mirror-image bug in the first draft, where the *route* owned the backdrop: on
+`/`, both notice branches render **instead of** `routes/index.tsx`, so a card floated on flat timber
+with no room, no beam and no way out. The frame owns the scenery on both sides now, exactly as
+`AppShell` does elsewhere, and the two new cases are the ones that would have caught it.
 
 ## TICKET-POL-03 — +59 tests, +5 files (4289 → 4348), and the first suite that runs a listener
 
@@ -3572,6 +3610,8 @@ cools off keeps its row with the ticket that cooled it, so the direction of trav
 
 | File | Hotspot score | First flagged by | Latest | Status |
 | --- | --- | --- | --- | --- |
+| `src/client/components/shared/AppShell.test.tsx` | 6.4 | TICKET-NAV-03's run | 3 commits, 190 added / 0 deleted, 0.13 density, 0 fan-in | ▲ **Accelerating — TICKET-NAV-03** (5.9 before this ticket's review, **6.4** after it: the `act()` wrappers the review asked for cost 0.01 density and no new case, which is the cheapest kind of movement this table records). A first row, and the number to notice is **0 lines deleted across three commits**: this file has only ever grown, and NAV-03 added seven cases to it. The growth is legitimate — the rail gained a *state* it never had, so the cases that exist are cold/warm pairs rather than variations on one setup — but the shape to watch is that every case still renders the whole shell to ask about one string in it. **The trigger for the next ticket: if it needs a third axis** (a rail that varies by mode *and* ruleset *and* something else), split the mode cases from the ruleset ones before adding, rather than after. The gate's own logic is already out in `appNav.test.ts`, which is why this file did not grow further than it did |
+| `src/client/components/play/characters/CharacterList.test.tsx` | 4.5 | TICKET-NAV-03's run | 3 commits, 223 added / 3 deleted, 0.09 density, 0 fan-in | ▲ **Accelerating — TICKET-NAV-03**. **The smallest possible visit — one case, eight lines — and it is here because the rule is over every touched file that comes back Accelerating, test files included.** The case exists because a *different* file changed: `New Character` left the rail, so this page became the only way to the wizard, and the header button that had been asserted nowhere is now load-bearing. That is the row's reading rather than a complaint about the file: **a page picks up a test obligation when something elsewhere stops duplicating it.** Nothing to split yet at 0.09 density; what would earn a real tag is a ticket that has to reshape `createConfig` / `createCharacter` rather than add an `it` beside them |
 | `architecture/boundaries.test.ts` | 18.4 | TICKET-AUTH-01's run | 4 commits, 318 churn, 0.18 density | ▼ Cooling — **cooled by TICKET-GAM-03** (18.4 at AUTH-01, 18.6 now, velocity ▼). The score edged *up* 0.2 while the velocity turned: GAM-03 added one `it` for `the-server-sends-no-mail` and changed no harness, which is exactly the shape the row was watching for |
 | `vitest.setup.ts` | 8.2 | TICKET-AUTH-01's run | 3 commits, 35 churn, 0.08 density | ▲ **Accelerating** |
 | `src/server/http/apiRouter.test.ts` | 23.9 | TICKET-AUTH-01's run | 4 commits, 134 churn, 0.16 density | ─ Stable |

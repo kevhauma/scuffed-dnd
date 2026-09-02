@@ -392,6 +392,13 @@ carrying a user story, the as-is / to-be, and acceptance criteria.
   to defer those checks) — see "What is not done" in
   [overview.md](docs/v1.0_foundation/overview.md). Don't mistake the ticked lines for "verified
   in a browser".
+- **`useConfigStore.config` is `null` on the first paint even when this browser holds a ruleset.**
+  Hydration happens in `RootLayout`'s effect (`useAppHydration`), so the very first render — and every
+  server-rendered one — sees an empty store. Anything that *reads* that state renders its cold form for
+  a frame and then corrects itself, which is why the nav rail (TICKET-NAV-03) briefly shows its
+  ruleset-free tabs on a hard reload. **Never hang a redirect off it**: `if (!config) navigate(…)`
+  bounces a User off their own bookmark before their ruleset has loaded. Render the cold state
+  instead, and let hydration replace it.
 - **Two validators, not one**: `services/importExport.ts`'s `validateConfigurationShape` checks
   the *structure* of untrusted imported JSON; `engine/validator.ts`'s `validateConfiguration`
   checks the *referential integrity* of a loaded config. They are complementary, not

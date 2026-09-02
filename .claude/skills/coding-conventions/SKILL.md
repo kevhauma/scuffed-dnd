@@ -115,6 +115,16 @@ fixtures and tests. Three things follow, and they are the reason for the rule:
   [importExport.ts](../../../src/shared/services/importExport.ts) is that pattern already.
 - Grepping the constant finds every use; grepping a bare literal finds every *coincidence*.
 
+**Constrain a literal array with `satisfies`, never with an annotation** (TICKET-NAV-03).
+`const NAV: readonly NavItem[] = [{ to: '/config/skills', … }]` checks the shape and **throws the
+literals away** — `to` widens to `string`. That is not merely a lost autocomplete: TanStack's
+`<Link to={…}>` constraint short-circuits on `string extends TTo`, so a widened `to` switches the
+route-tree check off entirely and `/config/curvs` compiles into a dead tab. Write
+`] as const satisfies readonly NavItem[]` and derive what leaves the module from the arrays
+(`type NavEntry = (typeof A | typeof B)[number]`), so the shape is enforced *and* the literals reach
+the call site. The same trap is waiting anywhere a literal is load-bearing downstream — route paths,
+storage keys, query keys — and it is invisible: the widened version compiles and passes.
+
 Two things stay unions. A union of **non-string members or object shapes** is a discriminated
 union and is already the right tool (`FormulaAST`, `NumericEntry`). And a **base component's own
 variant prop** may stay inline (`size?: 'sm' | 'md'`) — its `.style.ts` map is the const object

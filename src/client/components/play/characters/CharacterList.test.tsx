@@ -150,6 +150,20 @@ describe('CharacterList', () => {
     expect(screen.queryByText(/gone/)).toBeNull();
   });
 
+  it('should offer creation with characters already present', () => {
+    // The rail stopped carrying `New Character` in TICKET-NAV-03, so this page is now the only
+    // way to one — with a list as well as without
+    const character = createCharacter();
+    useCharacterStore.setState({ characters: [character] });
+
+    render(<CharacterList />);
+
+    const emptyState = screen.queryByText('No Characters Yet');
+    const createButton = screen.getByRole('button', { name: 'Create Character' });
+    expect(emptyState).toBeNull();
+    expect(createButton).toBeDefined();
+  });
+
   it('should show an empty state offering creation when there are no characters', () => {
     render(<CharacterList />);
 

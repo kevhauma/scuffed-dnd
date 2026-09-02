@@ -300,9 +300,20 @@ The original criteria, for the record:
 1. THE Application SHALL provide a configuration mode for Users
 2. THE Application SHALL provide a play mode for Players
 3. THE Application SHALL allow switching between configuration and play modes
-4. WHEN in configuration mode, THE Application SHALL display all configuration tools
+4. WHEN in configuration mode **with a Configuration open**, THE Application SHALL display all
+   configuration tools; WHEN no Configuration is open, THE Application SHALL display only the tools
+   that function without one
 5. WHEN in play mode, THE Application SHALL display character management and gameplay tools
 6. THE Application SHALL prevent Players from modifying Configuration in play mode
+
+> **19.4 amended 2026-09-02 by [TICKET-NAV-03](../v4.1_feedback/tickets/TICKET-NAV-03-nested-navigation.md)
+> ([v4.1 D5](../v4.1_feedback/overview.md#d5--navigation-is-nested-and-the-landing-page-is-bare-user)).**
+> It previously read *"WHEN in configuration mode, THE Application SHALL display all configuration
+> tools"*, unconditionally. Fourteen of the sixteen configuration sections cannot function without a
+> Configuration and each answers with the no-configuration notice, so offering them from a cold start
+> displayed fourteen tools that were not tools yet. The requirement is narrowed rather than the code
+> left disagreeing with it: which tools function without one is the code's answer (`appNav.ts`), and
+> today that is the ruleset list and the dashboard.
 
 ### Requirement 20: No Hardcoded Data
 

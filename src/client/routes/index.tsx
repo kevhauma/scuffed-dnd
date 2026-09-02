@@ -3,6 +3,13 @@
  *
  * The way into both modes.
  *
+ * **This page renders outside `AppShell`** (TICKET-NAV-03, v4.1 D5) — no beam, no tab rail, no mode
+ * footer — because it is the one screen with no work on it, and a rail of tabs into work is not what
+ * a welcome should carry. **The room is still not this route's to supply**: `AppFrame` in
+ * [`__root.tsx`](./__root.tsx) mounts the backdrop and the full-height centring for the bare path,
+ * the same way `AppShell` does for every other one, so the notice branches that render *instead of*
+ * this component get the same timber wall. This file is content, and only content.
+ *
  * **Validates: Requirements 19.1, 22.1-22.4**
  */
 
@@ -52,7 +59,9 @@ const MODES = [
 
 export function Home() {
   return (
-    <div className="mx-auto max-w-5xl p-6 sm:p-10">
+    // Width and padding only. The height, the centring and the backdrop belong to `AppFrame`, which
+    // has to supply them for the notice branches too — see this file's header.
+    <div className="mx-auto w-full max-w-5xl p-6 sm:p-10">
       {/*
         The welcome. An oak board with the sign on it and a seal in the corner — the one place in
         the app that is allowed to be purely atmosphere, because it is the only screen with no work

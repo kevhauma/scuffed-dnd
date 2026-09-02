@@ -8,7 +8,7 @@
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const navigate = vi.fn();
@@ -36,9 +36,17 @@ vi.mock('../auth/authClient', () => ({
   },
 }));
 
+import type { Configuration } from '#shared/types/config';
+import { useConfigStore } from '../../stores/configStore';
 import { useUIStore } from '../../stores/uiStore';
 import { AppShell } from './AppShell';
 import { modeForPath } from './useAppMode';
+
+/**
+ * A ruleset being open is the only thing the rail asks about, so this is the smallest document
+ * that answers it — the gate reads `config.name` and nothing else.
+ */
+const openRuleset = (name = 'Ashfall') => ({ name }) as Configuration;
 
 const linkNames = () =>
   screen
@@ -74,6 +82,18 @@ describe('AppShell', () => {
     vi.clearAllMocks();
     pathname = '/config';
     useUIStore.setState({ mode: 'config' });
+    // Open by default: the interesting cold cases say so themselves
+    const ruleset = openRuleset();
+    useConfigStore.setState({ config: ruleset, isLoaded: true });
+  });
+
+  it('should carry the app name on the beam', () => {
+    render(<AppShell>content</AppShell>);
+
+    // The most visible surface of the rename (TICKET-POL-04), and the marker the frameless landing
+    // page is checked against in `__root.test.tsx`
+    const sign = screen.getByText('Scuffed DnD');
+    expect(sign).toBeDefined();
   });
 
   it('should show the configuration navigation in configuration mode, and not the play links', () => {
@@ -89,7 +109,76 @@ describe('AppShell', () => {
     // Retired by TICKET-ARC-03 — the archetype replaced it
     expect(names).not.toContain('Focus Stat');
     expect(names).not.toContain('Characters');
-    expect(names).not.toContain('New Character');
+  });
+
+  it('should offer only the ruleset-free entries when no ruleset is open', () => {
+    useConfigStore.setState({ config: null, isLoaded: true });
+
+    render(<AppShell>content</AppShell>);
+
+    const names = linkNames();
+    // Rulesets is the way out of the cold start, and the dashboard's cold state is an
+    // initialize call to action rather than the no-configuration notice (TICKET-NAV-03)
+    expect(names).toContain('Rulesets');
+    expect(names).toContain('Dashboard');
+    expect(names).not.toContain('Skills');
+    expect(names).not.toContain('Materials');
+    expect(names).not.toContain('Curves');
+  });
+
+  it('should reveal the sections when a ruleset opens and hide them again when it closes', () => {
+    useConfigStore.setState({ config: null, isLoaded: true });
+
+    const view = render(<AppShell>content</AppShell>);
+
+    const cold = linkNames();
+    expect(cold).not.toContain('Skills');
+
+    // `act` because the store update is what re-renders the shell — outside it React warns, and a
+    // warning on a green suite is noise the next reader has to re-diagnose
+    const ruleset = openRuleset();
+    act(() => useConfigStore.setState({ config: ruleset }));
+    view.rerender(<AppShell>content</AppShell>);
+
+    const warm = linkNames();
+    expect(warm).toContain('Skills');
+
+    act(() => useConfigStore.setState({ config: null }));
+    view.rerender(<AppShell>content</AppShell>);
+
+    const closed = linkNames();
+    expect(closed).not.toContain('Skills');
+  });
+
+  it('should follow the store rather than the URL, so a config path alone unlocks nothing', () => {
+    // Standing on `/config/skills` with nothing open is exactly the cold start the gate is for
+    pathname = '/config/skills';
+    useConfigStore.setState({ config: null, isLoaded: true });
+
+    render(<AppShell>content</AppShell>);
+
+    const names = linkNames();
+    expect(names).not.toContain('Skills');
+  });
+
+  it('should name the open ruleset, so the sections have an answerable owner', () => {
+    const ruleset = openRuleset('Ashfall');
+    useConfigStore.setState({ config: ruleset, isLoaded: true });
+
+    render(<AppShell>content</AppShell>);
+
+    const label = screen.getByText('Editing Ashfall');
+    expect(label).toBeDefined();
+  });
+
+  it('should not name a ruleset in play mode, where the rail belongs to no ruleset', () => {
+    pathname = '/play';
+    useUIStore.setState({ mode: 'play' });
+
+    render(<AppShell>content</AppShell>);
+
+    const label = screen.queryByText(/^Editing /);
+    expect(label).toBeNull();
   });
 
   it('should show the play navigation in play mode, and not the config links', () => {
@@ -100,9 +189,24 @@ describe('AppShell', () => {
 
     const names = linkNames();
     expect(names).toContain('Characters');
-    expect(names).toContain('New Character');
+    // A session asks for an account and is deliberately outside the ruleset gate (D6)
+    expect(names).toContain('Games');
+    // Left the rail in TICKET-NAV-03: creating a character is an action on the Characters page
+    expect(names).not.toContain('New Character');
     expect(names).not.toContain('Skills');
     expect(names).not.toContain('Materials');
+  });
+
+  it('should keep the play rail whole with no ruleset open, since a session is not a ruleset', () => {
+    pathname = '/play';
+    useUIStore.setState({ mode: 'play' });
+    useConfigStore.setState({ config: null, isLoaded: true });
+
+    render(<AppShell>content</AppShell>);
+
+    const names = linkNames();
+    expect(names).toContain('Characters');
+    expect(names).toContain('Games');
   });
 
   it('should set the mode and navigate when the switcher is used', () => {
