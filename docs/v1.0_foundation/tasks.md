@@ -1,4 +1,4 @@
-# Implementation Plan: Custom DnD Builder
+# Implementation Plan: Scuffed DnD
 
 > **Historical plan — not the working checklist.** Tasks 1–11 were built from this plan before the
 > ticket workflow existed, and commit messages plus code comments reference these task numbers, so

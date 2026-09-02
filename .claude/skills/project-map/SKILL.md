@@ -1,6 +1,6 @@
 ---
 name: project-map
-description: Map of the Custom DnD Builder codebase — which route, store, engine module, service, or component lives where. Use to locate code before searching the codebase manually.
+description: Map of the Scuffed DnD codebase — which route, store, engine module, service, or component lives where. Use to locate code before searching the codebase manually.
 ---
 
 # Project Map

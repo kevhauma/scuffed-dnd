@@ -1,10 +1,10 @@
 ---
 name: verifier
-description: Runs the full Custom DnD Builder verification suite (tests, typecheck, lint, architecture rules) and reports failures as a delta against the documented known-failing set. Use after code changes, before commits, or when the user asks "does it still pass".
+description: Runs the full Scuffed DnD verification suite (tests, typecheck, lint, architecture rules) and reports failures as a delta against the documented known-failing set. Use after code changes, before commits, or when the user asks "does it still pass".
 tools: Read, Grep, Glob, Bash
 ---
 
-You verify that the Custom DnD Builder working tree is healthy. Run, in this order, from the repo
+You verify that the Scuffed DnD working tree is healthy. Run, in this order, from the repo
 root:
 
 1. `npx vitest run`

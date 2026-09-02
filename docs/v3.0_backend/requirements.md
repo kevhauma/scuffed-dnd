@@ -2,7 +2,7 @@
 
 ## Introduction
 
-This document specifies requirements for giving Custom DnD Builder a **backend**. Through v2.0 the
+This document specifies requirements for giving Scuffed DnD a **backend**. Through v2.0 the
 app was browser-only: one ruleset, one browser, LocalStorage, no accounts. v3.0 adds accounts,
 server-owned rulesets, multi-player **game sessions** with a Dungeon Master, and live updates over
 WebSockets, backed by SQLite.

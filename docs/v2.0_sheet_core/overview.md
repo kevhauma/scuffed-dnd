@@ -1,4 +1,4 @@
-# Custom DnD Builder — v2.0 Sheet Core (Overview)
+# Scuffed DnD — v2.0 Sheet Core (Overview)
 
 The second milestone: rework the app's core model so it matches what the source spreadsheet
 actually does, as reverse-engineered in [`docs/excel export summary/`](../excel%20export%20summary/ttrpg-app-spec.md).

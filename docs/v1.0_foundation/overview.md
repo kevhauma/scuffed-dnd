@@ -1,4 +1,4 @@
-# Custom DnD Builder — v1.0 Foundation (Overview)
+# Scuffed DnD — v1.0 Foundation (Overview)
 
 The first and (so far) only milestone: everything needed for a User to define a complete custom
 ruleset and for a Player to build and play a character on it. Requirements live in

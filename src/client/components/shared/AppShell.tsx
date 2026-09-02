@@ -121,7 +121,7 @@ export function AppShell({ children }: AppShellProps) {
           >
             <TavernSign className="h-12 w-14 shrink-0" />
             <span className="font-heading text-xl font-semibold tracking-wide text-parchment-50">
-              Custom DnD Builder
+              Scuffed DnD
             </span>
           </Link>
 

@@ -27,7 +27,7 @@ describe('/', () => {
   it('should offer a way into both modes', () => {
     render(<Home />);
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Custom DnD Builder' })).toBeDefined();
+    expect(screen.getByRole('heading', { level: 1, name: 'Scuffed DnD' })).toBeDefined();
     // `/rulesets` rather than `/config` since TICKET-RUL-01: configuration mode's entry point is
     // now *which* ruleset, and both homes are visible there at once (v3 Req 36.8)
     expect(screen.getByRole('link', { name: 'Start Configuring' }).getAttribute('href')).toBe(

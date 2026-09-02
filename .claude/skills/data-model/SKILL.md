@@ -1,6 +1,6 @@
 ---
 name: data-model
-description: Persistence and data-shape reference for Custom DnD Builder — the Configuration and Character types, LocalStorage keys, derived vs. stored values, import/export validation, and the rules for changing a persisted shape. Use when adding or changing an entity, writing a store action, or planning a data migration.
+description: Persistence and data-shape reference for Scuffed DnD — the Configuration and Character types, LocalStorage keys, derived vs. stored values, import/export validation, and the rules for changing a persisted shape. Use when adding or changing an entity, writing a store action, or planning a data migration.
 ---
 
 # Data Model (TypeScript types + LocalStorage)

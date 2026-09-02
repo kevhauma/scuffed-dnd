@@ -1,4 +1,4 @@
-# Onboarding — Custom DnD Builder
+# Onboarding — Scuffed DnD
 
 Welcome! This document gets you from "just cloned the repo" to "confidently shipping a ticket".
 Read it top to bottom once; after that, the [Where knowledge lives](#where-knowledge-lives) table
@@ -8,7 +8,7 @@ tells you which document answers which question, so you never have to re-read ev
 
 ## 1. What is this app, and who is it for?
 
-**Custom DnD Builder** is a React app for people who play tabletop RPGs (like Dungeons & Dragons)
+**Scuffed DnD** is a React app for people who play tabletop RPGs (like Dungeons & Dragons)
 but want to play with **their own homebrew ruleset** instead of an official one. Signed out it is
 browser-only; signed in it has a server, so a table can play together. See *Two modes of
 persistence* below.

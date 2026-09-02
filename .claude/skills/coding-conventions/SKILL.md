@@ -1,6 +1,6 @@
 ---
 name: react-conventions
-description: Component, store, and styling conventions for Custom DnD Builder's React/TypeScript code. Use when writing or reviewing any code in src/.
+description: Component, store, and styling conventions for Scuffed DnD's React/TypeScript code. Use when writing or reviewing any code in src/.
 paths: "**/*.ts,**/*.tsx,**/*.css"
 ---
 

@@ -1,4 +1,4 @@
-# Custom DnD Builder
+# Scuffed DnD
 
 Browser-only React app for building a custom tabletop RPG ruleset (*Configuration mode*) and
 playing characters on it (*Play mode*). **Signed out it is browser-only** — everything lives in

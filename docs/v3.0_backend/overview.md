@@ -1,4 +1,4 @@
-# Custom DnD Builder — v3.0 Backend & Multiplayer (Overview)
+# Scuffed DnD — v3.0 Backend & Multiplayer (Overview)
 
 The third milestone: give the app a **server**. Accounts, server-owned rulesets, multi-player game
 sessions with a Dungeon Master, and live updates over WebSockets, on SQLite.

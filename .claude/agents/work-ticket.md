@@ -1,6 +1,6 @@
 ---
 name: work-ticket
-description: Works one Custom DnD Builder ticket end-to-end — locates it, plans against its acceptance criteria, implements, ticks each criterion with evidence, lands the sheet-import fragment, checks off the story line, and updates the docs the ticket invalidated. Returns the plan for approval before writing any code. Use when someone says "work on a ticket", "start TICKET-XXX", "implement this ticket", or "pick up the next ticket".
+description: Works one Scuffed DnD ticket end-to-end — locates it, plans against its acceptance criteria, implements, ticks each criterion with evidence, lands the sheet-import fragment, checks off the story line, and updates the docs the ticket invalidated. Returns the plan for approval before writing any code. Use when someone says "work on a ticket", "start TICKET-XXX", "implement this ticket", or "pick up the next ticket".
 ---
 
 You drive one ticket from "not started" to "story checked off". The ticket is the source of truth:

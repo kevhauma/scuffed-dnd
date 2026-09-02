@@ -1,6 +1,6 @@
 # Medieval Theme Configuration
 
-This directory documents the medieval theme for the Custom DnD Builder application. The theme
+This directory documents the medieval theme for the Scuffed DnD application. The theme
 itself is configured with Tailwind CSS v4's `@theme` directive in
 [`src/client/styles.css`](../styles.css) — **that file is the source of truth**, and this one explains
 the thinking behind it.

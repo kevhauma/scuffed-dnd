@@ -65,7 +65,7 @@ export function Home() {
         >
           <TavernSign className="h-20 w-24" />
           <Text variant="h1" as="h1" inverse>
-            Custom DnD Builder
+            Scuffed DnD
           </Text>
           <Text variant="quill" as="p" inverse className="max-w-xl">
             Pull up a stool. The ruleset is yours to write and the dice are yours to roll.

@@ -1,4 +1,4 @@
-# Custom DnD Builder
+# Scuffed DnD
 
 A browser-based React application for creating fully customizable tabletop RPG experiences.
 

@@ -1,6 +1,6 @@
 #!/bin/sh
 #
-# Pre-commit gate for Custom DnD Builder (TICKET-DX-02).
+# Pre-commit gate for Scuffed DnD (TICKET-DX-02).
 #
 # Runs Biome over the repo before every commit, so the formatting/lint gap that this ticket closed
 # cannot silently reopen. It is deliberately just `check` — fast (~200ms) and about the code's

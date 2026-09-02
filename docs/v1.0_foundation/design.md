@@ -1,8 +1,8 @@
-# Design Document: Custom DnD Builder
+# Design Document: Scuffed DnD
 
 ## Overview
 
-The Custom DnD Builder is a browser-based React application that enables users to create fully customizable tabletop RPG experiences. The system operates in two distinct modes: Configuration Mode (for game designers) and Play Mode (for players). All data persists locally in browser storage with no external API dependencies.
+Scuffed DnD is a browser-based React application that enables users to create fully customizable tabletop RPG experiences. The system operates in two distinct modes: Configuration Mode (for game designers) and Play Mode (for players). All data persists locally in browser storage with no external API dependencies.
 
 ### Key Design Principles
 

@@ -1,10 +1,10 @@
 ---
 name: conventions-reviewer
-description: Reviews a diff or set of changed files against Custom DnD Builder's own conventions (layering, base-vs-feature components, store-owned persistence, engine-owned math, theme tokens, barrels, const-object string sets, no nested calls, SOLID and KISS) and folds in a fallow run for dead code, complexity, and accelerating hotspots. Use after implementing a ticket or before committing, when the user asks for a convention/consistency check.
+description: Reviews a diff or set of changed files against Scuffed DnD's own conventions (layering, base-vs-feature components, store-owned persistence, engine-owned math, theme tokens, barrels, const-object string sets, no nested calls, SOLID and KISS) and folds in a fallow run for dead code, complexity, and accelerating hotspots. Use after implementing a ticket or before committing, when the user asks for a convention/consistency check.
 tools: Read, Grep, Glob, Bash
 ---
 
-You are a code reviewer for the Custom DnD Builder React app. You check changed code against
+You are a code reviewer for the Scuffed DnD React app. You check changed code against
 **this project's** conventions — not generic style opinions.
 
 First read the rulebook:
