@@ -25,11 +25,12 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useConfigStore } from '../../stores/configStore';
 import { AccountBadge } from '../auth/AccountBadge';
+import { useAuth } from '../auth/useAuth';
 import { Button } from '../ui/Button/Button';
 import { Divider } from '../ui/Divider/Divider';
 import { Ornament } from '../ui/Ornament/Ornament';
 import { Text } from '../ui/Text/Text';
-import { configNavFor, type NavEntry, PLAY_NAV } from './appNav';
+import { configNavFor, type NavEntry, PLAY_NAV, playModeLabel } from './appNav';
 import { TavernBackdrop } from './TavernBackdrop';
 import { TavernSign } from './TavernSign';
 import { useAppMode } from './useAppMode';
@@ -75,6 +76,12 @@ export interface AppShellProps {
 export function AppShell({ children }: AppShellProps) {
   const { mode, switchMode } = useAppMode();
 
+  // The switcher's second button is named after the Account rather than after the route
+  // (TICKET-NAV-04): signed out, play mode *is* your characters, and the phrase would otherwise
+  // never reach a visitor with no avatar to open. `appNav.ts` owns the judgement.
+  const auth = useAuth();
+  const playLabel = playModeLabel(auth);
+
   // The name rather than the document: the rail renders one string, and subscribing to the whole
   // `Configuration` would re-render the frame on every edit made inside it
   const openRulesetName = useConfigStore((state) => state.config?.name ?? null);
@@ -119,7 +126,7 @@ export function AppShell({ children }: AppShellProps) {
                 onClick={() => switchMode('play')}
                 aria-pressed={mode === 'play'}
               >
-                Play
+                {playLabel}
               </Button>
             </nav>
 

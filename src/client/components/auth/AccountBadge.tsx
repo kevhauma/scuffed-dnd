@@ -11,15 +11,31 @@
  * from the server yet, and showing *Sign in* during that moment makes the beam flicker for
  * everybody who is already signed in — which reads as having been signed out.
  *
+ * **Signed in it is a circle, not an address** (TICKET-NAV-04,
+ * [v4.1 D8](../../../../docs/v4.1_feedback/overview.md#d8--the-account-badge-is-a-menu-and-play-mode-has-two-destinations-user)):
+ * two letters opening [`Menu`](../ui/Menu/Menu.tsx), with the address, *My Characters* and sign-out
+ * inside it. The address is still on the beam where it counts — in the trigger's accessible name, so
+ * a reader can tell which Account is signed in on a shared machine without opening anything.
+ *
+ * **The menu is UI-02's and stays UI-02's.** No open/close, focus-restore or outside-click code
+ * lives in this folder, which is the whole reason this ticket waited for that one.
+ *
+ * **Its items navigate rather than being links** (TICKET-NAV-04). `Menu` draws its items as buttons
+ * and giving it a link-rendering prop for one caller is against the third-caller rule, so
+ * `/account` and `/play` are reached through `useNavigate`. The cost is real and small: no
+ * middle-click or open-in-new-tab on those two items. `/play` is in the play rail anyway, and
+ * `/account` is a page you visit rather than one you open beside another.
+ *
  * Layout lives here; the primitives supply the styling.
  *
  * **Validates: v3 Req 30.8**
  */
 
-import { Link, useRouter } from '@tanstack/react-router';
+import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
-import { Button } from '../ui/Button/Button';
-import { signInLinkStyles } from './AccountBadge.style';
+import { MENU_ITEM_TONE, Menu, type MenuItem } from '../ui/Menu/Menu';
+import { avatarStyles, signInLinkStyles } from './AccountBadge.style';
+import { accountInitials } from './accountInitials';
 import { authClient } from './authClient';
 import { useAuth } from './useAuth';
 
@@ -27,6 +43,7 @@ export function AccountBadge() {
   const { email, isPending, isSignedIn } = useAuth();
   const [isSigningOut, setIsSigningOut] = useState(false);
   const router = useRouter();
+  const navigate = useNavigate();
 
   if (isPending) return null;
 
@@ -39,6 +56,10 @@ export function AccountBadge() {
   }
 
   async function signOut() {
+    // The menu closes on select and cannot disable an item — `Menu` has no disabled state by
+    // design — so the guard is here: reopening the menu mid-flight must not sign out twice
+    if (isSigningOut) return;
+
     setIsSigningOut(true);
     try {
       await authClient.signOut();
@@ -50,19 +71,31 @@ export function AccountBadge() {
     }
   }
 
+  // Signed in, `useAuth` has an address; the fallback is for the type rather than for a real state
+  const address = email ?? '';
+  const initials = accountInitials(address);
+  const signOutLabel = isSigningOut ? 'Signing out…' : 'Sign out';
+
+  const items: MenuItem[] = [
+    // The address *is* the way to `/account` (TICKET-AUTH-02), as it was on the beam before this
+    // ticket: the linked-identities view is the only account surface there is, and naming the item
+    // "Account" would drop the one fact a shared machine needs from the menu
+    { label: address, onSelect: () => navigate({ to: '/account' }) },
+    { label: 'My Characters', onSelect: () => navigate({ to: '/play' }) },
+    { label: signOutLabel, onSelect: signOut, tone: MENU_ITEM_TONE.DANGER },
+  ];
+
   return (
-    <div className="flex items-center gap-3">
-      {/* The address is the way to `/account` (TICKET-AUTH-02): the linked-identities view is the
-          only account surface there is, and a second control on the beam for it would be a control
-          most visitors never need */}
-      {/* `title` says where the link *goes*, not what it already says — the address is the visible
-          label, so repeating it in a tooltip would carry no information */}
-      <Link to="/account" className={signInLinkStyles} title="Your account">
-        {email}
-      </Link>
-      <Button variant="plaque" onClick={signOut} disabled={isSigningOut}>
-        {isSigningOut ? 'Signing out…' : 'Sign out'}
-      </Button>
-    </div>
+    <Menu
+      label={`Account ${address}`}
+      items={items}
+      triggerContent={
+        // `aria-hidden` because the trigger's name is the `label` above: a reader hears the address,
+        // not "AD"
+        <span className={avatarStyles} aria-hidden="true">
+          {initials}
+        </span>
+      }
+    />
   );
 }

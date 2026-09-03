@@ -83,8 +83,18 @@ rulesets and characters follow me between browsers and devices.
 6. WHEN sign-in fails, THE Server SHALL respond identically for an unknown email and for a wrong
    password
 7. THE Server SHALL rate-limit repeated failed sign-in attempts per email address
-8. THE Client SHALL provide sign-up, sign-in and sign-out surfaces, and SHALL show the signed-in
-   Account's email in the application shell
+8. THE Client SHALL provide sign-up, sign-in and sign-out surfaces, and SHALL make the signed-in
+   Account's email available in the application shell — as the accessible name of the account
+   control, and as a labelled destination within it
+
+   > **Amended 2026-09-03** (TICKET-NAV-04, v4.1
+   > [D8](../v4.1_feedback/overview.md#d8--the-account-badge-is-a-menu-and-play-mode-has-two-destinations-user)).
+   > Previously: *"and SHALL **show** the signed-in Account's email in the application shell"*. The
+   > beam now carries a circle of two letters rather than a spelled-out address, so the literal
+   > wording described an interface the app deliberately no longer has. The address did not
+   > disappear — it is the account control's accessible name, so a screen reader still announces it,
+   > and it is the first item inside the menu. What changed is that a shared screen no longer spells
+   > it out unasked, which is the point of D8.
 9. THE Application SHALL send no email — there is no address verification and no password reset
 10. THE Client SHALL state at sign-up that a password-only Account cannot be recovered if its
     password is lost, and SHALL offer linking a social identity as the recovery path

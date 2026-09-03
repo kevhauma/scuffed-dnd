@@ -14,6 +14,8 @@
  * **Validates: Requirements 19.4, 19.5**
  */
 
+import type { AuthState } from '../auth/useAuth';
+
 /**
  * One tab in the rail
  *
@@ -114,4 +116,33 @@ export function configNavFor(hasRuleset: boolean): readonly NavEntry[] {
   if (!hasRuleset) return RULESET_FREE_NAV;
 
   return [...RULESET_FREE_NAV, ...RULESET_NAV];
+}
+
+/**
+ * What the mode switcher calls play mode (TICKET-NAV-04,
+ * [D8](../../../../docs/v4.1_feedback/overview.md#d8--the-account-badge-is-a-menu-and-play-mode-has-two-destinations-user))
+ *
+ * **Signed out it reads *My Characters***. The phrase lives in the avatar's menu, and signed out
+ * there is no avatar to open it from — so it would never reach a visitor at all. It is also the
+ * accurate name for what the mode holds without an account: `Games` asks for one, so play mode
+ * signed out *is* your characters. Signed in it is *Play* again, because then the mode really does
+ * hold two things.
+ *
+ * **The label follows the Account, never the route**, and both labels go to the same mode: this
+ * renames a destination, it does not add one. `Games` stays in the rail either way — a tab that asks
+ * for an account is not a tab that hides
+ * ([v3 D6](../../../../docs/v3.0_backend/overview.md#d6--local-mode-stays-sign-in-gates-connected-play-only)).
+ *
+ * **While the Account is unknown it reads *Play***, on `AccountBadge`'s reasoning: the first paint
+ * has not heard back from the server, and painting the signed-out label first makes the beam change
+ * its wording under everybody who is already signed in — which reads as having been signed out.
+ *
+ * @param auth Who is signed in, and whether that is known yet
+ * @returns The word on the switcher's second button
+ */
+export function playModeLabel(auth: AuthState): string {
+  if (auth.isPending) return 'Play';
+  if (auth.isSignedIn) return 'Play';
+
+  return 'My Characters';
 }

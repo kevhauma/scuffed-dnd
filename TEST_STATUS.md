@@ -1,8 +1,9 @@
 # Test Status
 
-_Last verified: 2026-09-02 (`npx vitest run`) at **TICKET-UI-02 — card and row actions behind a ⋮
-menu**, the current count-setter at **4386** across 265 files. The
+_Last verified: 2026-09-03 (`npx vitest run`) at **TICKET-NAV-04 — the account badge becomes an
+avatar with a menu**, the current count-setter at **4408** across 266 files. The
 checkpoints before it were
+**TICKET-UI-02 — card and row actions behind a ⋮ menu** at 4386,
 **TICKET-NAV-03 — nested navigation, and a landing page with no frame** at 4369,
 **TICKET-POL-03 — deployment shape: build, environment, data directory, backup** at 4348,
 **TICKET-DM-04 — the session roster with quick actions** at 4245 (and 4289 once LIVE-04 landed),
@@ -64,12 +65,12 @@ CR-08, CR-20) at 1674._
 
 ## Summary
 
-- **Total tests**: 4386
-- **Passing**: 4386 (100%)
+- **Total tests**: 4408
+- **Passing**: 4408 (100%)
 - **Skipped**: 0
 - **Failing**: 0
 
-Split across **265 files**: `server` in node, everything else in happy-dom.
+Split across **266 files**: `server` in node, everything else in happy-dom.
 
 > **This block had gone three checkpoints stale** (it read 3863 / 232 files, last true at DM-03)
 > and was corrected at LIVE-01. A summary that disagrees with the header of the very file whose job
@@ -316,6 +317,41 @@ Split across **265 files**: `server` in node, everything else in happy-dom.
 > gap is not a regression — nothing was failing at either number — it is a checkpoint that was
 > written from a partial run. PLY-01's delta is stated against the measured 2827, and the rule this
 > corrects is worth writing down: **re-measure the baseline, don't quote the last row.**
+
+## TICKET-NAV-04 — +22 tests, +1 file (4386 → 4408), and a pure helper checked by mutation
+
+**One new file, `components/auth/accountInitials.test.ts` (+9)** — the two letters on the account
+avatar, and the reason it is nine cases rather than two is that this is exactly the kind of pure
+function whose edge cases rot silently. The other **+13** are the badge (+4, at 11), `appNav` (+4,
+the new `playModeLabel` and a *no sub-rail* case) and `AppShell` (+5, the three auth states behind
+the mode switcher's label plus a landmark count).
+
+**Every one of the initials cases was verified to be a mutant-killer rather than a decoration.** The
+helper was temporarily replaced with the naive `email.slice(0, 2).toUpperCase()` it exists to avoid,
+and **six of the nine failed** — the one-character local part (`A@`), the punctuated address (`A.`),
+the surrogate pair (half a glyph), the long address, the `ß` case and the degenerate one. The three
+that stayed green are the three that *should* agree with slicing. A long address alone would not have
+distinguished the two, which is why the long case carries a separator: **length is not the property
+under test, and a case that passes against the mutant is a case that tests nothing.**
+
+**`AccountBadge.test.tsx` exercises the real `Menu`, not a mock**, which is the point: the criterion
+it answers is that the badge *reuses* UI-02's popover rather than growing a second one, and a mocked
+menu would leave every case green over a component that no longer opens. The cost is that items only
+exist after the trigger is pressed — the same order a User does it in.
+
+**`libraryConventions.test.ts` fired on this ticket's own prose.** The menu scan is deliberately
+loose and matches `role="menu…` anywhere in a feature file; `AccountBadge`'s new header quoted
+`role="menuitem"` while explaining why its items are buttons. The wording moved, not the regex —
+LIVE-04's rule about structural checks, in a doc comment this time.
+
+**Hotspots: nothing owed.** `fallow health --hotspots --since 6m` still lists
+`src/client/components/shared/AppShell.tsx` at score 12.1, and its trend is **stable** — the ticket
+added six lines and one call to it. `AccountBadge.test.tsx` enters the ranking at 6.4 tagged
+**accelerating**, which is a test file growing with its subject — but fallow's own summary counts
+**0 churn hotspots** overall, so nothing crosses the threshold and no row is owed. (`AppShell.test.tsx`
+is 8.0 and *cooling*.) Stated this way because the first draft said "the other three touched files
+are not hotspots at all", which a re-run contradicts. `fallow audit --base main` introduced no
+complexity finding, no duplication and no dead code.
 
 ## TICKET-UI-02 — +17 tests, +1 file (4369 → 4386), and eighteen menus in place of forty-two buttons
 

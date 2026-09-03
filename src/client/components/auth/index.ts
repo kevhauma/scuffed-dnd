@@ -12,6 +12,7 @@ export * from './AccountBadge';
 export * from './ActiveSessions';
 export * from './AuthAlert';
 export * from './AuthForm';
+export * from './accountInitials';
 export * from './LinkedIdentities';
 export * from './protectedRoutes';
 export * from './providerLabel';

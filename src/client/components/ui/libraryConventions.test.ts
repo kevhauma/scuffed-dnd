@@ -202,6 +202,13 @@ describe('feature components compose the library', () => {
     // eighteen call sites inherit `Menu`'s, and a `role="menu"` written anywhere else inherits
     // nothing. The pattern is loose on purpose — `role='menu'`, `role={MENU}` and `role="menubar"`
     // are the same mistake, and a narrow match would wave all three through.
+    //
+    // **A doc comment is source text too.** This fired on `AccountBadge`'s own header at NAV-04,
+    // which quoted `role="menuitem"` while explaining why its items are buttons. The fix is to
+    // reword the prose, never to narrow this pattern: any refinement that skips comments (requiring
+    // a preceding `<`, ignoring `*`-prefixed lines) buys an evasion path on the real thing, since a
+    // `role="menu"` inside a multi-line JSX attribute list is trivially made to look like the
+    // excluded shape. Same rule as `routeGuards.test.ts` — move the word, don't exempt the module.
     for (const { where, source } of featureSources()) {
       expect(source, `${where} hand-rolls a menu — compose ui/Menu`).not.toMatch(
         /role=['"{]?\s*['"]?menu/

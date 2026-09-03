@@ -322,6 +322,11 @@ Two families of judgement, both concrete here rather than generic.
   one green run and cost the check its meaning. Two callers sharing the builder is a consequence
   here, not the motive; when the third-caller rule and a structural check disagree, the check wins,
   and the docblock says which of the two put the code there.
+  **A doc comment is source text too** (TICKET-NAV-04): `libraryConventions.test.ts`'s deliberately
+  loose menu scan fires on `role="menu…` *anywhere* in a feature file, and `AccountBadge`'s new
+  header tripped it by quoting `role="menuitem"` while explaining why its items are buttons. The
+  prose was reworded, not the regex narrowed — a scan that has to reason about whether a match is
+  inside a comment is a scan with a hole in it.
 - **Name a Kernel rule for what it does to the document, and the action for what the person did.**
   `equipToSlot` is the rule, `equip-item` is the `PLAYER_ACTION` the route and the Event log spell.
   Sharing one spelling across the two makes a duplicate export `fallow` will report and an

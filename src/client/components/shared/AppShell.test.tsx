@@ -27,11 +27,15 @@ vi.mock('@tanstack/react-router', () => ({
   ),
 }));
 
-// The shell carries the account badge, which asks the server who is signed in. Mocked to *signed
-// out* so these cases stay about the shell — `AccountBadge.test.tsx` owns the three auth states.
+// The shell carries the account badge, which asks the server who is signed in. Signed out by
+// default so these cases stay about the shell — `AccountBadge.test.tsx` owns the three auth states.
+// It is a `vi.fn()` rather than a fixed object because the mode switcher's second button is now
+// named after the Account (TICKET-NAV-04), so three of the cases below have to move it.
+const useSession = vi.fn();
+
 vi.mock('../auth/authClient', () => ({
   authClient: {
-    useSession: () => ({ data: null, isPending: false }),
+    useSession: () => useSession(),
     signOut: vi.fn(),
   },
 }));
@@ -47,6 +51,16 @@ import { modeForPath } from './useAppMode';
  * that answers it — the gate reads `config.name` and nothing else.
  */
 const openRuleset = (name = 'Ashfall') => ({ name }) as Configuration;
+
+/** What Better Auth's `useSession` hands back in each of the three states */
+const SESSION = {
+  unknown: { data: null, isPending: true },
+  signedOut: { data: null, isPending: false },
+  signedIn: { data: { user: { email: 'ada@example.com' } }, isPending: false },
+} as const satisfies Record<
+  string,
+  { data: { user: { email: string } } | null; isPending: boolean }
+>;
 
 const linkNames = () =>
   screen
@@ -80,6 +94,7 @@ describe('modeForPath', () => {
 describe('AppShell', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    useSession.mockReturnValue(SESSION.signedOut);
     pathname = '/config';
     useUIStore.setState({ mode: 'config' });
     // Open by default: the interesting cold cases say so themselves
@@ -212,10 +227,72 @@ describe('AppShell', () => {
   it('should set the mode and navigate when the switcher is used', () => {
     render(<AppShell>content</AppShell>);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    // *My Characters* rather than *Play*, because the default mock is signed out (TICKET-NAV-04)
+    const switcher = screen.getByRole('button', { name: 'My Characters' });
+    fireEvent.click(switcher);
 
-    expect(useUIStore.getState().mode).toBe('play');
+    const { mode } = useUIStore.getState();
+    expect(mode).toBe('play');
     expect(navigate).toHaveBeenCalledWith({ to: '/play' });
+  });
+
+  it('should name play mode after the characters page when signed out (TICKET-NAV-04)', () => {
+    render(<AppShell>content</AppShell>);
+
+    // The one difference the signed-out beam carries, and it *names* a destination rather than
+    // removing one — `Games` is still in the rail below (D8, v3 D6)
+    const switcher = screen.getByRole('button', { name: 'My Characters' });
+    const pressed = switcher.getAttribute('aria-pressed');
+    expect(pressed).toBe('false');
+  });
+
+  it('should call play mode Play once an Account is signed in', () => {
+    useSession.mockReturnValue(SESSION.signedIn);
+
+    render(<AppShell>content</AppShell>);
+
+    // Signed in the mode really does hold two things, and the avatar's menu carries the phrase
+    const switcher = screen.getByRole('button', { name: 'Play' });
+    expect(switcher).toBeDefined();
+  });
+
+  it('should not paint the signed-out wording before the answer arrives', () => {
+    useSession.mockReturnValue(SESSION.unknown);
+
+    render(<AppShell>content</AppShell>);
+
+    // `AccountBadge`'s reasoning applied to a word: a label that changes on the first paint reads
+    // to somebody already signed in as having been signed out
+    const switcher = screen.getByRole('button', { name: 'Play' });
+    const signedOutWording = screen.queryByRole('button', { name: 'My Characters' });
+    expect(switcher).toBeDefined();
+    expect(signedOutWording).toBeNull();
+  });
+
+  it('should keep the mode switcher pointed at the same mode under either name', () => {
+    useSession.mockReturnValue(SESSION.signedIn);
+    render(<AppShell>content</AppShell>);
+
+    const switcher = screen.getByRole('button', { name: 'Play' });
+    fireEvent.click(switcher);
+
+    // Renaming a destination is not adding one: both labels switch to the same mode
+    const { mode } = useUIStore.getState();
+    expect(mode).toBe('play');
+    expect(navigate).toHaveBeenCalledWith({ to: '/play' });
+  });
+
+  it('should hang no second rail under the play destinations', () => {
+    pathname = '/play';
+    useUIStore.setState({ mode: 'play' });
+
+    render(<AppShell>content</AppShell>);
+
+    // Two landmarks and no more: the mode switcher and the one rail. A game session is a route
+    // under `/sessions`, not a sub-rail (TICKET-NAV-04, D8)
+    const landmarks = screen.getAllByRole('navigation');
+    const names = landmarks.map((landmark) => landmark.getAttribute('aria-label'));
+    expect(names).toEqual(['Mode', 'Play navigation']);
   });
 
   it('should adopt the mode of the route it was entered on, so store and route agree', () => {

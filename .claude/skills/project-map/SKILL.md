@@ -82,6 +82,13 @@ The three arrays are `as const satisfies readonly NavItem[]` and the rail is typ
 `NavItem`: annotating them `readonly NavItem[]` widens `to` to `string`, which silently switches off
 TanStack's route-path check at `<Link to={item.to}>` — `appNav.test.ts` scans the source for it.
 
+**The mode switcher's second button is named by `playModeLabel(auth)` in the same module**
+(TICKET-NAV-04, D8): *Play* signed in, ***My Characters* signed out** — the phrase lives in the
+avatar's menu, and signed out there is no avatar to open it from. It follows `useAuth`, never the
+route, and while `isPending` it says *Play*, on `AccountBadge`'s reasoning that painting the
+signed-out wording first reads as having been signed out. Both labels switch to the same mode: this
+renames a destination rather than adding one, and `Games` stays in the rail either way.
+
 | Route | File | State |
 |---|---|---|
 | `/` | `routes/index.tsx` | landing page, feature overview. **The one route outside `AppShell`** (TICKET-NAV-03) — no beam, rail or footer. The route is content only; `AppFrame` supplies the backdrop and the full-height centring, because the two hydration branches render *instead of* this route and need the same room |
@@ -1592,8 +1599,9 @@ network's).
 
 **`shared/`** — cross-mode components and hooks, barrelled by `shared/index.ts`:
 `AppShell.tsx` (the medieval frame + mode switcher + per-mode nav), `appNav.ts` (**what** that nav
-offers — `configNavFor(hasRuleset)` and `PLAY_NAV`, held apart from how the rail looks so the gate is
-testable without rendering one; TICKET-NAV-03), `useAppMode.ts` (route↔mode
+offers — `configNavFor(hasRuleset)`, `PLAY_NAV` and `playModeLabel(auth)`, held apart from how the
+rail looks so the gate and the label are testable without rendering one; TICKET-NAV-03,
+TICKET-NAV-04), `useAppMode.ts` (route↔mode
 sync and the play-mode config lock), `useAppHydration.ts` (the app-wide LocalStorage restore,
 called only by `RootLayout`), `StorageNotice.tsx` (the storage-unavailable message it drives) and
 `IncompatibleDataNotice.tsx` (the pre-v2-data refusal, with the backup offer and the two-step
@@ -1619,8 +1627,16 @@ folder in `components/` with **no Zustand store behind it**, deliberately: a sig
 be a second thing to get wrong. `authClient.ts` is Better Auth's browser half (it lives here rather
 than in `services/` because `createAuthClient` makes `useSession` a React hook); `useAuth.ts` wraps
 it — **`isPending` is a real third state and callers must handle it**, or the shell flashes *Sign
-in* at somebody who is already signed in. `AuthForm.tsx` + `useAuthForm.ts` are both surfaces,
-`AccountBadge.tsx` is the beam control, and AUTH-02 adds `useSocialProviders.ts` (asks
+in* at somebody who is already signed in. `AuthForm.tsx` + `useAuthForm.ts` are both surfaces.
+**`AccountBadge.tsx` is the beam control, and since TICKET-NAV-04 it is an avatar over `ui/Menu`**:
+two letters from `accountInitials.ts` (pure, alphanumerics only, code points rather than UTF-16
+units) as the menu's `triggerContent`, with the full address in the trigger's accessible name and as
+the first item, then *My Characters* → `/play` and *Sign out*. **No popover code lives in this
+folder** — that is the whole reason the ticket waited for UI-02. Two consequences worth knowing:
+the items **navigate** rather than being links (a link-rendering prop for one caller is against the
+third-caller rule, so no middle-click on them), and sign-out **guards** rather than disables, since
+`Menu` has no disabled item and closes on select. Signed out and while pending it is unchanged — a
+*Sign in* link, and nothing at all. AUTH-02 adds `useSocialProviders.ts` (asks
 `/api/auth-providers` which buttons are drawable), `SocialSignInButtons.tsx`, `LinkedIdentities.tsx`
 + `useLinkedIdentities.ts`, and `providerLabel.ts` (the display names — the ids themselves are in
 `#shared/types/socialProvider`, because both roots name them). **AUTH-03 adds the protection
