@@ -32,10 +32,12 @@ import {
   focusDials,
 } from '#shared/engine/focusSkills';
 import { racesRequired } from '#shared/engine/races';
-import type {
-  CharacterCreateRequest,
-  CharacterDocument,
-  CharacterListing,
+import {
+  type CharacterCreateRequest,
+  type CharacterDocument,
+  type CharacterListing,
+  type MyCharacterListing,
+  SESSION_STATUS,
 } from '#shared/types/api';
 import type { Configuration } from '#shared/types/config';
 import { findCharacter, insertUnseatedCharacter } from '../../repositories/characterRepository';
@@ -77,9 +79,15 @@ function listAtTable(sessionId: string, as: CallOptions['as']) {
   });
 }
 
-/** Read my own characters that sit at no table */
+/**
+ * Read every character of mine, wherever it plays (TICKET-CHAR-06)
+ *
+ * This used to be *my characters that sit at no table*. v4.1 D8 widened the route; the tests below
+ * that were written against the narrower answer are rewritten rather than deleted, so the change of
+ * mind is visible in the file that proved the old behaviour.
+ */
 function listMine(as: CallOptions['as']) {
-  return callRoute<CharacterListing>(listMyCharacters, { as, path: '/api/characters' });
+  return callRoute<MyCharacterListing>(listMyCharacters, { as, path: '/api/characters' });
 }
 
 /** Throw one away, as somebody */
@@ -592,7 +600,7 @@ describe('reading a table’s characters', () => {
     }));
 });
 
-describe('the characters at no table', () => {
+describe('my own characters, wherever they play', () => {
   /** One uploaded character, owned by an Account and built against a ruleset (TICKET-IO-04) */
   function anUploadedCharacter(database: Database, owner = seedAccount()) {
     const ruleset = seedRuleset(database, { owner });
@@ -626,14 +634,85 @@ describe('the characters at no table', () => {
       expect(mine[0].rulesetId).not.toBeNull();
     }));
 
-  it('should leave a character that is at a table out of that list', () =>
+  it('should include a character that is at a table, and name the table (TICKET-CHAR-06)', () =>
+    withTestDatabase(async (database) => {
+      const { player, session } = aTable(database);
+      const seated = seedCharacter(database, { session, owner: player });
+
+      // **This test used to assert the opposite** — that a seated character was left out, because a
+      // combined list would be a fourth way to reach a session character. v4.1 D8 overturned it:
+      // listing a character is not reading one, the sheet is still fetched through its table, and
+      // one owner-scoped query is one visibility rule rather than a fourth
+      const mine = await listMine(player);
+      const listed = mine.body.characters.map((document) => document.id);
+
+      expect(listed).toEqual([seated.id]);
+      expect(mine.body.sessions).toEqual([
+        { id: session.id, name: session.name, status: SESSION_STATUS.ACTIVE },
+      ]);
+    }));
+
+  it('should name each table once, however many of my characters sit at it', () =>
+    withTestDatabase(async (database) => {
+      const { player, session } = aTable(database);
+      seedCharacter(database, { session, owner: player, name: 'Quackers' });
+      seedCharacter(database, { session, owner: player, name: 'Featherstone' });
+
+      // The whole reason the name is a sidecar rather than a field on every row
+      const mine = await listMine(player);
+
+      expect(mine.body.characters).toHaveLength(2);
+      expect(mine.body.sessions).toHaveLength(1);
+    }));
+
+  it('should list a character at an archived table, saying that it is archived', () =>
+    withTestDatabase(async (database) => {
+      const { dm, player, session } = aTable(database);
+      seedCharacter(database, { session, owner: player });
+
+      await callRoute(archiveSession, {
+        as: dm,
+        method: 'POST',
+        path: `/api/sessions/${session.id}/archive`,
+        body: {},
+      });
+
+      // An archived table is readable forever, so its characters are not silently missing from the
+      // Player's own roster — the status is what lets the page label the row rather than hide it
+      const mine = await listMine(player);
+      const [table] = mine.body.sessions;
+
+      expect(mine.body.characters).toHaveLength(1);
+      expect(table.status).toBe(SESSION_STATUS.ARCHIVED);
+    }));
+
+  it('should keep listing my character at a table I have left (v3 Req 39.3)', () =>
     withTestDatabase(async (database) => {
       const { player, session } = aTable(database);
       seedCharacter(database, { session, owner: player });
+      unseatMember(database, { session, account: player });
 
-      // It is reached through its table, where the answer includes the other players' — a combined
-      // list would be a second way in with a second set of visibility rules
-      expect((await listMine(player)).body.characters).toEqual([]);
+      // Ownership is the whole filter, deliberately: GAM-04 retains a departing Member's characters,
+      // so one of mine at a table I have left is still mine. Whether that table will *open* it is
+      // the table's question, asked through its own guard
+      const mine = await listMine(player);
+
+      expect(mine.body.characters).toHaveLength(1);
+      expect(mine.body.sessions).toHaveLength(1);
+    }));
+
+  it('should never return another Account’s character, seated or not', () =>
+    withTestDatabase(async (database) => {
+      const { dm, player, session } = aTable(database);
+      seedCharacter(database, { session, owner: player });
+      anUploadedCharacter(database, player);
+
+      // The DM sits at the same table and reads every character *through the session*; this route is
+      // owner-scoped, so the widening gave them nothing here
+      const theirs = await listMine(dm);
+
+      expect(theirs.body.characters).toEqual([]);
+      expect(theirs.body.sessions).toEqual([]);
     }));
 
   it('should be removable by its owner and by nobody else', () =>

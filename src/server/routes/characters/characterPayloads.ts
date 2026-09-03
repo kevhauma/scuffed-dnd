@@ -21,10 +21,17 @@
  * **Validates: v3 Req 40.2, 40.5, 45.1**
  */
 
-import type { CharacterCreateRequest, CharacterDocument } from '#shared/types/api';
+import type {
+  CharacterCreateRequest,
+  CharacterDocument,
+  MyCharacterSession,
+} from '#shared/types/api';
 import type { Character, CharacterCreationData } from '#shared/types/character';
 import { badRequest } from '../../http/appError';
-import type { CharacterRow } from '../../repositories/characterRepository';
+import type {
+  AccountCharacterTableRow,
+  CharacterRow,
+} from '../../repositories/characterRepository';
 
 /** The collection every character id sits one segment under */
 const CHARACTERS_PREFIX = '/api/characters/';
@@ -195,4 +202,20 @@ export function toCharacterDocument(row: CharacterRow): CharacterDocument {
     updatedAt: row.updatedAt,
     character: JSON.parse(row.data) as Character,
   };
+}
+
+/**
+ * One table named, as *My Characters* reads it (TICKET-CHAR-06)
+ *
+ * **A mapper for the sidecar, for the reason {@link toCharacterDocument} is one**: it names the
+ * three fields that go on the wire, so the wire shape is decided here rather than by whatever the
+ * repository's row happens to hold. A route handing the row straight out compiles today and
+ * serialises a new column the day one is added — excess-property checking does not fire on a
+ * variable — which is the quiet widening `listMyCharacters`' own limit paragraph exists to refuse.
+ *
+ * @param row The table as the query answered it
+ * @returns What goes on the wire
+ */
+export function toMyCharacterSession(row: AccountCharacterTableRow): MyCharacterSession {
+  return { id: row.id, name: row.name, status: row.status };
 }

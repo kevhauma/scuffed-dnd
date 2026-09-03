@@ -572,8 +572,10 @@ what stops a sheet naming three lineages while it blends two.
 re-values stored characters**, and nothing warns about that yet. `characterCreationErrors` refuses
 any other length naming the count, on both sides; `CharacterPatch` no longer carries `raceIds`,
 because a patch has no ruleset to count against. The one deliberate non-caller is
-`useCharacterListManager`, which names every id a character holds (`Unknown race` where the ruleset
-cannot answer) precisely so a stale roster looks stale.
+`browserEntries` in
+[`characterListEntries.ts`](../../../src/client/components/play/characters/characterListEntries.ts)
+(TICKET-CHAR-06 moved it out of `useCharacterListManager`), which names every id a character holds
+(`Unknown race` where the ruleset cannot answer) precisely so a stale roster looks stale.
 
 **`schemaVersion` is the clean break** (TICKET-STAT-01, TICKET-IO-03). v1 files have no such key,
 which is exactly how they are recognised. The number itself lives in

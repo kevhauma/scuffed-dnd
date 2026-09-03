@@ -1,8 +1,18 @@
 /**
- * Character List
+ * My Characters
  *
- * Play mode's entry point: every saved character, a way into one, and a way to make another.
- * Layout and composition only — the decisions live in `useCharacterListManager`.
+ * Play mode's entry point: every character of the Player's — the ones in this browser and, signed in,
+ * the ones on their Account — which game each is in, a way into the right sheet, and a way to make
+ * another. Layout and composition only; the decisions live in `useCharacterListManager`.
+ *
+ * **The heading is *My Characters* since TICKET-CHAR-06**, which is v4.1 D8's own name for the page
+ * and what the account menu's item promises. Signed out the page is otherwise exactly what it was:
+ * the browser's characters, no request made, no empty games section, no sign-in prompt (v3 D6).
+ *
+ * **No ruleset open no longer means no list.** It used to return early with *No Ruleset Yet* and
+ * nothing else, which — once the Account's characters are on this page — would have hidden them
+ * entirely from somebody who happens to have no ruleset open. Creation still needs one, so the
+ * notice takes the Create button's place rather than the whole page's.
  *
  * **Validates: Requirements 11.1, 17.4, 21.1-21.5**
  */
@@ -18,6 +28,8 @@ export function CharacterList() {
   const {
     entries,
     hasConfiguration,
+    accountError,
+    isAccountPending,
     pendingDeleteCharacter,
     handleCreate,
     handleOpen,
@@ -26,14 +38,33 @@ export function CharacterList() {
     handleConfirmDelete,
   } = useCharacterListManager();
 
-  // A character cannot exist without a ruleset, so creation is not offered here
-  if (!hasConfiguration) {
-    return (
-      <div className="max-w-4xl mx-auto p-6">
-        <Text variant="h1" as="h1" className="mb-6">
-          Characters
+  return (
+    <div className="max-w-4xl mx-auto p-6">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <Text variant="h1" as="h1">
+          My Characters
         </Text>
-        <Card className="p-8 text-center">
+        {/* A character cannot exist without a ruleset, so creation is not offered without one */}
+        {hasConfiguration && (
+          <Button variant="primary" onClick={handleCreate}>
+            Create Character
+          </Button>
+        )}
+      </div>
+
+      {/* Only the Account's half can fail; the browser's is a store read that cannot */}
+      {accountError && (
+        <Card className="border-crimson p-4 mb-6">
+          <div role="alert">
+            <Text variant="error" as="p">
+              {accountError}
+            </Text>
+          </div>
+        </Card>
+      )}
+
+      {!hasConfiguration && (
+        <Card className="p-8 text-center mb-6">
           <Text variant="h4" as="h2" className="mb-2">
             No Ruleset Yet
           </Text>
@@ -42,22 +73,12 @@ export function CharacterList() {
             come back here to create your first character.
           </Text>
         </Card>
-      </div>
-    );
-  }
+      )}
 
-  return (
-    <div className="max-w-4xl mx-auto p-6">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <Text variant="h1" as="h1">
-          Characters
-        </Text>
-        <Button variant="primary" onClick={handleCreate}>
-          Create Character
-        </Button>
-      </div>
-
-      {entries.length === 0 ? (
+      {/* `isAccountPending` is false signed out, so the browser-only page decides instantly as it
+          always did — signed in it stops *No Characters Yet* flashing over a roster that is on its
+          way, which is the one state the empty card would be lying about */}
+      {entries.length === 0 && hasConfiguration && !isAccountPending ? (
         <Card className="p-8 text-center">
           <Text variant="h4" as="h2" className="mb-2">
             No Characters Yet
@@ -73,7 +94,7 @@ export function CharacterList() {
         <div className="space-y-3">
           {entries.map((entry) => (
             <CharacterCard
-              key={entry.character.id}
+              key={entry.id}
               entry={entry}
               onOpen={handleOpen}
               onDelete={handleRequestDelete}

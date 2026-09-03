@@ -89,6 +89,7 @@ yarn start
 
 ### Play Mode
 - Create characters with your custom system
+- See every character of yours in one place, and which game each one is in — the ones in this browser, and, signed in, the ones on your account
 - Build items out of a template, a material tier and an optional gem, and wear them
 - Manage inventory and equipment — the Backpack is everything you have built and are not wearing
 - Hold passive abilities, their effect text worked out for your own character

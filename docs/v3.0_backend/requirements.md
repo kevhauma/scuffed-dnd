@@ -332,6 +332,17 @@ it is built on that table's rules.
 8. WHEN a Ruleset is deleted, THE Server SHALL delete the Characters uploaded with it, and SHALL
    allow an owner to delete one directly
 
+> **7's client half widened on 2026-09-03 by [TICKET-CHAR-06](../v4.1_feedback/tickets/TICKET-CHAR-06-my-characters.md)
+> ([v4.1 D8](../v4.1_feedback/overview.md#d8--the-account-badge-is-a-menu-and-play-mode-has-two-destinations-user)).**
+> No criterion here is amended, because none of them ever said the owner-scoped listing returns *only*
+> the characters at no table — that was a decision recorded in `listMyCharacters.ts`, and 7 asks for
+> the opposite in spirit (*rather than leaving it unreachable*). What is now true, and worth stating
+> so the requirement does not lag the route: **`GET /api/characters` answers every Character of the
+> caller's, seated and unseated, with the Game_Session each one plays at named beside it**, and
+> `/play` is the surface that renders both homes. Criterion 4 is untouched — reading a session
+> Character is still the session's route, under the session's guard — and the widening adds a way to
+> *list* rather than a way to *read*.
+>
 > **7 and 8 were added by TICKET-CHAR-04**, and the honest version of why is that they were *its
 > acceptance criteria first*. TICKET-IO-04 created a state this requirement did not describe — a
 > Character owned by an Account, built against a Ruleset, at no table — and its own review flagged

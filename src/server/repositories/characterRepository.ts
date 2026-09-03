@@ -21,9 +21,9 @@
  * **Validates: v3 Req 32.4**
  */
 
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { desc, eq, sql } from 'drizzle-orm';
 import { type Database, getDatabase } from '../db/client';
-import { character } from '../db/schema';
+import { character, gameSession, type SessionStatus } from '../db/schema';
 import type { AppendEvent, Recorded } from './eventRepository';
 
 /** A character row — `data` is still JSON text (D4) */
@@ -149,26 +149,71 @@ export function insertSessionCharacter(
 }
 
 /**
- * The characters an Account has that sit at **no** table (v3 Req 40.7)
+ * **Every** character an Account owns, seated and unseated alike (v3 Req 40.7, TICKET-CHAR-06)
  *
- * IO-04's uploads, which until CHAR-04 had no route that could see them at all — they were written,
- * counted once in the upload's answer, and then invisible. That is what the ticket calls *not
- * silently invisible*: they are somebody's characters, they are readable, and the surface that
- * lists them says in words that they are at no table.
+ * **This replaced a `listUnseatedCharacters` that had the same body and one more predicate**
+ * (`session_id IS NULL`). CHAR-06 widened the one route that called it, which left that function
+ * with no consumer at all — and an exported function nobody calls is a claim that something uses it.
+ * The narrower list still exists as a *view*: `/rulesets` renders the uploads it can delete by
+ * filtering this answer in the browser, which is where that page's rule about what it may delete
+ * belongs.
+ *
+ * **Ownership is the whole filter, and it is in the query** (`listRulesets` / `listSessionsForAccount`
+ * are the precedent). Membership is deliberately *not* a second predicate: GAM-04 retains a departing
+ * Member's characters, so a character of mine at a table I have left is still mine and still listed —
+ * whether that table will open it is that table's question, asked through its own guard.
  *
  * @param accountId Whose
  * @param database The connection; defaults to the process's
  * @returns The rows, newest first
  */
-export function listUnseatedCharacters(
+export function listCharactersForAccount(
   accountId: string,
   database: Database = getDatabase()
 ): CharacterRow[] {
   return database.db
     .select()
     .from(character)
-    .where(and(eq(character.ownerAccountId, accountId), isNull(character.sessionId)))
+    .where(eq(character.ownerAccountId, accountId))
     .orderBy(desc(character.createdAt))
+    .all();
+}
+
+/** One table named, as a roster of somebody's characters needs it (TICKET-CHAR-06) */
+export interface AccountCharacterTableRow {
+  id: string;
+  name: string;
+  status: SessionStatus;
+}
+
+/**
+ * The tables an Account's own characters sit at, each named once (TICKET-CHAR-06)
+ *
+ * The sidecar half of {@link listCharactersForAccount}: *which game is this row in*, answered without
+ * putting a session's name on every character document.
+ *
+ * **The grouping is SQL's rather than the handler's, and that is load-bearing.**
+ * `routes/routeGuards.test.ts` reads the word `sessionId` in a request handler as *this route names
+ * an owned resource and had better guard it* — a blunt detector, and rightly so. A handler that
+ * grouped its own rows would have to spell one. Doing the join here leaves the route naming no
+ * identifier at all, so it satisfies the detector by **shape** rather than by exemption.
+ *
+ * Scoped by the same `owner_account_id` as the characters it accompanies — a table appears here only
+ * because a character of this Account's is sitting at it, never because the Account is a Member.
+ *
+ * @param accountId Whose characters
+ * @param database The connection; defaults to the process's
+ * @returns One row per table, with the name and the status a listing prints
+ */
+export function listTablesOfAccountCharacters(
+  accountId: string,
+  database: Database = getDatabase()
+): AccountCharacterTableRow[] {
+  return database.db
+    .selectDistinct({ id: gameSession.id, name: gameSession.name, status: gameSession.status })
+    .from(character)
+    .innerJoin(gameSession, eq(character.sessionId, gameSession.id))
+    .where(eq(character.ownerAccountId, accountId))
     .all();
 }
 

@@ -107,7 +107,7 @@ renames a destination rather than adding one, and `Games` stays in the rail eith
 | `/config/currency` | `routes/config/currency.tsx` | `CurrencyConfigPanel` (which renders `ConversionCalculator` once tiers exist) |
 | `/config/constants` | `routes/config/constants.tsx` | `ConstantsConfigPanel` — named tunables (`const.*`), each card listing the formulas that name it |
 | `/config/curves` | `routes/config/curves.tsx` | `CurvesConfigPanel` — progressions as editable tables (`curve.*(x)`), with per-cell override highlighting and a regenerate action (TICKET-CRV-03) |
-| `/play` | `routes/play/index.tsx` | `CharacterList` — the play-mode entry point |
+| `/play` | `routes/play/index.tsx` | `CharacterList` — the play-mode entry point, and **My Characters** since TICKET-CHAR-06: every character in this browser *and*, signed in, every character on the Account, each row naming the game it plays in. Still **not** protected — signed out it is the browser's roster and makes no request at all (v3 D6) |
 | `/play/create` | `routes/play/create.tsx` | `CharacterCreationWizard` — the five-step wizard. **Reached from the Characters page, not from the rail** (TICKET-NAV-03): creating is an action, not a destination, so it is offered in that page's header and from its empty state. The route itself is unchanged and still resolves by URL |
 | `/play/character/$id` | `routes/play/character.$id.tsx` | `CharacterSheet` — takes the route param as `characterId`. **Serves both homes since TICKET-PLY-01**: a character in this browser, or one at a game session, which `useOpenTableCharacter` reads from the server along with its table's Snapshot. Deliberately **not** protected — the local half is play mode, and the server refuses the read anyway |
 | `/signin` | `routes/signin.tsx` | `AuthForm` in sign-in mode (TICKET-AUTH-01). A page rather than a dialog because TICKET-AUTH-03 sends an unauthenticated visitor here and returns them |
@@ -845,9 +845,15 @@ each later ticket adds.
   because a game is played out loud. `routes/characters/characterPayloads.ts` holds the rule the
   ticket exists for: a body carrying a **derived** field is refused *by name* rather than stripped.
 - `routes/characters/` (TICKET-CHAR-04) — the Account-scoped half of a character: `GET /api/characters`
-  is the ones that sit at **no table** (IO-04's uploads, which had no surface at all until now) and
-  `DELETE /api/characters/:id` removes one. A character *at* a table is refused with a 409 — GAM-04
-  settled that a departing player's are retained, so deleting one is its own ticket.
+  is **every character of the caller's, seated and unseated, each resolvable to the game it plays in**
+  (TICKET-CHAR-06 widened it from *only the ones at no table*; the route's own docblock states the
+  overturned objection and answers it, and `MyCharacterListing` carries the tables as a sidecar so no
+  other route grows a session name). `DELETE /api/characters/:id` removes one. A character *at* a
+  table is refused with a 409 — GAM-04 settled that a departing player's are retained, so deleting one
+  is its own ticket. The two queries behind the listing are `listCharactersForAccount` and
+  `listTablesOfAccountCharacters`, and the **grouping is SQL's on purpose**: it leaves the handler
+  naming no session id, which is how it satisfies `routeGuards.test.ts` by shape rather than by
+  exemption.
   **PLY-01 added `readCharacter`** — `GET /api/characters/:id`, which is what makes a session
   character's sheet a page rather than a moment: the document carries its `sessionId`, so a reload or
   a pasted link can open the right Snapshot before calculating anything.
@@ -1299,7 +1305,12 @@ feed serves twenty rows), and **`LiveStatusNotice`** is the sentence a stale sur
 nothing is stale on a first load — so `CharacterSheet` and the session roster each gained a surface and
 no branch. `live.style.ts` is the folder's tone table.
 
-`characters/` holds `CharacterList` + `CharacterCard` + `useCharacterListManager`.
+`characters/` holds `CharacterList` + `CharacterCard` + `useCharacterListManager`, and since
+TICKET-CHAR-06 two modules more: **`characterListEntries.ts`** — the pure `browserEntries` /
+`accountEntries` pair that turns each home into one row shape (`where`, `canOpen`, `canDelete`, and a
+`summary` only a browser row has, because a level derived against the wrong ruleset is worse than a
+missing one) — and **`useMyServerCharacters.ts`**, the `enabled`-gated read of `GET /api/characters`
+that does nothing at all signed out.
 `creation/` holds the five-step wizard: `CharacterCreationWizard` dispatches on a step index and
 the five step components (`IdentityStep`, `ArchetypeStep`, `SkillAllocationStep`, `FocusStep`,
 `ReviewStep` — the archetype before allocation since TICKET-ARC-03 because it decides what a point

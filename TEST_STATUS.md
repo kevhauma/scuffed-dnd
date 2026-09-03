@@ -1,8 +1,9 @@
 # Test Status
 
-_Last verified: 2026-09-03 (`npx vitest run`) at **TICKET-NAV-04 — the account badge becomes an
-avatar with a menu**, the current count-setter at **4408** across 266 files. The
+_Last verified: 2026-09-03 (`npx vitest run`) at **TICKET-CHAR-06 — My Characters, and the game each
+one is in**, the current count-setter at **4433** across 269 files. The
 checkpoints before it were
+**TICKET-NAV-04 — the account badge becomes an avatar with a menu** at 4408,
 **TICKET-UI-02 — card and row actions behind a ⋮ menu** at 4386,
 **TICKET-NAV-03 — nested navigation, and a landing page with no frame** at 4369,
 **TICKET-POL-03 — deployment shape: build, environment, data directory, backup** at 4348,
@@ -65,12 +66,12 @@ CR-08, CR-20) at 1674._
 
 ## Summary
 
-- **Total tests**: 4408
-- **Passing**: 4408 (100%)
+- **Total tests**: 4433
+- **Passing**: 4433 (100%)
 - **Skipped**: 0
 - **Failing**: 0
 
-Split across **266 files**: `server` in node, everything else in happy-dom.
+Split across **269 files**: `server` in node, everything else in happy-dom.
 
 > **This block had gone three checkpoints stale** (it read 3863 / 232 files, last true at DM-03)
 > and was corrected at LIVE-01. A summary that disagrees with the header of the very file whose job
@@ -317,6 +318,51 @@ Split across **266 files**: `server` in node, everything else in happy-dom.
 > gap is not a regression — nothing was failing at either number — it is a checkpoint that was
 > written from a partial run. PLY-01's delta is stated against the measured 2827, and the rule this
 > corrects is worth writing down: **re-measure the baseline, don't quote the last row.**
+
+## TICKET-CHAR-06 — +25 tests, +3 files (4408 → 4433), and a test that names a regression
+
+**One new file, `components/rulesets/useUnseatedCharacters.test.ts` (+2)**, and it exists for a
+reason worth copying: the ticket widened `GET /api/characters` from *the ones at no table* to
+*everything of mine*, and `/rulesets`' *Characters at no table* panel reads that endpoint. Left alone
+it would have started listing seated characters beside a Delete the server refuses with a 409. The fix
+is a one-line filter; **the test is what stops the regression returning in silence**, because nothing
+about that line looks load-bearing to the next person to touch the hook.
+
+**Two more new files, both colocated with what they test** — `characterListEntries.test.ts` (+6) and
+`useMyServerCharacters.test.ts` (+3). The review asked for the split and it is the house pattern for
+an extracted helper (`accountInitials`, `presenceState`, `derivedValue`, `pointBudgetView`): the
+*wording and affordance* claims — which sentence a row prints, whether it can be opened or deleted —
+need no DOM, and leaving them inside a rendered page is what had `CharacterList.test.tsx` absorbing
+seven cases and two fixtures at once.
+
+**+7 in `CharacterList.test.tsx`**, which keeps the render-level half — the three homes drawn in one
+list, the *three cases* of opening (two Open buttons for three rows: an Account character at no table
+has no sheet to reach, which is the criterion this ticket amended), the no-ruleset case that used to
+swallow the whole page, D6 asserted the only way it cannot rot (`fetch` **stubbed to throw** and
+asserted never called), and **the flash a settled mock cannot catch**: `useAuth` answers
+`isSignedIn: false` *while* `isPending` is true, so the first draft of the manager read *the answer is
+in, and it is nothing* for a signed-in Player and rendered "No Characters Yet" until the cookie
+resolved. The case mocks `{ isPending: true, isSignedIn: false }` and fails against the pre-fix hook —
+checked by reverting the line. **+4 in `routes/characters/characters.test.ts`**, one of which is a
+rewrite rather than an addition: *should leave a character that is at a table out of that list* now
+asserts the opposite, and says in the file which decision overturned it.
+
+**The route satisfies `routeGuards.test.ts` by shape.** The detector fails a handler whose code spells
+`sessionId`; the grouping that names each table once is therefore SQL's (`listTablesOfAccountCharacters`)
+rather than the handler's, so the route names no identifier at all. No exception was added to the
+detector, and none should be.
+
+**`fallow` found two exports this ticket had orphaned, and both went in the same change**:
+`CHARACTER_HOME` (a home tag on every row that nothing rendered — the label answers *where does it
+play*, which is the question a reader actually has) and `listUnseatedCharacters` (the repository
+function whose only caller was the route that widened). `fallow audit --base main`: no complexity
+finding, no duplication, no dead code across 14 changed files.
+
+**Hotspot row owed — `CharacterList.test.tsx`.**
+
+| File | Score | Trend | Ticket | Why |
+|---|---|---|---|---|
+| `src/client/components/play/characters/CharacterList.test.tsx` | 6.1 | ▲ accelerating | TICKET-CHAR-06 | 4 commits / 240 churn. A test file growing with its subject — the page took on a second data source, and the file took on seven cases and two fixtures. Worth watching rather than acting on: if the next ticket to touch `/play` grows it again, the split is by home (the browser's list, the Account's) rather than by assertion. Every other file this ticket touched is *cooling* or unranked, `characterRepository.ts` included. |
 
 ## TICKET-NAV-04 — +22 tests, +1 file (4386 → 4408), and a pure helper checked by mutation
 

@@ -595,9 +595,42 @@ export interface CharacterDocument {
   character: Character;
 }
 
-/** What `GET /api/sessions/:id/characters` and `GET /api/characters` answer */
+/** What `GET /api/sessions/:id/characters` answers */
 export interface CharacterListing {
   characters: CharacterDocument[];
+}
+
+/**
+ * One table named, for a roster of *my* characters (TICKET-CHAR-06)
+ *
+ * **Deliberately not {@link GameSessionSummary}**, which carries the Snapshot's age, the Ruleset it
+ * came from and the asking Account's role. None of that is a question *My Characters* asks: the page
+ * needs a name to print and enough to say *archived* out loud. A later ticket that needs more can
+ * widen this; a listing that answered more than it was asked would be the thing v4.1 D8 warns about.
+ */
+export interface MyCharacterSession {
+  id: string;
+  name: string;
+  status: SessionStatus;
+}
+
+/**
+ * What `GET /api/characters` answers — every character of mine, and where each one plays
+ * (TICKET-CHAR-06)
+ *
+ * **A sidecar rather than a name on the row**, and the reason is that several characters can sit at
+ * one table: the sidecar names it once, and a client joins on `CharacterDocument.sessionId`, which
+ * has always been on the row. Putting the name *on* `CharacterDocument` would have spread it to
+ * `GET /api/sessions/:id/characters`, `GET /api/characters/:id` and every creation answer — three
+ * routes made to answer a question only this one is asked.
+ *
+ * **Its own type rather than a widened {@link CharacterListing}**, so the session listing keeps the
+ * exact shape it had and no route grows an optional field nothing fills.
+ */
+export interface MyCharacterListing {
+  characters: CharacterDocument[];
+  /** The tables those characters play at — one entry per table, in no particular order */
+  sessions: MyCharacterSession[];
 }
 
 /**

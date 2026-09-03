@@ -3,11 +3,17 @@
  *
  * Navigation is mocked at the router boundary; the stores are real, with storage mocked.
  *
- * **Validates: Requirements 11.1, 17.4, 21.1-21.5**
+ * **The signed-out claim is asserted with `fetch` stubbed to throw** (TICKET-CHAR-06), the way
+ * `useRulesetManager.test.ts` asserts D6: a page that fetched and ignored the answer would satisfy a
+ * call-count assertion, and *nothing about the browser-only path degrades* is the guarantee this
+ * ticket is most able to break.
+ *
+ * **Validates: Requirements 11.1, 17.4, 21.1-21.5; v3 Req 36.1, 40.7**
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { type CharacterDocument, type MyCharacterListing, SESSION_STATUS } from '#shared/types/api';
 import type { Character } from '#shared/types/character';
 import type { Configuration } from '#shared/types/config';
 
@@ -15,6 +21,9 @@ const navigate = vi.fn();
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => navigate,
 }));
+
+const useAuth = vi.fn();
+vi.mock('../../auth/useAuth', () => ({ useAuth: () => useAuth() }));
 
 vi.mock('../../../services/storage', () => ({
   loadConfiguration: vi.fn(() => null),
@@ -98,9 +107,62 @@ function createCharacter(overrides: Partial<Character> = {}): Character {
   };
 }
 
+/** One character on the Account, at a table or at none (TICKET-CHAR-06) */
+function serverCharacter(id: string, name: string, sessionId: string | null): CharacterDocument {
+  const character = createCharacter({ id, name });
+
+  return {
+    id,
+    sessionId,
+    rulesetId: sessionId === null ? 'ruleset-1' : null,
+    ownerAccountId: 'account-1',
+    name,
+    revision: 1,
+    createdAt: 1,
+    updatedAt: 1,
+    character,
+  };
+}
+
+/** A JSON response, as `apiRequest` reads one */
+function jsonResponse(status: number, body: unknown): Response {
+  const text = JSON.stringify(body);
+
+  return new Response(text, { status, headers: { 'content-type': 'application/json' } });
+}
+
+/** What `GET /api/characters` answers, as a stubbed `fetch` hands it back */
+function answering(listing: MyCharacterListing) {
+  const answer = jsonResponse(200, listing);
+
+  return vi.fn(async () => answer);
+}
+
+/** Sign in, with the server holding these */
+function signedInWith(listing: MyCharacterListing) {
+  useAuth.mockReturnValue({
+    accountId: 'account-1',
+    email: 'a@b.c',
+    isPending: false,
+    isSignedIn: true,
+  });
+
+  const fetchMock = answering(listing);
+  vi.stubGlobal('fetch', fetchMock);
+
+  return fetchMock;
+}
+
 describe('CharacterList', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.unstubAllGlobals();
+    useAuth.mockReturnValue({
+      accountId: null,
+      email: null,
+      isPending: false,
+      isSignedIn: false,
+    });
     useConfigStore.setState({ config: createConfig(), isLoaded: true });
     useCharacterStore.setState({ characters: [], isLoaded: true });
   });
@@ -230,5 +292,170 @@ describe('CharacterList', () => {
 
     expect(useCharacterStore.getState().characters).toHaveLength(1);
     expect(screen.queryByText(/This cannot be undone/)).toBeNull();
+  });
+
+  describe('the Account’s characters (TICKET-CHAR-06)', () => {
+    it('should ask the server nothing at all while nobody is signed in (v3 D6)', () => {
+      const throwing = vi.fn(() => {
+        throw new Error('local mode must not reach the network');
+      });
+      vi.stubGlobal('fetch', throwing);
+      useCharacterStore.setState({ characters: [createCharacter()] });
+
+      render(<CharacterList />);
+
+      // The browser's own roster, exactly as it was: no games section, no sign-in prompt, no request
+      const local = screen.getByText('In this browser');
+      const prompt = screen.queryByText(/sign in/i);
+
+      expect(local).toBeDefined();
+      expect(prompt).toBeNull();
+      expect(throwing).not.toHaveBeenCalled();
+    });
+
+    it('should not decide the page is empty while the cookie is still resolving', () => {
+      // `useAuth` answers `isSignedIn: false` *while* `isPending` is true, so a hook watching only
+      // the first flag reports *the answer is in, and it is nothing* to somebody who is signed in —
+      // the exact "No Characters Yet" flash the empty state is gated against
+      useAuth.mockReturnValue({
+        accountId: null,
+        email: null,
+        isPending: true,
+        isSignedIn: false,
+      });
+      const fetchMock = vi.fn();
+      vi.stubGlobal('fetch', fetchMock);
+
+      render(<CharacterList />);
+
+      const empty = screen.queryByText('No Characters Yet');
+
+      expect(empty).toBeNull();
+      // …and nothing is asked of the server until the cookie says there is somebody to ask about
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('should name the game each server character is in, and say so for one at no table', async () => {
+      const listing: MyCharacterListing = {
+        characters: [
+          serverCharacter('seated-1', 'Quackers', 'session-1'),
+          serverCharacter('uploaded-1', 'Featherstone', null),
+        ],
+        sessions: [{ id: 'session-1', name: 'Tuesday night', status: SESSION_STATUS.ACTIVE }],
+      };
+      signedInWith(listing);
+      useCharacterStore.setState({ characters: [createCharacter()] });
+
+      render(<CharacterList />);
+
+      // All three homes, each said in words rather than left blank
+      const seated = await screen.findByText('Tuesday night');
+      const unseated = screen.getByText('Not in a game');
+      const local = screen.getByText('In this browser');
+
+      expect(seated).toBeDefined();
+      expect(unseated).toBeDefined();
+      expect(local).toBeDefined();
+    });
+
+    it('should open the right sheet in each of the three cases', async () => {
+      const listing: MyCharacterListing = {
+        characters: [
+          serverCharacter('seated-1', 'Quackers', 'session-1'),
+          serverCharacter('uploaded-1', 'Featherstone', null),
+        ],
+        sessions: [{ id: 'session-1', name: 'Tuesday night', status: SESSION_STATUS.ACTIVE }],
+      };
+      signedInWith(listing);
+      useCharacterStore.setState({ characters: [createCharacter()] });
+
+      render(<CharacterList />);
+      await screen.findByText('Tuesday night');
+
+      // Two rows offer a sheet and one does not: an Account character at no table has none to offer,
+      // which is the divergence recorded on the ticket rather than a missing feature
+      const openButtons = screen.getAllByRole('button', { name: 'Open' });
+      expect(openButtons).toHaveLength(2);
+
+      fireEvent.click(openButtons[0]);
+      expect(navigate).toHaveBeenCalledWith({ to: '/play/character/$id', params: { id: 'char1' } });
+
+      fireEvent.click(openButtons[1]);
+      expect(navigate).toHaveBeenCalledWith({
+        to: '/play/character/$id',
+        params: { id: 'seated-1' },
+      });
+    });
+
+    it('should offer no Delete on an Account character, whose home deletes it', async () => {
+      const listing: MyCharacterListing = {
+        characters: [serverCharacter('uploaded-1', 'Featherstone', null)],
+        sessions: [],
+      };
+      signedInWith(listing);
+
+      render(<CharacterList />);
+      await screen.findByText('Not in a game');
+
+      // A seated one the server refuses outright (409); an upload is deleted on `/rulesets`, beside
+      // the ruleset whose deletion would take it anyway
+      const deletes = screen.queryAllByRole('button', { name: 'Delete' });
+
+      expect(deletes).toEqual([]);
+    });
+
+    it('should still list the Account’s characters with no ruleset open', async () => {
+      const listing: MyCharacterListing = {
+        characters: [serverCharacter('seated-1', 'Quackers', 'session-1')],
+        sessions: [{ id: 'session-1', name: 'Tuesday night', status: SESSION_STATUS.ACTIVE }],
+      };
+      signedInWith(listing);
+      useConfigStore.setState({ config: null, isLoaded: true });
+
+      render(<CharacterList />);
+
+      // The bug this ticket would otherwise have introduced: the no-ruleset early return swallowed
+      // the whole page, and a character at a table does not need this browser's ruleset to be listed
+      const row = await screen.findByText('Quackers');
+      const notice = screen.getByText('No Ruleset Yet');
+
+      expect(row).toBeDefined();
+      expect(notice).toBeDefined();
+    });
+
+    it('should show the empty state when neither home holds anything, but not before', async () => {
+      const listing: MyCharacterListing = { characters: [], sessions: [] };
+      signedInWith(listing);
+
+      render(<CharacterList />);
+
+      // Not while the Account's half is still in flight: *No Characters Yet* over a roster that is
+      // on its way is the one moment that card would be lying
+      const tooEarly = screen.queryByText('No Characters Yet');
+      const empty = await screen.findByText('No Characters Yet');
+
+      expect(tooEarly).toBeNull();
+      expect(empty).toBeDefined();
+    });
+
+    it('should report a refused read rather than showing an empty roster', async () => {
+      useAuth.mockReturnValue({
+        accountId: 'account-1',
+        email: 'a@b.c',
+        isPending: false,
+        isSignedIn: true,
+      });
+      const refused = jsonResponse(500, {
+        error: { code: 'internal', message: 'Something broke.' },
+      });
+      const refusing = vi.fn(async () => refused);
+      vi.stubGlobal('fetch', refusing);
+
+      render(<CharacterList />);
+
+      const alert = await screen.findByRole('alert');
+
+      expect(alert).toBeDefined();
+    });
   });
 });

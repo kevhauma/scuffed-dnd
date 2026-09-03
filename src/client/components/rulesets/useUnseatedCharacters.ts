@@ -14,11 +14,16 @@
  * **not** protected — signed out it is the browser's own ruleset, working completely without an
  * account (D6) — so this hook has to be able to do nothing at all.
  *
+ * **It reads a widened endpoint and narrows it again** (TICKET-CHAR-06). `/api/characters` answers
+ * every character of the Account now, seated ones included; this page wants the uploads it can delete
+ * and nothing else, so the filter is here. Not extracted into something shared with `/play`'s own
+ * hook: the two want different rows and different actions, and there is no third caller.
+ *
  * **Validates: v3 Req 40.7, 40.8**
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import type { CharacterDocument, CharacterListing } from '#shared/types/api';
+import type { CharacterDocument, MyCharacterListing } from '#shared/types/api';
 import { ApiError, apiRequest } from '../../services/api';
 
 /** Where an Account's own characters live — a relative path, because there is one origin (D1) */
@@ -54,7 +59,14 @@ export function useUnseatedCharacters(enabled: boolean): UnseatedCharactersState
 
   const load = useCallback(async () => {
     try {
-      setCharacters((await apiRequest<CharacterListing>(CHARACTERS_PATH)).characters);
+      const listing = await apiRequest<MyCharacterListing>(CHARACTERS_PATH);
+
+      // **The endpoint widened under TICKET-CHAR-06; this surface did not.** `/api/characters` now
+      // answers *every* character of this Account, which is what `/play` renders. This panel is the
+      // narrower thing it always was: the uploads that hang off a ruleset on this page, and that its
+      // Delete button can actually remove — the server refuses a delete of a seated character with a
+      // 409, so listing one here would be offering an action that cannot work.
+      setCharacters(listing.characters.filter((row) => row.sessionId === null));
       // Cleared on success, so a refusal that has stopped being true stops being shown
       setError(null);
     } catch (cause) {
