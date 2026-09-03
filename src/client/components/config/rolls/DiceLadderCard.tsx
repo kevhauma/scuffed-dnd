@@ -11,9 +11,10 @@
 
 import { decomposeValue, formatLadderNotation } from '#shared/engine/dice/diceLadder';
 import type { DiceLadder } from '#shared/types';
-import { Button } from '../../ui/Button/Button';
 import { Card } from '../../ui/Card/Card';
+import { Menu } from '../../ui/Menu/Menu';
 import { Text } from '../../ui/Text/Text';
+import { editAndDelete } from '../shared/rowActionItems';
 
 /**
  * The value the worked example decomposes
@@ -43,22 +44,14 @@ export function DiceLadderCard({ ladder, onEdit, onDelete }: DiceLadderCardProps
             </Text>
           )}
         </div>
-        <div className="flex gap-2">
-          <Button
-            variant="secondary"
-            onClick={() => onEdit(ladder.id)}
-            className="text-sm px-2 py-1"
-          >
-            Edit
-          </Button>
-          <Button
-            variant="danger"
-            onClick={() => onDelete(ladder.id)}
-            className="text-sm px-2 py-1"
-          >
-            Delete
-          </Button>
-        </div>
+        <Menu
+          label={`Actions for ${ladder.name}`}
+          items={editAndDelete({
+            onEdit: () => onEdit(ladder.id),
+            onDelete: () => onDelete(ladder.id),
+          })}
+          className="shrink-0"
+        />
       </div>
 
       <div className="space-y-2">

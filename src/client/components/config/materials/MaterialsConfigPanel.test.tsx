@@ -24,6 +24,7 @@ vi.mock('../../../services/storage', () => ({
 }));
 
 import { useConfigStore } from '../../../stores/configStore';
+import { clickRowAction } from '../shared/rowActions.fixtures';
 import { MaterialsConfigPanel } from './MaterialsConfigPanel';
 
 function stat(overrides: Partial<Stat> & Pick<Stat, 'id' | 'name' | 'abbreviation'>): Stat {
@@ -86,12 +87,17 @@ function createConfig(overrides: Partial<Configuration> = {}): Configuration {
 /** A material's levels are collapsed until its card is expanded */
 const expandMaterial = () => fireEvent.click(screen.getByRole('button', { name: '▶' }));
 
-/** Open the one material tier's editor — the last Edit is the level's, below the category's and
- * the material's */
+/** A card's actions sit behind its ⋮ menu since TICKET-UI-02 */
+/**
+ * Open the one material level's editor
+ *
+ * Addressed by name rather than by "the last Edit on the page, below the category's and the
+ * material's" — the level's menu says which level it belongs to, so this no longer depends on the
+ * order three cards happen to be drawn in.
+ */
 const openLevelEditor = () => {
   expandMaterial();
-  const edits = screen.getAllByRole('button', { name: 'Edit' });
-  fireEvent.click(edits[edits.length - 1]);
+  clickRowAction('level 1 of Fur', 'Edit');
 };
 
 /** A badge's text is split across nodes, so it is matched on the span's whole content */

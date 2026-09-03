@@ -31,6 +31,7 @@ vi.mock('../../../services/storage', () => ({
 
 import { useCharacterStore } from '../../../stores/characterStore';
 import { useConfigStore } from '../../../stores/configStore';
+import { clickRowAction } from '../shared/rowActions.fixtures';
 import { PassivesConfigPanel } from './PassivesConfigPanel';
 
 /** A plain row of the sheet's tab: a name and a sentence that computes nothing */
@@ -93,6 +94,11 @@ const submitDialog = (label: string) => {
   fireEvent.click(submit as HTMLElement);
 };
 
+/**
+ * A card's actions sit behind its ⋮ menu since TICKET-UI-02
+ *
+ * The passive's name moved from a per-button `aria-label` onto the menu that holds both actions.
+ */
 describe('PassivesConfigPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -167,7 +173,7 @@ describe('PassivesConfigPanel', () => {
   it('should edit a passive in place', async () => {
     render(<PassivesConfigPanel />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Charm immunity' }));
+    clickRowAction('Charm immunity', 'Edit');
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Charm resistance' } });
     submitDialog('Update Passive');
 
@@ -180,7 +186,7 @@ describe('PassivesConfigPanel', () => {
   it('should delete a passive nobody holds', () => {
     render(<PassivesConfigPanel />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Charm immunity' }));
+    clickRowAction('Charm immunity', 'Delete');
 
     expect(storedPassives()).toEqual([]);
   });
@@ -193,7 +199,7 @@ describe('PassivesConfigPanel', () => {
     });
     render(<PassivesConfigPanel />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Charm immunity' }));
+    clickRowAction('Charm immunity', 'Delete');
 
     expect(storedPassives()).toHaveLength(1);
     expect(screen.getByText(/Character: Quackers/)).toBeDefined();
@@ -206,7 +212,7 @@ describe('PassivesConfigPanel', () => {
     });
     render(<PassivesConfigPanel />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Charm immunity' }));
+    clickRowAction('Charm immunity', 'Delete');
     fireEvent.click(screen.getByRole('button', { name: /Delete Anyway/i }));
 
     expect(storedPassives()).toEqual([]);

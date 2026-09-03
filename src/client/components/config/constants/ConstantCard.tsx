@@ -13,9 +13,10 @@
 
 import type { EntityReference } from '#shared/engine/dependencies';
 import type { Constant } from '#shared/types';
-import { Button } from '../../ui/Button/Button';
 import { Card } from '../../ui/Card/Card';
+import { Menu } from '../../ui/Menu/Menu';
 import { Text } from '../../ui/Text/Text';
+import { editAndDelete } from '../shared/rowActionItems';
 import { UsageList } from '../shared/UsageList';
 
 interface ConstantCardProps {
@@ -50,14 +51,14 @@ export function ConstantCard({ constant, usages, onEdit, onDelete }: ConstantCar
           )}
         </div>
 
-        <div className="flex gap-2">
-          <Button variant="secondary" size="sm" onClick={() => onEdit(constant.id)}>
-            Edit
-          </Button>
-          <Button variant="danger" size="sm" onClick={() => onDelete(constant.id)}>
-            Delete
-          </Button>
-        </div>
+        <Menu
+          label={`Actions for ${constant.displayName}`}
+          items={editAndDelete({
+            onEdit: () => onEdit(constant.id),
+            onDelete: () => onDelete(constant.id),
+          })}
+          className="shrink-0"
+        />
       </div>
 
       <Text variant="body-small-secondary" as="p" className="mb-3">

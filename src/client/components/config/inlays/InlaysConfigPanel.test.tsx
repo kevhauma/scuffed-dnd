@@ -25,6 +25,7 @@ vi.mock('../../../services/storage', () => ({
 
 import { useCharacterStore } from '../../../stores/characterStore';
 import { useConfigStore } from '../../../stores/configStore';
+import { clickRowAction } from '../shared/rowActions.fixtures';
 import { InlaysConfigPanel } from './InlaysConfigPanel';
 
 function stat(overrides: Partial<Stat> & Pick<Stat, 'id' | 'name' | 'abbreviation'>): Stat {
@@ -77,6 +78,12 @@ function createConfig(overrides: Partial<Configuration> = {}): Configuration {
 const storedInlays = () => useConfigStore.getState().config?.inlays ?? [];
 const expandZircon = () => fireEvent.click(screen.getByRole('button', { name: 'Expand Zircon' }));
 
+/**
+ * A card's actions sit behind its ⋮ menu since TICKET-UI-02
+ *
+ * The subject is the row the menu belongs to — a family (`Zircon`) or one of its rungs
+ * (`tier 9 of Zircon`), which is what the per-row `aria-label`s used to carry.
+ */
 describe('InlaysConfigPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -139,7 +146,7 @@ describe('InlaysConfigPanel', () => {
   it('should edit a family without disturbing its ladder', async () => {
     render(<InlaysConfigPanel />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    clickRowAction('Zircon', 'Edit');
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Zirconium' } });
     fireEvent.click(screen.getByRole('button', { name: 'Update Inlay' }));
 
@@ -153,7 +160,7 @@ describe('InlaysConfigPanel', () => {
     // `tiers.length + 1` would offer 3 to a family whose rungs are 1 and 9
     render(<InlaysConfigPanel />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add Tier' }));
+    clickRowAction('Zircon', 'Add Tier');
 
     await waitFor(() => {
       expect((screen.getByLabelText(/^Tier/) as HTMLInputElement).value).toBe('10');
@@ -163,17 +170,16 @@ describe('InlaysConfigPanel', () => {
   it('should add a tier with a grant through the store', async () => {
     render(<InlaysConfigPanel />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add Tier' }));
+    clickRowAction('Zircon', 'Add Tier');
     fireEvent.click(screen.getByRole('button', { name: 'Add Grant' }));
     fireEvent.change(screen.getByLabelText('Stat for grant row 1'), {
       target: { value: 'str-id' },
     });
     fireEvent.change(screen.getByLabelText('Modifier for row 1'), { target: { value: '12' } });
-    // The dialog's submit, not the card's open-the-dialog button of the same name
-    const submitTier = screen
-      .getAllByRole('button', { name: 'Add Tier' })
-      .find((button) => (button as HTMLButtonElement).type === 'submit');
-    fireEvent.click(submitTier as HTMLElement);
+    // Unambiguous since TICKET-UI-02: the card's open-the-dialog control is a menu item named
+    // "Add Tier" rather than a second button of that name, and it is gone the moment it is pressed
+    const submitTier = screen.getByRole('button', { name: 'Add Tier' });
+    fireEvent.click(submitTier);
 
     await waitFor(() => {
       expect(storedInlays()[0].tiers).toHaveLength(3);
@@ -191,7 +197,7 @@ describe('InlaysConfigPanel', () => {
     render(<InlaysConfigPanel />);
     expandZircon();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit tier 9 of Zircon' }));
+    clickRowAction('tier 9 of Zircon', 'Edit');
     fireEvent.change(screen.getByLabelText(/^Tier/), { target: { value: '1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Update Tier' }));
 
@@ -207,7 +213,7 @@ describe('InlaysConfigPanel', () => {
     render(<InlaysConfigPanel />);
     expandZircon();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit tier 9 of Zircon' }));
+    clickRowAction('tier 9 of Zircon', 'Edit');
     fireEvent.change(screen.getByLabelText('Modifier for row 1'), { target: { value: '11' } });
     fireEvent.click(screen.getByRole('button', { name: 'Update Tier' }));
 
@@ -226,7 +232,7 @@ describe('InlaysConfigPanel', () => {
     // validation does not cover.
     render(<InlaysConfigPanel />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add Tier' }));
+    clickRowAction('Zircon', 'Add Tier');
     const rung = screen.getByLabelText(/^Tier/);
     fireEvent.change(rung, { target: { value: '2.5' } });
     const form = rung.closest('form');
@@ -253,8 +259,8 @@ describe('InlaysConfigPanel', () => {
 
     const drawn = screen.getAllByText(/^Tier \d+$/).map((node) => node.textContent);
     expect(drawn).toEqual(['Tier 1', 'Tier 5', 'Tier 9']);
-    // …and the delete button still addresses the row it names, not the position it is drawn at
-    fireEvent.click(screen.getByRole('button', { name: 'Delete tier 5 of Zircon' }));
+    // …and the delete still addresses the row it names, not the position it is drawn at
+    clickRowAction('tier 5 of Zircon', 'Delete');
 
     await waitFor(() => {
       expect(storedInlays()[0].tiers.map((tier) => tier.tier)).toEqual([1, 9]);
@@ -265,7 +271,7 @@ describe('InlaysConfigPanel', () => {
     render(<InlaysConfigPanel />);
     expandZircon();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete tier 1 of Zircon' }));
+    clickRowAction('tier 1 of Zircon', 'Delete');
 
     await waitFor(() => {
       expect(storedInlays()[0].tiers.map((tier) => tier.tier)).toEqual([9]);
@@ -275,7 +281,7 @@ describe('InlaysConfigPanel', () => {
   it('should delete a family, since nothing can point at one yet', async () => {
     render(<InlaysConfigPanel />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    clickRowAction('Zircon', 'Delete');
 
     await waitFor(() => {
       expect(storedInlays()).toEqual([]);

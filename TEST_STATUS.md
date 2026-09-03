@@ -1,8 +1,9 @@
 # Test Status
 
-_Last verified: 2026-09-02 (`npx vitest run`) at **TICKET-NAV-03 — nested navigation, and a landing
-page with no frame**, the current count-setter at **4369** across 264 files. The
+_Last verified: 2026-09-02 (`npx vitest run`) at **TICKET-UI-02 — card and row actions behind a ⋮
+menu**, the current count-setter at **4386** across 265 files. The
 checkpoints before it were
+**TICKET-NAV-03 — nested navigation, and a landing page with no frame** at 4369,
 **TICKET-POL-03 — deployment shape: build, environment, data directory, backup** at 4348,
 **TICKET-DM-04 — the session roster with quick actions** at 4245 (and 4289 once LIVE-04 landed),
 **TICKET-LIVE-03 — presence, reconnect and replay** at 4183,
@@ -63,12 +64,12 @@ CR-08, CR-20) at 1674._
 
 ## Summary
 
-- **Total tests**: 4369
-- **Passing**: 4369 (100%)
+- **Total tests**: 4386
+- **Passing**: 4386 (100%)
 - **Skipped**: 0
 - **Failing**: 0
 
-Split across **264 files**: `server` in node, everything else in happy-dom.
+Split across **265 files**: `server` in node, everything else in happy-dom.
 
 > **This block had gone three checkpoints stale** (it read 3863 / 232 files, last true at DM-03)
 > and was corrected at LIVE-01. A summary that disagrees with the header of the very file whose job
@@ -315,6 +316,48 @@ Split across **264 files**: `server` in node, everything else in happy-dom.
 > gap is not a regression — nothing was failing at either number — it is a checkpoint that was
 > written from a partial run. PLY-01's delta is stated against the measured 2827, and the rule this
 > corrects is worth writing down: **re-measure the baseline, don't quote the last row.**
+
+## TICKET-UI-02 — +17 tests, +1 file (4369 → 4386), and eighteen menus in place of forty-two buttons
+
+**One new file, `components/ui/Menu/Menu.test.tsx` (+14)** — the keyboard and screen-reader contract
+for the row-actions primitive, which is the whole reason it is a primitive: eighteen call sites
+inherit whatever it asserts. The other **+3** are a new `describe` in the existing
+`libraryConventions.test.ts`, and they are the first cases in that file to look *outside*
+`components/ui/`: no feature component may render a raw `<button>` or hand-roll a `role="menu"`
+(Requirement 21.4, whose evidence can only live in the library's consumers).
+
+**The third of those three is the one that keeps the other two honest.** A source-scanning test
+passes green over an empty list, so *"should actually find the feature code it claims to scan"*
+asserts the walk returns more than a hundred files. The review that added it also widened the scan
+to `client/routes/` — a route file is feature code and Requirement 21.4 binds it identically — and
+loosened the menu pattern from `/role="menu(item)?"/`, which `role='menu'` in single quotes and
+`role="menubar"` both slipped past. All three were mutation-verified with a throwaway probe
+component under `routes/`, which the widened scan named by path and the narrow one had not seen.
+
+**No test was deleted, and none moved to a menu it did not already exercise.** Fourteen config panel
+suites gained an *arrangement* line each — the actions they click now sit behind a ⋮, so reaching one
+is open-then-pick — and not one assertion changed. That arrangement is **one function, not fourteen
+copies**: `config/shared/rowActions.fixtures.ts` holds `clickRowAction` / `clickRowEdit`, and the
+`.fixtures.ts` suffix is load-bearing — `.dependency-cruiser.mjs` counts it as a test file, which is
+what lets it import `@testing-library` without opening a path from production code to the harness. Three of those files got *better* at the same
+time, because a menu is named for its row where a button was not: `MaterialsConfigPanel` addresses
+`Actions for level 1 of Fur` instead of "the last Edit on the page, below the category's and the
+material's", and `StatsConfigPanel` addresses `Strength` instead of index `[0]`.
+
+**Three of the sixteen new tests are mutation-verified rather than assumed**, which is worth
+recording because two of them nearly went in guarding nothing:
+
+- The outside-press case fails if the dismissal listener moves from `mousedown` to `click`. The
+  *"fires exactly once"* case does **not** — containment saves the item either way — so the header
+  comment attributing that guard to it was wrong and was corrected against the measurement.
+- *"reach the items by arrow key after a mouse opened it"* fails without the already-open branch in
+  the trigger's key handler. That defect was predicted while writing the component, appeared to be
+  confirmed in the browser, and was actually proven here: **the browser run that seemed to show it
+  was sending `key: ""`**, because this harness's `computer{action:"key", text:"Down"}` delivers an
+  empty key string where `"ArrowDown"` delivers properly. An arrow-key check written with `"Down"`
+  proves nothing in either direction — worth knowing before the next ticket debugs a phantom.
+- The two `libraryConventions` cases fail on a probe component carrying a raw `<button>` and a
+  `role="menu"`, naming it by path.
 
 ## TICKET-NAV-03 — +21 tests, +1 file (4348 → 4369), and a rail that follows the store
 
@@ -3610,6 +3653,8 @@ cools off keeps its row with the ticket that cooled it, so the direction of trav
 
 | File | Hotspot score | First flagged by | Latest | Status |
 | --- | --- | --- | --- | --- |
+| `src/client/components/config/races/RacesConfigPanel.test.tsx` · `archetypes/ArchetypesConfigPanel.test.tsx` · `rolls/RollsConfigPanel.test.tsx` · `items/ItemsConfigPanel.test.tsx` | 7.0 · 7.0 · 6.6 · 5.5 | TICKET-UI-02's run | 3 commits each, 218–326 added / 1–4 deleted, 0.11–0.14 density, 0 fan-in | ▲ **Accelerating — TICKET-UI-02**. **Four rows on one line because they are one finding**, not four: each got the *same* two-line visit — a `clickAction` helper and the call sites routed through it — because the actions they click moved behind a ⋮. The reading is the one `CharacterList.test.tsx` records one ticket earlier, generalised: **a panel suite picks up churn whenever a control it merely reaches through changes shape**, and there were fourteen such suites this time. That is the cost of a base-component adoption and it is the right cost; what would earn a real tag is a ticket that has to reshape their `createConfig` fixtures rather than re-point a click. Two of the four came out *better* than they went in — the reach is now by row name (`Actions for level 1 of Fur`) rather than by position (`edits[edits.length - 1]`), so a fixture reorder can no longer silently retarget an assertion. **The duplicated helper was paid off in the same ticket, at the review's insistence**: the first cut left each of fourteen suites owning a private copy of the same four-line `clickAction`, deferred against a trigger (*"if UI-03's combobox adoption visits these same four again"*). That was the third-caller rule applied to `rowActionItems.ts` in production code and waived for the test half of the identical change, so `config/shared/rowActions.fixtures.ts` now holds the one copy and the fourteen import it |
+| `src/client/components/config/items/ItemCard.tsx` | 5.0 | TICKET-UI-02's run | 3 commits, 155 added / 51 deleted, 0.10 density, 3 fan-in | ▲ **Accelerating — TICKET-UI-02**. The only *source* file of the eighteen touched to come back tagged, and it is here because ITEM-01 and INV-05 both reshaped it recently — this ticket's own visit **deleted more than it added** (a nine-line button pair became a seven-line menu, and the `Button` import went with it). A row recording a file getting smaller is worth keeping precisely because the tag does not distinguish: **churn is churn, and the direction is the reader's job to check.** Nothing to do; if it appears again with lines *added*, that is the signal |
 | `src/client/components/shared/AppShell.test.tsx` | 6.4 | TICKET-NAV-03's run | 3 commits, 190 added / 0 deleted, 0.13 density, 0 fan-in | ▲ **Accelerating — TICKET-NAV-03** (5.9 before this ticket's review, **6.4** after it: the `act()` wrappers the review asked for cost 0.01 density and no new case, which is the cheapest kind of movement this table records). A first row, and the number to notice is **0 lines deleted across three commits**: this file has only ever grown, and NAV-03 added seven cases to it. The growth is legitimate — the rail gained a *state* it never had, so the cases that exist are cold/warm pairs rather than variations on one setup — but the shape to watch is that every case still renders the whole shell to ask about one string in it. **The trigger for the next ticket: if it needs a third axis** (a rail that varies by mode *and* ruleset *and* something else), split the mode cases from the ruleset ones before adding, rather than after. The gate's own logic is already out in `appNav.test.ts`, which is why this file did not grow further than it did |
 | `src/client/components/play/characters/CharacterList.test.tsx` | 4.5 | TICKET-NAV-03's run | 3 commits, 223 added / 3 deleted, 0.09 density, 0 fan-in | ▲ **Accelerating — TICKET-NAV-03**. **The smallest possible visit — one case, eight lines — and it is here because the rule is over every touched file that comes back Accelerating, test files included.** The case exists because a *different* file changed: `New Character` left the rail, so this page became the only way to the wizard, and the header button that had been asserted nowhere is now load-bearing. That is the row's reading rather than a complaint about the file: **a page picks up a test obligation when something elsewhere stops duplicating it.** Nothing to split yet at 0.09 density; what would earn a real tag is a ticket that has to reshape `createConfig` / `createCharacter` rather than add an `it` beside them |
 | `architecture/boundaries.test.ts` | 18.4 | TICKET-AUTH-01's run | 4 commits, 318 churn, 0.18 density | ▼ Cooling — **cooled by TICKET-GAM-03** (18.4 at AUTH-01, 18.6 now, velocity ▼). The score edged *up* 0.2 while the velocity turned: GAM-03 added one `it` for `the-server-sends-no-mail` and changed no harness, which is exactly the shape the row was watching for |

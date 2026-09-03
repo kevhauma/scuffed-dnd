@@ -53,6 +53,7 @@ export * from './FormulaEditor/FormulaEditor';
 export * from './Glyph/Glyph';
 export * from './Input/Input';
 export * from './Label/Label';
+export * from './Menu/Menu';
 export * from './Ornament/Ornament';
 export * from './Select/Select';
 export * from './Text/Text';

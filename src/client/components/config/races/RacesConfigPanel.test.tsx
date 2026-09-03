@@ -24,6 +24,7 @@ vi.mock('../../../services/storage', () => ({
 }));
 
 import { useConfigStore } from '../../../stores/configStore';
+import { clickRowEdit } from '../shared/rowActions.fixtures';
 import { RacesConfigPanel } from './RacesConfigPanel';
 
 function stat(overrides: Partial<Stat> & Pick<Stat, 'id' | 'name' | 'abbreviation'>): Stat {
@@ -67,7 +68,12 @@ function createConfig(overrides: Partial<Configuration> = {}): Configuration {
   };
 }
 
-const openEditor = () => fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+/**
+ * The one race card's editor, reached through its ⋮ menu (TICKET-UI-02)
+ *
+ * Matched on the menu's name rather than on the race's, so a fixture rename does not reach in here.
+ */
+const openEditor = () => clickRowEdit(/^Actions for /);
 
 describe('RacesConfigPanel', () => {
   beforeEach(() => {

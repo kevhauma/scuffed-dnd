@@ -10,7 +10,9 @@ import { useState } from 'react';
 import type { CurrencyTier, Material, MaterialCategory, Stat } from '#shared/types';
 import { Button } from '../../ui/Button/Button';
 import { Card } from '../../ui/Card/Card';
+import { Menu } from '../../ui/Menu/Menu';
 import { Text } from '../../ui/Text/Text';
+import { editAndDelete } from '../shared/rowActionItems';
 import { MaterialCard } from './MaterialCard';
 
 interface MaterialCategoryCardProps {
@@ -71,25 +73,17 @@ export function MaterialCategoryCard({
             </Text>
           )}
         </div>
-        <div className="flex gap-2">
-          <Button variant="secondary" onClick={onAddMaterial} className="text-sm px-2 py-1">
-            Add Material
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={() => onEditCategory(category.id)}
-            className="text-sm px-2 py-1"
-          >
-            Edit
-          </Button>
-          <Button
-            variant="danger"
-            onClick={() => onDeleteCategory(category.id)}
-            className="text-sm px-2 py-1"
-          >
-            Delete
-          </Button>
-        </div>
+        <Menu
+          label={`Actions for ${category.name}`}
+          items={[
+            { label: 'Add Material', onSelect: onAddMaterial },
+            ...editAndDelete({
+              onEdit: () => onEditCategory(category.id),
+              onDelete: () => onDeleteCategory(category.id),
+            }),
+          ]}
+          className="shrink-0"
+        />
       </div>
 
       {/* Materials List */}

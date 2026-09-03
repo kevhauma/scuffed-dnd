@@ -15,9 +15,10 @@
 
 import type { EquipmentSlot, Item, Skill } from '#shared/types';
 import { SkillBonusBadges } from '../../shared/SkillBonusBadges';
-import { Button } from '../../ui/Button/Button';
 import { Card } from '../../ui/Card/Card';
+import { Menu } from '../../ui/Menu/Menu';
 import { Text } from '../../ui/Text/Text';
+import { editAndDelete } from '../shared/rowActionItems';
 
 interface ItemCardProps {
   item: Item;
@@ -47,14 +48,14 @@ export function ItemCard({ item, equipmentSlots, skills, onEdit, onDelete }: Ite
             </Text>
           )}
         </div>
-        <div className="flex gap-2">
-          <Button variant="secondary" onClick={() => onEdit(item.id)} className="text-xs px-2 py-1">
-            Edit
-          </Button>
-          <Button variant="danger" onClick={() => onDelete(item.id)} className="text-xs px-2 py-1">
-            Delete
-          </Button>
-        </div>
+        <Menu
+          label={`Actions for ${item.name}`}
+          items={editAndDelete({
+            onEdit: () => onEdit(item.id),
+            onDelete: () => onDelete(item.id),
+          })}
+          className="shrink-0"
+        />
       </div>
 
       {/* Item Details */}

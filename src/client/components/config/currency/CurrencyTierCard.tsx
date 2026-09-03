@@ -9,7 +9,9 @@
 import type { CurrencyTier } from '#shared/types';
 import { Button } from '../../ui/Button/Button';
 import { Card } from '../../ui/Card/Card';
+import { Menu } from '../../ui/Menu/Menu';
 import { Text } from '../../ui/Text/Text';
+import { editAndDelete } from '../shared/rowActionItems';
 
 interface CurrencyTierCardProps {
   tier: CurrencyTier;
@@ -67,15 +69,15 @@ export function CurrencyTierCard({
           )}
         </div>
 
-        {/* Actions */}
-        <div className="flex gap-2">
-          <Button variant="secondary" size="sm" onClick={() => onEdit(tier.id)}>
-            Edit
-          </Button>
-          <Button variant="danger" size="sm" onClick={() => onDelete(tier.id)}>
-            Delete
-          </Button>
-        </div>
+        {/* Actions — the reorder controls above stay loose, for the reason `StatCard`'s do */}
+        <Menu
+          label={`Actions for ${tier.name}`}
+          items={editAndDelete({
+            onEdit: () => onEdit(tier.id),
+            onDelete: () => onDelete(tier.id),
+          })}
+          className="shrink-0"
+        />
       </div>
     </Card>
   );

@@ -27,6 +27,7 @@ vi.mock('../../../services/storage', () => ({
 
 import { useCharacterStore } from '../../../stores/characterStore';
 import { useConfigStore } from '../../../stores/configStore';
+import { clickRowAction } from '../shared/rowActions.fixtures';
 import { SpellsConfigPanel } from './SpellsConfigPanel';
 
 /** A plain row of the workbook: priced, ranged, with effect text */
@@ -77,6 +78,12 @@ function createConfig(overrides: Partial<Configuration> = {}): Configuration {
 
 const storedSpells = () => useConfigStore.getState().config?.spells ?? [];
 
+/**
+ * A card's actions sit behind its ⋮ menu since TICKET-UI-02
+ *
+ * The spell's name moved from a per-button `aria-label` onto the menu that holds both actions —
+ * which is what keeps four hundred rows' worth of controls distinguishable.
+ */
 const loadRuleset = (overrides: Partial<Configuration> = {}) => {
   act(() => {
     useConfigStore.setState({ config: createConfig(overrides), isLoaded: true });
@@ -350,7 +357,7 @@ describe('SpellsConfigPanel', () => {
   it('should edit a spell through the store', async () => {
     render(<SpellsConfigPanel />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Acid Splash' }));
+    clickRowAction('Acid Splash', 'Edit');
     fireEvent.change(screen.getByLabelText(/^Mana cost/), { target: { value: '120' } });
     fireEvent.click(screen.getByRole('button', { name: 'Update Spell' }));
 
@@ -363,7 +370,7 @@ describe('SpellsConfigPanel', () => {
   it('should clear a cost back to unpriced rather than leaving the old number behind', async () => {
     render(<SpellsConfigPanel />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Acid Splash' }));
+    clickRowAction('Acid Splash', 'Edit');
     fireEvent.change(screen.getByLabelText(/^Mana cost/), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: 'Update Spell' }));
 
@@ -375,7 +382,7 @@ describe('SpellsConfigPanel', () => {
   it('should delete a spell, since nothing can point at one yet', async () => {
     render(<SpellsConfigPanel />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Acid Splash' }));
+    clickRowAction('Acid Splash', 'Delete');
 
     await waitFor(() => {
       expect(storedSpells()).toEqual([]);

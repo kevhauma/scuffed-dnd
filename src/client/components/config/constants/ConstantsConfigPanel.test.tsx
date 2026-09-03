@@ -22,6 +22,7 @@ vi.mock('../../../services/storage', () => ({
 }));
 
 import { useConfigStore } from '../../../stores/configStore';
+import { clickRowAction } from '../shared/rowActions.fixtures';
 import { ConstantsConfigPanel } from './ConstantsConfigPanel';
 
 const config: Configuration = {
@@ -105,6 +106,12 @@ function cardFor(displayName: string): HTMLElement {
   return card;
 }
 
+/**
+ * A card's actions sit behind its ⋮ menu since TICKET-UI-02
+ *
+ * The menu is named for its own row, so this needs no `cardFor` scoping to tell two cards' Delete
+ * lines apart — which is the point of naming it that way.
+ */
 describe('ConstantsConfigPanel', () => {
   beforeEach(() => {
     useConfigStore.setState({ config: structuredClone(config), isLoaded: true });
@@ -169,7 +176,7 @@ describe('ConstantsConfigPanel', () => {
   it('should refuse to delete a referenced constant, naming what points at it', () => {
     render(<ConstantsConfigPanel />);
 
-    fireEvent.click(within(cardFor('Bonus divider')).getByRole('button', { name: 'Delete' }));
+    clickRowAction('Bonus divider', 'Delete');
 
     const dialog = within(screen.getByRole('dialog', { name: 'Still In Use' }));
     expect(dialog.getByText(/Constant Bonus divider cannot be deleted/)).toBeDefined();
@@ -180,7 +187,7 @@ describe('ConstantsConfigPanel', () => {
   it('should delete an unreferenced constant without a dialog', () => {
     render(<ConstantsConfigPanel />);
 
-    fireEvent.click(within(cardFor('APT value')).getByRole('button', { name: 'Delete' }));
+    clickRowAction('APT value', 'Delete');
 
     expect(screen.queryByText('Still In Use')).toBeNull();
     expect(useConfigStore.getState().config?.constants?.map((c) => c.id)).toEqual(['div-id']);

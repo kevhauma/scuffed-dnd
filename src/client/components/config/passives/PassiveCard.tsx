@@ -17,9 +17,10 @@
  */
 
 import type { Passive } from '#shared/types';
-import { Button } from '../../ui/Button/Button';
 import { Card } from '../../ui/Card/Card';
+import { Menu } from '../../ui/Menu/Menu';
 import { Text } from '../../ui/Text/Text';
+import { editAndDelete } from '../shared/rowActionItems';
 
 interface PassiveCardProps {
   passive: Passive;
@@ -48,24 +49,14 @@ export function PassiveCard({ passive, onEdit, onDelete }: PassiveCardProps) {
           )}
         </div>
 
-        <div className="flex shrink-0 gap-2">
-          <Button
-            variant="secondary"
-            onClick={() => onEdit(passive.id)}
-            aria-label={`Edit ${passive.name}`}
-            className="text-xs px-2 py-1"
-          >
-            Edit
-          </Button>
-          <Button
-            variant="danger"
-            onClick={() => onDelete(passive.id)}
-            aria-label={`Delete ${passive.name}`}
-            className="text-xs px-2 py-1"
-          >
-            Delete
-          </Button>
-        </div>
+        <Menu
+          label={`Actions for ${passive.name}`}
+          items={editAndDelete({
+            onEdit: () => onEdit(passive.id),
+            onDelete: () => onDelete(passive.id),
+          })}
+          className="shrink-0"
+        />
       </div>
     </Card>
   );

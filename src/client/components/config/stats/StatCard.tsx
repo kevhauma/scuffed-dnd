@@ -16,7 +16,9 @@
 import type { Stat } from '#shared/types';
 import { Button } from '../../ui/Button/Button';
 import { Card } from '../../ui/Card/Card';
+import { Menu } from '../../ui/Menu/Menu';
 import { Text } from '../../ui/Text/Text';
+import { editAndDelete } from '../shared/rowActionItems';
 
 export interface StatCardProps {
   stat: Stat;
@@ -93,12 +95,17 @@ export function StatCard({
           >
             ↓
           </Button>
-          <Button variant="secondary" onClick={() => onEdit(stat.id)} className="text-sm px-2 py-1">
-            Edit
-          </Button>
-          <Button variant="danger" onClick={() => onDelete(stat.id)} className="text-sm px-2 py-1">
-            Delete
-          </Button>
+          {/* The reorder arrows stay loose (TICKET-UI-02): a menu closes on each activation, so
+              moving a stat three places would be three open-and-pick cycles, and these are the
+              keyboard half of the drag handle — the accessible path. */}
+          <Menu
+            label={`Actions for ${stat.name}`}
+            items={editAndDelete({
+              onEdit: () => onEdit(stat.id),
+              onDelete: () => onDelete(stat.id),
+            })}
+            className="shrink-0"
+          />
         </div>
       </div>
 

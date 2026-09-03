@@ -71,6 +71,7 @@ export * from './rolls/useRollManager';
 export * from './shared/BlockedDeleteDialog';
 export * from './shared/ConfigEmptyState';
 export * from './shared/ConfigPanelShell';
+export * from './shared/rowActionItems';
 export * from './shared/StatRowsField';
 export * from './shared/UsageList';
 export * from './shared/useGuardedDelete';

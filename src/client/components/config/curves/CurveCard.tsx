@@ -23,8 +23,10 @@ import type {
 } from '#shared/types';
 import { Button } from '../../ui/Button/Button';
 import { Card } from '../../ui/Card/Card';
+import { Menu } from '../../ui/Menu/Menu';
 import { Select } from '../../ui/Select/Select';
 import { Text } from '../../ui/Text/Text';
+import { editAndDelete } from '../shared/rowActionItems';
 import { UsageList } from '../shared/UsageList';
 import { CurveGrid } from './CurveGrid';
 
@@ -94,14 +96,14 @@ export function CurveCard({
           </Text>
         </div>
 
-        <div className="flex gap-2">
-          <Button variant="secondary" size="sm" onClick={() => onEdit(curve.id)}>
-            Edit
-          </Button>
-          <Button variant="danger" size="sm" onClick={() => onDelete(curve.id)}>
-            Delete
-          </Button>
-        </div>
+        <Menu
+          label={`Actions for ${curve.displayName}`}
+          items={editAndDelete({
+            onEdit: () => onEdit(curve.id),
+            onDelete: () => onDelete(curve.id),
+          })}
+          className="shrink-0"
+        />
       </div>
 
       <Text variant="body-small-secondary" as="p" className="mb-3">

@@ -24,6 +24,7 @@ vi.mock('../../../services/storage', () => ({
 }));
 
 import { useConfigStore } from '../../../stores/configStore';
+import { clickRowAction } from '../shared/rowActions.fixtures';
 import { CurvesConfigPanel } from './CurvesConfigPanel';
 
 const config: Configuration = {
@@ -90,6 +91,7 @@ const config: Configuration = {
 /** The stored curve, so assertions read the ruleset rather than the render */
 const stored = () => useConfigStore.getState().config?.curves?.[0];
 
+/** A card's actions sit behind its ⋮ menu since TICKET-UI-02 */
 /** Type a number into one cell and commit it, the way the grid commits — on blur */
 function typeCell(label: string | RegExp, value: string) {
   const cell = screen.getByLabelText(label);
@@ -360,7 +362,7 @@ describe('CurvesConfigPanel', () => {
   it('should refuse to delete a curve a formula calls, naming what points at it', () => {
     render(<CurvesConfigPanel />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    clickRowAction('Point buy', 'Delete');
 
     const dialog = within(screen.getByRole('dialog', { name: 'Still In Use' }));
     expect(dialog.getByText(/Curve Point buy cannot be deleted/)).toBeDefined();

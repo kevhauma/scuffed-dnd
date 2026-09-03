@@ -666,6 +666,14 @@ would be a new decision, not an extension of the field. **`updateStat` clears it
 
 Identity rules that the rest of the app depends on:
 
+- **`GLYPH_NAMES` is a *persisted* vocabulary, not an icon set** (TICKET-INV-03, learned again the
+  hard way in TICKET-UI-02). It lives in [`types/config.ts`](../../../src/shared/types/config.ts)
+  rather than beside the component that draws it because an `EquipmentSlotPlacement` **stores** one
+  and `importExport.ts` validates against the set, so **adding a name is a persisted-shape change**:
+  it widens what an import accepts and it offers the new drawing in the equipment-slot picker
+  (`Glyph.catalogue.ts` is pinned to the list in both directions by `Glyph.test.tsx`, so a new name
+  must also earn a label and a group). Decorative chrome does **not** go here — TICKET-UI-02's ⋮ is
+  the literal character `⋮`, the way `Dialog`'s close control is a literal `×`.
 - **Every referenceable entity carries a stable `id`.** Since TICKET-REF-01 that includes stats
   and both skill kinds, whose `abbreviation` is renamable display data rather than the
   identity. **`updateSkill`/`deleteSkill` take the id** (TICKET-SKL-02 — a `Skill` has no code to

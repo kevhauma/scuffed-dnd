@@ -9,9 +9,10 @@
  */
 
 import type { DiceLadder, RollDefinition } from '#shared/types';
-import { Button } from '../../ui/Button/Button';
 import { Card } from '../../ui/Card/Card';
+import { Menu } from '../../ui/Menu/Menu';
 import { Text } from '../../ui/Text/Text';
+import { editAndDelete } from '../shared/rowActionItems';
 
 export interface RollDefinitionCardProps {
   roll: RollDefinition;
@@ -42,14 +43,14 @@ export function RollDefinitionCard({ roll, ladder, onEdit, onDelete }: RollDefin
             </Text>
           )}
         </div>
-        <div className="flex gap-2">
-          <Button variant="secondary" onClick={() => onEdit(roll.id)} className="text-sm px-2 py-1">
-            Edit
-          </Button>
-          <Button variant="danger" onClick={() => onDelete(roll.id)} className="text-sm px-2 py-1">
-            Delete
-          </Button>
-        </div>
+        <Menu
+          label={`Actions for ${roll.name}`}
+          items={editAndDelete({
+            onEdit: () => onEdit(roll.id),
+            onDelete: () => onDelete(roll.id),
+          })}
+          className="shrink-0"
+        />
       </div>
 
       <div className="space-y-2">

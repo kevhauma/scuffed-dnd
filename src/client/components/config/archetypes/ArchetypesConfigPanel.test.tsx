@@ -15,6 +15,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Configuration, Stat } from '#shared/types/config';
+import { clickRowAction } from '../shared/rowActions.fixtures';
 
 vi.mock('../../../services/storage', () => ({
   loadConfiguration: vi.fn(() => null),
@@ -71,7 +72,8 @@ function createConfig(overrides: Partial<Configuration> = {}): Configuration {
   };
 }
 
-const openEditor = () => fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+/** A card's actions sit behind its ⋮ menu since TICKET-UI-02 */
+const openEditor = () => clickRowAction('Strong', 'Edit');
 const storedArchetypes = () => useConfigStore.getState().config?.archetypes ?? [];
 
 describe('ArchetypesConfigPanel', () => {
@@ -205,7 +207,7 @@ describe('ArchetypesConfigPanel', () => {
     });
 
     render(<ArchetypesConfigPanel />);
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    clickRowAction('Strong', 'Delete');
 
     await waitFor(() => {
       expect(screen.getByText(/Aria/)).toBeDefined();

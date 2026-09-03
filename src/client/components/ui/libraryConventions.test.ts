@@ -10,7 +10,13 @@
  * styling, the presence of a `.style.ts`, or the completeness of the barrel, none of which
  * dependency-cruiser can see. The two are complementary rather than overlapping.
  *
- * **Validates: Requirements 21.2, 21.3, 21.6, 21.7, 22.1, 22.4**
+ * **The last block looks *outside* `ui/`, which the rest of the file does not** (TICKET-UI-02).
+ * Requirement 21.4 — feature components use the library exclusively — is a library rule whose
+ * evidence lives in its consumers, so there is nowhere else it could be asserted; and it was true
+ * with zero exceptions on the day it was written, which is the only moment a rule like that is
+ * cheap to start enforcing.
+ *
+ * **Validates: Requirements 21.2, 21.3, 21.4, 21.6, 21.7, 22.1, 22.4**
  */
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -134,6 +140,72 @@ describe('base component library conventions', () => {
 
     for (const component of components) {
       expect(barrel, `${component} missing from the barrel`).toContain(`'./${component}'`);
+    }
+  });
+});
+
+const CLIENT_ROOT = resolve(process.cwd(), 'src/client');
+const COMPONENTS_ROOT = join(CLIENT_ROOT, 'components');
+const ROUTES_ROOT = join(CLIENT_ROOT, 'routes');
+const LIBRARY_ROOT = join(COMPONENTS_ROOT, 'ui');
+
+/**
+ * Every feature component — everything under `components/` and `routes/` that is not the library
+ *
+ * `routes/` is in scope because a route file is feature code: Requirement 21.4 binds it exactly as
+ * it binds a component, and a raw `<button>` reaches a User from either. It is clean today, so
+ * extending the walk is free now and expensive after the first violation lands.
+ *
+ * Test files are excluded: a test may render a bare `<button>` as a fixture for the thing it is
+ * exercising, which is arranging a scenario rather than building the app's UI out of raw elements.
+ */
+function featureFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((entry) => {
+    const full = join(dir, entry);
+    if (full === LIBRARY_ROOT) return [];
+    if (statSync(full).isDirectory()) return featureFiles(full);
+    const isSource = full.endsWith('.tsx') && !full.includes('.test.');
+    return isSource ? [full] : [];
+  });
+}
+
+/** Both roots, as paths relative to `src/client` so a failure names something readable */
+function featureSources(): { where: string; source: string }[] {
+  const inComponents = featureFiles(COMPONENTS_ROOT);
+  const inRoutes = featureFiles(ROUTES_ROOT);
+  const everything = [...inComponents, ...inRoutes];
+
+  return everything.map((file) => {
+    const where = file.slice(CLIENT_ROOT.length + 1).replace(/\\/g, '/');
+    const source = readFileSync(file, 'utf8');
+    return { where, source };
+  });
+}
+
+describe('feature components compose the library', () => {
+  // Without this, a walk that silently stopped finding files would leave both cases below passing
+  // green over an empty list — the failure mode of every source-scanning test.
+  it('should actually find the feature code it claims to scan', () => {
+    const scanned = featureSources();
+
+    expect(scanned.length).toBeGreaterThan(100);
+  });
+
+  it('should build controls out of primitives rather than raw elements (Requirement 21.4)', () => {
+    for (const { where, source } of featureSources()) {
+      expect(source, `${where} renders a raw <button> — compose ui/Button`).not.toMatch(/<button/);
+    }
+  });
+
+  it('should leave the menu pattern to ui/Menu (TICKET-UI-02)', () => {
+    // A second hand-rolled popover is how the keyboard and screen-reader contract gets halved:
+    // eighteen call sites inherit `Menu`'s, and a `role="menu"` written anywhere else inherits
+    // nothing. The pattern is loose on purpose — `role='menu'`, `role={MENU}` and `role="menubar"`
+    // are the same mistake, and a narrow match would wave all three through.
+    for (const { where, source } of featureSources()) {
+      expect(source, `${where} hand-rolls a menu — compose ui/Menu`).not.toMatch(
+        /role=['"{]?\s*['"]?menu/
+      );
     }
   });
 });

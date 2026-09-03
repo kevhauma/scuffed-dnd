@@ -16,7 +16,9 @@ import type { CurrencyTier, Material, Stat } from '#shared/types';
 import { StatModifierBadges } from '../../shared/StatModifierBadges';
 import { Button } from '../../ui/Button/Button';
 import { Card } from '../../ui/Card/Card';
+import { Menu } from '../../ui/Menu/Menu';
 import { Text } from '../../ui/Text/Text';
+import { editAndDelete } from '../shared/rowActionItems';
 
 interface MaterialCardProps {
   material: Material;
@@ -72,29 +74,18 @@ export function MaterialCard({
             </Text>
           )}
         </div>
-        <div className="flex gap-2">
-          <Button
-            variant="secondary"
-            onClick={() => onAddLevel(material.id)}
-            className="text-xs px-2 py-1"
-          >
-            Add Level
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={() => onEdit(material.id)}
-            className="text-xs px-2 py-1"
-          >
-            Edit
-          </Button>
-          <Button
-            variant="danger"
-            onClick={() => onDelete(material.id)}
-            className="text-xs px-2 py-1"
-          >
-            Delete
-          </Button>
-        </div>
+        {/* Add Level is just another item in the list, not a prop on the menu */}
+        <Menu
+          label={`Actions for ${material.name}`}
+          items={[
+            { label: 'Add Level', onSelect: () => onAddLevel(material.id) },
+            ...editAndDelete({
+              onEdit: () => onEdit(material.id),
+              onDelete: () => onDelete(material.id),
+            }),
+          ]}
+          className="shrink-0"
+        />
       </div>
 
       {/* Material Levels */}
@@ -116,22 +107,17 @@ export function MaterialCard({
                       Level {level.level}: {level.name}
                     </Text>
                   </div>
-                  <div className="flex gap-2">
-                    <Button
-                      variant="secondary"
-                      onClick={() => onEditLevel(material.id, index)}
-                      className="text-xs px-2 py-0.5"
-                    >
-                      Edit
-                    </Button>
-                    <Button
-                      variant="danger"
-                      onClick={() => onDeleteLevel(material.id, index)}
-                      className="text-xs px-2 py-0.5"
-                    >
-                      Delete
-                    </Button>
-                  </div>
+                  {/* The row that motivated the whole ticket: an expanded ten-tier material used
+                      to show 23 buttons. The menu is named for its level, so forty of them on a
+                      page are still told apart. */}
+                  <Menu
+                    label={`Actions for level ${level.level} of ${material.name}`}
+                    items={editAndDelete({
+                      onEdit: () => onEditLevel(material.id, index),
+                      onDelete: () => onDeleteLevel(material.id, index),
+                    })}
+                    className="shrink-0"
+                  />
                 </div>
 
                 {/* Bonuses */}

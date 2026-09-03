@@ -240,12 +240,33 @@ Two families of judgement, both concrete here rather than generic.
   as is a modal or popover owning its placement. Every one accepts `className` so the caller can
   position it. `src/client/components/ui/libraryConventions.test.ts` asserts all of this, plus that each
   component has a `.style.ts` and appears in the barrel — run it before hand-auditing.
+- **A popover primitive anchors on an inner wrapper, never on its root** (TICKET-UI-02). This is the
+  shape to copy for anything that opens — `Menu` today, and the row-action menus of MAT-04, ITEM-03,
+  RACE-05 and NAV-04 through it. `baseStyles` is the empty string, so the outermost element carries
+  nothing but the caller's `className`; an inner anchor carries `relative`; the sheet carries
+  `absolute`, its `z-`, and any margin. It is `FormulaEditor`'s existing shape stated as a rule, and
+  it settles Requirement 21.3 *inside* the requirement rather than by widening it — a component that
+  puts `relative` on its own root is asking for an exception it does not need. Assert the split in
+  the component's own test against the style module's source, the way `Menu.test.tsx` does; the
+  library-wide convention test only sees the root constant.
 - **Theme tokens only inside `components/ui/`** — no `bg-white` (use `parchment-50`, the paper
   tone) and no hex literals. A new shade goes in `styles.css`'s `@theme` block as a named token
   first (`--color-royal-dark`, `--color-crimson-dark`, …). Note: Tailwind v4's dev server serves a
   stale CSS bundle after a new token is added — hard-reload before concluding it doesn't work.
 - **Feature components own all layout** and compose base components — never a raw `<button>`,
-  `<input>`, `<select>`, or `<textarea>` in `components/config/` or `components/play/`.
+  `<input>`, `<select>`, or `<textarea>` in `components/config/` or `components/play/`. Since
+  TICKET-UI-02 the `<button>` half is **checked**, not just stated: `libraryConventions.test.ts`
+  walks every non-test `.tsx` under `components/` outside `ui/` and fails on one, along with any
+  hand-rolled `role="menu"`. It was true with zero exceptions the day it was written, which is the
+  only moment a rule like that is cheap to start enforcing.
+- **A row's actions go behind `ui/Menu`, not beside it** (TICKET-UI-02, v4.1 D4). A card or table
+  row with an *Edit* and a *Delete* renders one ⋮, its items from
+  `config/shared/rowActionItems.ts`'s `editAndDelete`, and the menu is **named for its row**
+  (`label="Actions for Strength"`) so forty of them stay distinguishable to a screen reader. A third
+  action is another item in the list, never a prop on the menu. Two kinds of control stay loose and
+  the distinction is worth keeping: a **disclosure** (`▶`/`▼`, which changes what the row shows) and
+  **repeated direct manipulation** (`↑`/`↓` reordering, which is also the keyboard half of a drag
+  handle) — a menu closes on each activation, so burying either makes the accessible path worse.
 - Class strings live in the sibling `.style.ts` as `baseStyles` / `variantStyles` / `sizeStyles`
   constants joined from arrays, not inline template literals in the JSX.
 - A domain folder in `components/config/` follows the four-part shape: `XConfigPanel` (layout and

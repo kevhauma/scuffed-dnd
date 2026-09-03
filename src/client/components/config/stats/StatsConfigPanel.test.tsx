@@ -26,6 +26,7 @@ vi.mock('../../../services/storage', () => ({
 }));
 
 import { useConfigStore } from '../../../stores/configStore';
+import { clickRowAction } from '../shared/rowActions.fixtures';
 import { StatsConfigPanel } from './StatsConfigPanel';
 
 const config: Configuration = {
@@ -88,6 +89,7 @@ const config: Configuration = {
 /** The open dialog, so a query cannot pick up the panel's own "Add Stat" button behind it */
 const dialog = () => within(screen.getByRole('dialog'));
 
+/** A card's actions sit behind its ⋮ menu since TICKET-UI-02 */
 /** Open the add dialog and fill the identity fields every save needs */
 function openAddDialogWith(name: string, abbreviation: string) {
   fireEvent.click(screen.getByRole('button', { name: 'Add Stat' }));
@@ -178,8 +180,8 @@ describe('StatsConfigPanel', () => {
     it('should clear a bound the User emptied rather than keeping the old number', async () => {
       render(<StatsConfigPanel />);
 
-      // The first card is Strength, the only stat with a bound to clear
-      fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]);
+      // Strength is the only stat with a bound to clear — named rather than picked by position
+      clickRowAction('Strength', 'Edit');
       fireEvent.change(dialog().getByLabelText(/^Maximum/), { target: { value: '' } });
       fireEvent.click(dialog().getByRole('button', { name: 'Update Stat' }));
 
@@ -193,7 +195,7 @@ describe('StatsConfigPanel', () => {
     it('should load the stat being edited into the form', () => {
       render(<StatsConfigPanel />);
 
-      fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]);
+      clickRowAction('Strength', 'Edit');
 
       expect(dialog().getByLabelText(/^Name/)).toHaveProperty('value', 'Strength');
       expect(dialog().getByLabelText(/^Maximum/)).toHaveProperty('value', '30');

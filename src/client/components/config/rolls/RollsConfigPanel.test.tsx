@@ -27,6 +27,7 @@ vi.mock('../../../services/storage', () => ({
 
 import { useCharacterStore } from '../../../stores/characterStore';
 import { useConfigStore } from '../../../stores/configStore';
+import { clickRowAction } from '../shared/rowActions.fixtures';
 import { DiceLaddersConfigPanel } from './DiceLaddersConfigPanel';
 import { RollsConfigPanel } from './RollsConfigPanel';
 
@@ -88,9 +89,15 @@ function createConfig(overrides: Partial<Configuration> = {}): Configuration {
 const storedRolls = () => useConfigStore.getState().config?.rollDefinitions ?? [];
 const storedLadders = () => useConfigStore.getState().config?.diceLadders ?? [];
 
-/** Each panel renders one card, so its Edit and Delete are unambiguous within that render */
-const clickEdit = () => fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-const clickDelete = () => fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+/**
+ * Each panel renders one card, so its ⋮ menu is unambiguous within that render
+ *
+ * The actions moved behind that menu in TICKET-UI-02, so reaching one is open-then-pick.
+ */
+const clickAction = (action: string) => clickRowAction(/^Actions for /, action);
+
+const clickEdit = () => clickAction('Edit');
+const clickDelete = () => clickAction('Delete');
 
 /**
  * The roll's input box

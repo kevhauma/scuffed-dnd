@@ -165,8 +165,13 @@ acceptance criteria.
 - **All user-authored math goes through the formula engine** (`parseFormula` → `validateFormula` →
   `evaluateFormula`). No `eval`, no `new Function`, no hand-rolled arithmetic parsing.
 - **Base components (`components/ui/`) carry intrinsic styling only** — no margin, flex/grid,
-  `position`, z-index, or parent-imposed sizing. Feature components own all layout and compose
-  primitives instead of raw `<button>`/`<input>`/`<select>`/`<textarea>`.
+  `position`, z-index, or parent-imposed sizing **on their outermost element**; laying out a
+  component's *own* sub-elements is fine. A **popover primitive anchors on an inner wrapper, never
+  on its root** (TICKET-UI-02): `baseStyles` is empty, an inner anchor carries `relative`, and the
+  sheet carries `absolute` and its `z-`. Feature components own all layout and compose primitives
+  instead of raw `<button>`/`<input>`/`<select>`/`<textarea>` — and the `<button>` half is now
+  **checked** by `components/ui/libraryConventions.test.ts`, which also fails on a hand-rolled
+  `role="menu"` outside `ui/Menu/`.
 - **Medieval theme tokens only** — `parchment-*`, `ink-*`, `stone-*`, `crimson`, `forest`,
   `royal`, `amber`, `font-heading`/`font-body`/`font-mono`, `shadow-parchment*`. A raw hex or a
   `bg-blue-500` is a bug.
@@ -329,6 +334,13 @@ acceptance criteria.
 **In-browser verification**: always ask the user whether to verify in the browser. If they
 decline, continue with the task and leave the browser criterion open with a note. If something is
 broken in the browser, they will come back to correct it.
+
+**An arrow-key check must send `"ArrowDown"`, never `"Down"`** (learned closing TICKET-UI-02). The
+preview harness's `computer{action:"key", text:"Down"}` delivers a `keydown` whose `key` is the
+**empty string**, so any handler that switches on `event.key` correctly ignores it — and the check
+reads as a broken feature. `"ArrowDown"` / `"ArrowUp"` deliver properly. A run using the short name
+proves nothing in either direction, so confirm the key that actually arrived (a one-line
+`document.addEventListener('keydown', …)` probe) before concluding a keyboard interaction is broken.
 
 **A check that needs two Accounts needs two cookie jars, not two sign-ins** (learned closing
 TICKET-GAM-03). Cookies are scoped to the *host*, so the one dev server answering on

@@ -11,9 +11,10 @@
  */
 
 import type { Skill, Stat } from '#shared/types';
-import { Button } from '../../../ui/Button/Button';
 import { Card } from '../../../ui/Card/Card';
+import { Menu } from '../../../ui/Menu/Menu';
 import { Text } from '../../../ui/Text/Text';
+import { editAndDelete } from '../../shared/rowActionItems';
 
 interface SkillCardProps {
   skill: Skill;
@@ -32,18 +33,14 @@ export function SkillCard({ skill, stats, onEdit, onDelete }: SkillCardProps) {
         <Text variant="h5" as="h3">
           {skill.name}
         </Text>
-        <div className="flex gap-2">
-          <Button
-            variant="secondary"
-            onClick={() => onEdit(skill.id)}
-            className="text-sm px-2 py-1"
-          >
-            Edit
-          </Button>
-          <Button variant="danger" onClick={() => onDelete(skill.id)} className="text-sm px-2 py-1">
-            Delete
-          </Button>
-        </div>
+        <Menu
+          label={`Actions for ${skill.name}`}
+          items={editAndDelete({
+            onEdit: () => onEdit(skill.id),
+            onDelete: () => onDelete(skill.id),
+          })}
+          className="shrink-0"
+        />
       </div>
 
       {skill.description && (

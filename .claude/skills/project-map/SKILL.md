@@ -1130,11 +1130,36 @@ And two are the operator's doors into the built artefact — plain runners, not 
 
 **`ui/` — base primitives.** One folder per component holding `Name.tsx`, `Name.style.ts`,
 `Name.test.tsx`. Current set: Button, Input, Select, Textarea, Checkbox, Card, Label, Text,
-FormField, Dialog, FormulaEditor, ValidationReport, ErrorChip — **read `ui/index.ts` for the live
-list**. They carry intrinsic styling only (colors, typography, padding, borders, states); margin,
-flex/grid, and positioning arrive from the caller's `className`.
+FormField, Dialog, Menu, FormulaEditor, ValidationReport, ErrorChip — **read `ui/index.ts` for the
+live list**. They carry intrinsic styling only (colors, typography, padding, borders, states);
+margin, flex/grid, and positioning arrive from the caller's `className`.
 `libraryConventions.test.ts` enforces all of that by walking the folder, so a new primitive is
-covered without editing the test.
+covered without editing the test — **and since TICKET-UI-02 it also looks *outside* `ui/`**, failing
+on any feature component that renders a raw `<button>` or hand-rolls a `role="menu"` (Requirement
+21.4, whose evidence can only live in the library's consumers).
+
+**`Menu`** (TICKET-UI-02) is the row-actions primitive: a ⋮ trigger — or whatever `triggerContent`
+the caller supplies, because TICKET-NAV-04's is an avatar — over a list of `{label, onSelect, tone}`
+items, one of which may be `MENU_ITEM_TONE.DANGER`. Eighteen call sites across sixteen configuration
+cards, and the three table tickets (MAT-04, ITEM-03, RACE-05) hang their row actions off it rather
+than inventing per-table buttons. Three things worth knowing before touching it:
+
+- **It is the popover-anchoring exemplar**, and it resolves Requirement 21.3 without claiming a new
+  exception: the root wears nothing but the caller's `className`, an inner anchor wears `relative`,
+  and every `absolute`/`z-`/margin lives on the popover — `FormulaEditor`'s shape, copied
+  deliberately. `Menu.test.tsx` asserts that split against `Menu.style.ts`'s own source.
+- **The ⋮ is a literal character, not a `Glyph`.** `GLYPH_NAMES` is *persisted* vocabulary
+  (`EquipmentSlotPlacement`, validated on import), so a decorative menu icon has no business in it.
+- **Its keyboard contract is deliberately bounded**: arrow traversal with wrap, Escape closing and
+  restoring focus, outside-press closing without stealing focus, Tab leaving. No Home/End, no
+  typeahead, no `aria-activedescendant`, no submenus — nothing needs them yet.
+
+**`config/shared/rowActionItems.ts`** is the pair every card's menu ends with — `editAndDelete({
+onEdit, onDelete })`. Extracted on arrival rather than after the fact, because sixteen identical
+two-item arrays is well past the third caller; what it actually buys is that **no card can spell
+*Delete* without the danger tone**. A card with a third action composes
+(`[{ label: 'Add Level', … }, ...editAndDelete(…)]`) rather than configuring — there is no
+`onAddLevel` prop on the menu.
 
 `ErrorChip` (TICKET-FORM-06) is the standard stand-in for a value that could not be calculated.
 It takes plain `label`/`detail` strings, never a `FormulaError` — the caller turns an error into

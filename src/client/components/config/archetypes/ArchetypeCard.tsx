@@ -13,9 +13,10 @@
 
 import type { Archetype, Stat } from '#shared/types';
 import { groupStatsByAffinity } from '../../shared/affinityGroups';
-import { Button } from '../../ui/Button/Button';
 import { Card } from '../../ui/Card/Card';
+import { Menu } from '../../ui/Menu/Menu';
 import { Text } from '../../ui/Text/Text';
+import { editAndDelete } from '../shared/rowActionItems';
 
 export interface ArchetypeCardProps {
   archetype: Archetype;
@@ -39,22 +40,14 @@ export function ArchetypeCard({ archetype, availableStats, onEdit, onDelete }: A
             </Text>
           )}
         </div>
-        <div className="flex gap-2">
-          <Button
-            variant="secondary"
-            onClick={() => onEdit(archetype.id)}
-            className="text-sm px-2 py-1"
-          >
-            Edit
-          </Button>
-          <Button
-            variant="danger"
-            onClick={() => onDelete(archetype.id)}
-            className="text-sm px-2 py-1"
-          >
-            Delete
-          </Button>
-        </div>
+        <Menu
+          label={`Actions for ${archetype.name}`}
+          items={editAndDelete({
+            onEdit: () => onEdit(archetype.id),
+            onDelete: () => onDelete(archetype.id),
+          })}
+          className="shrink-0"
+        />
       </div>
 
       {availableStats.length === 0 ? (

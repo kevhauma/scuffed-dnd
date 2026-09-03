@@ -17,7 +17,9 @@ import type { Inlay, Stat } from '#shared/types';
 import { StatModifierBadges } from '../../shared/StatModifierBadges';
 import { Button } from '../../ui/Button/Button';
 import { Card } from '../../ui/Card/Card';
+import { Menu } from '../../ui/Menu/Menu';
 import { Text } from '../../ui/Text/Text';
+import { editAndDelete } from '../shared/rowActionItems';
 
 interface InlayCardProps {
   inlay: Inlay;
@@ -76,25 +78,17 @@ export function InlayCard({
             </Text>
           )}
         </div>
-        <div className="flex shrink-0 gap-2">
-          <Button
-            variant="secondary"
-            onClick={() => onAddTier(inlay.id)}
-            className="text-xs px-2 py-1"
-          >
-            Add Tier
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={() => onEdit(inlay.id)}
-            className="text-xs px-2 py-1"
-          >
-            Edit
-          </Button>
-          <Button variant="danger" onClick={() => onDelete(inlay.id)} className="text-xs px-2 py-1">
-            Delete
-          </Button>
-        </div>
+        <Menu
+          label={`Actions for ${inlay.name}`}
+          items={[
+            { label: 'Add Tier', onSelect: () => onAddTier(inlay.id) },
+            ...editAndDelete({
+              onEdit: () => onEdit(inlay.id),
+              onDelete: () => onDelete(inlay.id),
+            }),
+          ]}
+          className="shrink-0"
+        />
       </div>
 
       {isExpanded && (
@@ -110,24 +104,17 @@ export function InlayCard({
                   <Text variant="body-small" className="font-semibold">
                     Tier {tier.tier}
                   </Text>
-                  <div className="flex shrink-0 gap-2">
-                    <Button
-                      variant="secondary"
-                      onClick={() => onEditTier(inlay.id, index)}
-                      aria-label={`Edit tier ${tier.tier} of ${inlay.name}`}
-                      className="text-xs px-2 py-0.5"
-                    >
-                      Edit
-                    </Button>
-                    <Button
-                      variant="danger"
-                      onClick={() => onDeleteTier(inlay.id, index)}
-                      aria-label={`Delete tier ${tier.tier} of ${inlay.name}`}
-                      className="text-xs px-2 py-0.5"
-                    >
-                      Delete
-                    </Button>
-                  </div>
+                  {/* The per-tier row is `MaterialCard`'s per-level row one entity over, so it
+                      takes the same menu. The rung's own number stays in the name, which is what
+                      the old pair of `aria-label`s were carrying. */}
+                  <Menu
+                    label={`Actions for tier ${tier.tier} of ${inlay.name}`}
+                    items={editAndDelete({
+                      onEdit: () => onEditTier(inlay.id, index),
+                      onDelete: () => onDeleteTier(inlay.id, index),
+                    })}
+                    className="shrink-0"
+                  />
                 </div>
 
                 {tier.bonuses.length === 0 ? (

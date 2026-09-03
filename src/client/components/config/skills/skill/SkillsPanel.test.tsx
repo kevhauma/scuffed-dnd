@@ -22,6 +22,7 @@ vi.mock('../../../../services/storage', () => ({
 }));
 
 import { useConfigStore } from '../../../../stores/configStore';
+import { clickRowEdit } from '../../shared/rowActions.fixtures';
 import { SkillsPanel } from './SkillsPanel';
 
 const config: Configuration = {
@@ -98,6 +99,11 @@ function save() {
   fireEvent.submit(form);
 }
 
+/** The one skill card's editor, reached through its ⋮ menu (TICKET-UI-02) */
+function openEditor() {
+  clickRowEdit(/^Actions for /);
+}
+
 describe('SkillsPanel', () => {
   beforeEach(() => {
     useConfigStore.setState({ config: structuredClone(config), isLoaded: true });
@@ -113,7 +119,7 @@ describe('SkillsPanel', () => {
   it('should wire the dialog’s confirm button to submit rather than to a handler', () => {
     render(<SkillsPanel />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    openEditor();
     const confirm = within(screen.getByRole('dialog')).getByRole('button', {
       name: 'Update Skill',
     });
@@ -127,7 +133,7 @@ describe('SkillsPanel', () => {
   it('should add a weight row to an existing skill and store it', async () => {
     render(<SkillsPanel />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    openEditor();
     expect(weightRows().pickers).toHaveLength(1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Add Stat' }));
@@ -148,7 +154,7 @@ describe('SkillsPanel', () => {
   it('should remove a weight row and store the skill without it', async () => {
     render(<SkillsPanel />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    openEditor();
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }));
     save();
 
@@ -158,7 +164,7 @@ describe('SkillsPanel', () => {
   it('should change a weight row’s stat and weight', async () => {
     render(<SkillsPanel />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    openEditor();
     fireEvent.change(weightRows().pickers[0], { target: { value: 'stat-dex' } });
     fireEvent.change(weightRows().weights[0], { target: { value: '0.3' } });
     save();
@@ -171,7 +177,7 @@ describe('SkillsPanel', () => {
   it('should name every weight-row control by its row (CR-35)', async () => {
     render(<SkillsPanel />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    openEditor();
     fireEvent.click(screen.getByRole('button', { name: 'Add Stat' }));
     await waitFor(() => expect(weightRows().pickers).toHaveLength(2));
 

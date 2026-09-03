@@ -20,6 +20,7 @@ vi.mock('../../../services/storage', () => ({
 }));
 
 import { useConfigStore } from '../../../stores/configStore';
+import { clickRowEdit } from '../shared/rowActions.fixtures';
 import { EquipmentSlotsConfigPanel } from './EquipmentSlotsConfigPanel';
 
 describe('EquipmentSlotsConfigPanel', () => {
@@ -76,7 +77,8 @@ describe('EquipmentSlotsConfigPanel', () => {
     });
 
     render(<EquipmentSlotsConfigPanel />);
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    // The slot's actions sit behind its ⋮ menu since TICKET-UI-02
+    clickRowEdit('Head');
     fireEvent.change(screen.getByLabelText(/^Display Name/), { target: { value: 'Headgear' } });
     fireEvent.submit(screen.getByLabelText(/^Display Name/).closest('form') as HTMLFormElement);
 

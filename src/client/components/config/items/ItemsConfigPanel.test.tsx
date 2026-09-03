@@ -12,6 +12,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Configuration, Item, Skill } from '#shared/types/config';
 import { useConfigStore } from '../../../stores/configStore';
+import { clickRowEdit } from '../shared/rowActions.fixtures';
 import { ItemsConfigPanel } from './ItemsConfigPanel';
 
 describe('ItemsConfigPanel', () => {
@@ -116,6 +117,9 @@ describe('ItemsConfigPanel', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Add Item' }));
       fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Battleaxe' } });
     };
+
+    /** A template's actions sit behind its ⋮ menu since TICKET-UI-02 */
+    const editTemplate = (name: string) => clickRowEdit(name);
 
     // The panel's action and the dialog's submit are both labelled "Add Item", so the save is
     // driven through the form itself — which is what the button does anyway
@@ -279,7 +283,7 @@ describe('ItemsConfigPanel', () => {
       });
       render(<ItemsConfigPanel />);
 
-      fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+      editTemplate('Battleaxe');
       fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
       fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
 
@@ -311,7 +315,7 @@ describe('ItemsConfigPanel', () => {
       });
       render(<ItemsConfigPanel />);
 
-      fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+      editTemplate('Battleaxe');
       fireEvent.change(screen.getByLabelText(/^Shop/), { target: { value: '   ' } });
       fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
 

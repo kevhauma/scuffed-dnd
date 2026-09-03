@@ -11,11 +11,12 @@
  */
 
 import type { EquipmentSlot } from '#shared/types';
-import { Button } from '../../ui/Button/Button';
 import { Card } from '../../ui/Card/Card';
 import { Glyph } from '../../ui/Glyph/Glyph';
 import { GLYPH_LABELS } from '../../ui/Glyph/Glyph.catalogue';
+import { Menu } from '../../ui/Menu/Menu';
 import { Text } from '../../ui/Text/Text';
+import { editAndDelete } from '../shared/rowActionItems';
 
 interface EquipmentSlotCardProps {
   slot: EquipmentSlot;
@@ -52,22 +53,14 @@ export function EquipmentSlotCard({ slot, onEdit, onDelete }: EquipmentSlotCardP
             )}
           </div>
         </div>
-        <div className="flex gap-2">
-          <Button
-            variant="secondary"
-            onClick={() => onEdit(slot.type)}
-            className="text-sm px-2 py-1"
-          >
-            Edit
-          </Button>
-          <Button
-            variant="danger"
-            onClick={() => onDelete(slot.type)}
-            className="text-sm px-2 py-1"
-          >
-            Delete
-          </Button>
-        </div>
+        <Menu
+          label={`Actions for ${slot.name}`}
+          items={editAndDelete({
+            onEdit: () => onEdit(slot.type),
+            onDelete: () => onDelete(slot.type),
+          })}
+          className="shrink-0"
+        />
       </div>
     </Card>
   );

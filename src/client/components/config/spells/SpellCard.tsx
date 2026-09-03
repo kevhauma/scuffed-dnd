@@ -17,9 +17,10 @@
  */
 
 import type { Spell } from '#shared/types';
-import { Button } from '../../ui/Button/Button';
 import { Card } from '../../ui/Card/Card';
+import { Menu } from '../../ui/Menu/Menu';
 import { Text } from '../../ui/Text/Text';
+import { editAndDelete } from '../shared/rowActionItems';
 
 interface SpellCardProps {
   spell: Spell;
@@ -65,24 +66,16 @@ export function SpellCard({ spell, onEdit, onDelete }: SpellCardProps) {
           )}
         </div>
 
-        <div className="flex shrink-0 gap-2">
-          <Button
-            variant="secondary"
-            onClick={() => onEdit(spell.id)}
-            aria-label={`Edit ${spell.name}`}
-            className="text-xs px-2 py-1"
-          >
-            Edit
-          </Button>
-          <Button
-            variant="danger"
-            onClick={() => onDelete(spell.id)}
-            aria-label={`Delete ${spell.name}`}
-            className="text-xs px-2 py-1"
-          >
-            Delete
-          </Button>
-        </div>
+        {/* Four hundred rows, so the menu's name carries the spell's — what the two `aria-label`s
+            were doing before it */}
+        <Menu
+          label={`Actions for ${spell.name}`}
+          items={editAndDelete({
+            onEdit: () => onEdit(spell.id),
+            onDelete: () => onDelete(spell.id),
+          })}
+          className="shrink-0"
+        />
       </div>
     </Card>
   );
