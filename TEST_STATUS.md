@@ -1,8 +1,9 @@
 # Test Status
 
-_Last verified: 2026-09-03 (`npx vitest run`) at **TICKET-CHAR-06 — My Characters, and the game each
-one is in**, the current count-setter at **4433** across 269 files. The
+_Last verified: 2026-09-03 (`npx vitest run`) at **TICKET-UI-03 — every dropdown is searchable**,
+the current count-setter at **4481** across 272 files. The
 checkpoints before it were
+**TICKET-CHAR-06 — My Characters, and the game each one is in** at 4433,
 **TICKET-NAV-04 — the account badge becomes an avatar with a menu** at 4408,
 **TICKET-UI-02 — card and row actions behind a ⋮ menu** at 4386,
 **TICKET-NAV-03 — nested navigation, and a landing page with no frame** at 4369,
@@ -66,12 +67,12 @@ CR-08, CR-20) at 1674._
 
 ## Summary
 
-- **Total tests**: 4433
-- **Passing**: 4433 (100%)
+- **Total tests**: 4481
+- **Passing**: 4481 (100%)
 - **Skipped**: 0
 - **Failing**: 0
 
-Split across **269 files**: `server` in node, everything else in happy-dom.
+Split across **272 files**: `server` in node, everything else in happy-dom.
 
 > **This block had gone three checkpoints stale** (it read 3863 / 232 files, last true at DM-03)
 > and was corrected at LIVE-01. A summary that disagrees with the header of the very file whose job
@@ -318,6 +319,47 @@ Split across **269 files**: `server` in node, everything else in happy-dom.
 > gap is not a regression — nothing was failing at either number — it is a checkpoint that was
 > written from a partial run. PLY-01's delta is stated against the measured 2827, and the rule this
 > corrects is worth writing down: **re-measure the baseline, don't quote the last row.**
+
+## TICKET-UI-03 — +48 tests, +3 files (4433 → 4481), and two tests that pass for the wrong reason
+
+**Every new test is in the new component**: `Combobox.test.tsx` (27), `Combobox.filter.test.ts` (14)
+and `Combobox.placement.test.ts` (7). Eighteen `Select` call sites became `Combobox`es and roughly a
+dozen panel suites changed how they drive a picker — open, filter, press, through
+`ui/Combobox/Combobox.fixtures.ts` — but **none of that moved the count**, which is the right shape
+for an adoption: the same behaviour asserted through a different control.
+
+Two of the new cases are worth copying, because both replace an assertion that was **green against
+the broken code**:
+
+- **"should stop Escape immediately"** asserts `stopImmediatePropagation` was called, not that a
+  document listener stayed quiet. The quiet-listener version passed against plain `stopPropagation`,
+  because Testing Library renders into a div under `<body>` and so puts React's container *below*
+  `document` — whereas the real app's container **is** `document`. The bug it now guards is
+  data-loss-shaped: dismissing a dropdown was closing the form dialog behind it.
+- **"should keep focus in the filter box while the arrows move the highlight"** asserts
+  `document.activeElement` *and* `aria-activedescendant` together. Either alone is satisfied by a
+  roving-focus implementation, which would make typing impossible while passing every other case.
+
+`Combobox.placement.test.ts` exists because a layout decision was found in the browser and cannot be
+re-measured in happy-dom: `shouldOpenUpward` is pure arithmetic over two numbers, and its first case
+carries the numbers actually observed on the item form's eighth skill-bonus row.
+
+**The review round moved no count.** One case went (`shouldOpenUpward`'s caller-supplied height, whose
+only consumer was itself) and one arrived (`libraryConventions.test.ts` proving a dotted part exists
+and stays out of the barrel), so 4481 is the number before and after. Worth recording because a
+review that changes four modules and leaves the total unmoved usually means the tests were asserting
+the right things and the code moved underneath them — which is what happened here, except for the one
+case that had to go because it was testing an option nothing used.
+
+**No hotspot row is owed.** `fallow health --hotspots --since 6m` reports **0 churn hotspots** across
+the tree, so nothing this ticket touched is Accelerating. `fallow audit --base main` finishes at
+`dead_code_introduced: 0`, `complexity_introduced: 0`, `duplication_introduced: 0` — the last two
+only after acting: it first reported a **41-line clone** between `Combobox.tsx` and `Menu.tsx` and a
+**HIGH** `Combobox` at 12 cyclomatic / 25 cognitive. The clone was mostly duplicated *prose*
+(the second copy now points at `Menu`'s comment instead of restating it); the complexity came down to
+5 / 19 by splitting the component along the seam this codebase already uses for panels — behaviour in
+a hook (`useCombobox`), markup in the component, with `ComboboxSheet`, `ComboboxOptions` and
+`useOpenSheet` beside them.
 
 ## TICKET-CHAR-06 — +25 tests, +3 files (4408 → 4433), and a test that names a regression
 

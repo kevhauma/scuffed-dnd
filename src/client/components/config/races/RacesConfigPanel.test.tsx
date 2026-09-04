@@ -24,6 +24,7 @@ vi.mock('../../../services/storage', () => ({
 }));
 
 import { useConfigStore } from '../../../stores/configStore';
+import { chooseFromCombobox, comboboxText } from '../../ui/Combobox/Combobox.fixtures';
 import { clickRowEdit } from '../shared/rowActions.fixtures';
 import { RacesConfigPanel } from './RacesConfigPanel';
 
@@ -213,8 +214,8 @@ describe('RacesConfigPanel', () => {
       render(<RacesConfigPanel />);
       openEditor();
 
-      fireEvent.change(screen.getByLabelText('Creature Type'), { target: { value: 'construct' } });
-      fireEvent.change(screen.getByLabelText('Size'), { target: { value: 'medium' } });
+      chooseFromCombobox('Creature Type', 'construct');
+      chooseFromCombobox('Size', 'medium');
       fireEvent.change(screen.getByLabelText('Challenge Rate'), { target: { value: '0' } });
       fireEvent.click(screen.getByRole('button', { name: 'Update Race' }));
 
@@ -243,7 +244,7 @@ describe('RacesConfigPanel', () => {
       render(<RacesConfigPanel />);
       openEditor();
 
-      fireEvent.change(screen.getByLabelText('Creature Type'), { target: { value: '' } });
+      chooseFromCombobox('Creature Type', '—');
       fireEvent.change(screen.getByLabelText('Challenge Rate'), { target: { value: '' } });
       fireEvent.click(screen.getByRole('button', { name: 'Update Race' }));
 
@@ -267,7 +268,10 @@ describe('RacesConfigPanel', () => {
       render(<RacesConfigPanel />);
       openEditor();
 
-      expect((screen.getByLabelText('Creature Type') as HTMLSelectElement).value).toBe('fey');
+      // The word survives *and* is still on offer, marked as unlisted — the picker showing it is
+      // the whole point, since a blank field is how the next save would erase it
+      const shown = comboboxText('Creature Type');
+      expect(shown).toBe("fey (not in this ruleset's list)");
 
       fireEvent.click(screen.getByRole('button', { name: 'Update Race' }));
 

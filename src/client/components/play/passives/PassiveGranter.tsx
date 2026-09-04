@@ -24,8 +24,8 @@
 import { useId, useState } from 'react';
 import type { Passive } from '#shared/types/config';
 import { Button } from '../../ui/Button/Button';
+import { Combobox } from '../../ui/Combobox/Combobox';
 import { Label } from '../../ui/Label/Label';
-import { Select } from '../../ui/Select/Select';
 import { Text } from '../../ui/Text/Text';
 
 export interface PassiveGranterProps {
@@ -60,12 +60,12 @@ export function PassiveGranter({ grantable, onGrant }: PassiveGranterProps) {
     <div className="flex flex-wrap items-end gap-2">
       <div className="min-w-0 flex-1">
         <Label htmlFor={selectId}>Hand out a passive</Label>
-        <Select
+        <Combobox
           id={selectId}
           value={chosen}
           placeholder="Choose an ability"
           options={grantable.map((passive) => ({ value: passive.id, label: passive.name }))}
-          onChange={(event) => setChosen(event.target.value)}
+          onChange={setChosen}
           className="mt-1 w-full"
         />
       </div>

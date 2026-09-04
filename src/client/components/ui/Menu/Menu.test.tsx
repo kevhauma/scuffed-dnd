@@ -249,7 +249,10 @@ describe('Menu', () => {
     const path = resolve(repo, 'src/client/components/ui/Menu/Menu.style.ts');
     const source = readFileSync(path, 'utf8');
 
-    const placement = /absolute|fixed|sticky|z-\d|inset-/;
+    // `top-full` / `bottom-full` joined the pattern at TICKET-UI-03: `Combobox` spells its two flip
+    // placements that way and nothing else, so a placement class landing on a trigger by mistake
+    // would carry no `absolute` and no `z-`. The same hole was open here.
+    const placement = /absolute|fixed|sticky|z-\d|inset-|top-full|bottom-full/;
     const spacing = /'m[trblxy]?-\d/;
 
     const root = source.match(/const baseStyles[\s\S]*?';/)?.[0] ?? '';

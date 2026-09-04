@@ -23,8 +23,8 @@
 
 import { FOCUS_CHOSEN_NAME, FOCUS_OTHER_NAME } from '#shared/engine/focusSkills';
 import { Card } from '../../ui/Card/Card';
+import { Combobox, type ComboboxOption } from '../../ui/Combobox/Combobox';
 import { Label } from '../../ui/Label/Label';
-import { Select, type SelectOption } from '../../ui/Select/Select';
 import { Text } from '../../ui/Text/Text';
 import { NoControlsNotice } from '../shared/NoControlsNotice';
 import { readable } from '../shared/readableNumber';
@@ -106,7 +106,7 @@ export function FocusSkillsSection({
    * care about would otherwise be able to swap it but never to give it up. The creation wizard uses
    * the placeholder instead, where an empty slot is a step error rather than a choice.
    */
-  const options: SelectOption[] = [
+  const options: ComboboxOption[] = [
     { value: NO_FOCUS_VALUE, label: NO_FOCUS },
     ...skills.map((skill) => ({ value: skill.id, label: skill.name })),
   ];
@@ -137,12 +137,12 @@ export function FocusSkillsSection({
                   {onSelectFocusSkill ? (
                     <>
                       <Label htmlFor={fieldId}>{heading}</Label>
-                      <Select
+                      <Combobox
                         id={fieldId}
                         className="w-64"
                         options={options}
                         value={slot.skillId}
-                        onChange={(event) => onSelectFocusSkill(index, event.target.value)}
+                        onChange={(chosen) => onSelectFocusSkill(index, chosen)}
                       />
                     </>
                   ) : (

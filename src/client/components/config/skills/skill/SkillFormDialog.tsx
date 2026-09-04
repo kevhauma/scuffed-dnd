@@ -79,7 +79,8 @@ export function SkillFormDialog({
           targetLabel="Stat"
           rows={fields}
           onRemove={remove}
-          registerTarget={(index) => register(`statWeights.${index}.statId` as const)}
+          control={control}
+          targetName={(index) => `statWeights.${index}.statId` as const}
           registerValue={(index) =>
             register(`statWeights.${index}.weight`, { valueAsNumber: true })
           }

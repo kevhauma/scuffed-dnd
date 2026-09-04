@@ -51,6 +51,7 @@ vi.mock('../../../services/storage', () => ({
 
 import { useCharacterStore } from '../../../stores/characterStore';
 import { useConfigStore } from '../../../stores/configStore';
+import { chooseFromCombobox } from '../../ui/Combobox/Combobox.fixtures';
 import { SpellbookPanel } from './SpellbookPanel';
 
 /** One resource stat at a maximum of 100, and three spells the cases pick from */
@@ -362,7 +363,7 @@ describe('SpellbookPanel', () => {
       })
     );
 
-    fireEvent.change(screen.getByLabelText('Cast from'), { target: { value: 'stamina' } });
+    chooseFromCombobox('Cast from', 'Stamina — 80 left');
     fireEvent.click(screen.getByRole('button', { name: 'Cast' }));
 
     expect(stored().currentResourceValues).toEqual({ mana: 30, stamina: 20 });

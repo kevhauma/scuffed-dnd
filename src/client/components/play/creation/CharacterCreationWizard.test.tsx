@@ -24,6 +24,7 @@ vi.mock('../../../services/storage', () => ({
 import { calculateCharacter } from '#shared/engine/calculator';
 import { useCharacterStore } from '../../../stores/characterStore';
 import { useConfigStore } from '../../../stores/configStore';
+import { chooseFromCombobox } from '../../ui/Combobox/Combobox.fixtures';
 import { CharacterCreationWizard } from './CharacterCreationWizard';
 
 function createConfig(overrides: Partial<Configuration> = {}): Configuration {
@@ -164,21 +165,21 @@ const back = () => fireEvent.click(screen.getByRole('button', { name: 'Back' }))
 const nameField = () => screen.getByLabelText(/Character Name/i);
 
 /** The step's race pickers, one per slot the ruleset asks for (TICKET-RACE-04) */
-const raceSlots = () => screen.queryAllByLabelText(/^Race \d+$/) as HTMLSelectElement[];
+const raceSlots = () => screen.queryAllByLabelText(/^Race \d+$/);
 
 /**
  * Put one race in each slot, in the order given
  *
  * A picker per slot rather than a checkbox list since TICKET-RACE-04, which is what makes
- * `pickRaces('elf', 'elf')` — a pure-blood — expressible at all.
+ * `pickRaces('Elf', 'Elf')` — a pure-blood — expressible at all. The races are named rather than
+ * identified since TICKET-UI-03: the picker is a `Combobox`, and a User chooses a word.
  */
-function pickRaces(...raceIds: string[]) {
+function pickRaces(...raceNames: string[]) {
   const slots = raceSlots();
 
-  raceIds.forEach((raceId, index) => {
-    const slot = slots[index];
-    if (!slot) throw new Error(`the step renders no slot ${index + 1}`);
-    fireEvent.change(slot, { target: { value: raceId } });
+  raceNames.forEach((raceName, index) => {
+    if (!slots[index]) throw new Error(`the step renders no slot ${index + 1}`);
+    chooseFromCombobox(`Race ${index + 1}`, raceName);
   });
 }
 
@@ -193,9 +194,8 @@ function fillIdentity(name = 'Aria') {
   const field = nameField();
   fireEvent.change(field, { target: { value: name } });
 
-  for (const slot of raceSlots()) {
-    fireEvent.change(slot, { target: { value: 'human' } });
-  }
+  const humans = raceSlots().map(() => 'Human');
+  pickRaces(...humans);
 }
 
 /**
@@ -231,7 +231,7 @@ describe('CharacterCreationWizard', () => {
     expect(screen.getByText(/2 races — 0 chosen/)).toBeDefined();
     expect(screen.getByRole('button', { name: 'Next' })).toHaveProperty('disabled', true);
 
-    pickRaces('elf', 'human');
+    pickRaces('Elf', 'Human');
 
     expect(screen.getByRole('button', { name: 'Next' })).toHaveProperty('disabled', false);
   });
@@ -245,7 +245,8 @@ describe('CharacterCreationWizard', () => {
     back(); // Archetype
     back(); // Identity
     expect((nameField() as HTMLInputElement).value).toBe('Aria');
-    expect(raceSlots().map((slot) => slot.value)).toEqual(['human', 'human']);
+    const stillChosen = raceSlots().map((slot) => slot.textContent);
+    expect(stillChosen).toEqual(['Human', 'Human']);
 
     next();
     next();
@@ -262,11 +263,11 @@ describe('CharacterCreationWizard', () => {
     expect(raceSlots()).toHaveLength(2);
     expect(screen.getByRole('button', { name: 'Next' })).toHaveProperty('disabled', true);
 
-    pickRaces('elf');
+    pickRaces('Elf');
     expect(screen.getByText(/2 races — 1 chosen/)).toBeDefined();
     expect(screen.getByRole('button', { name: 'Next' })).toHaveProperty('disabled', true);
 
-    pickRaces('elf', 'human');
+    pickRaces('Elf', 'Human');
     expect(screen.getByRole('button', { name: 'Next' })).toHaveProperty('disabled', false);
   });
 
@@ -299,7 +300,7 @@ describe('CharacterCreationWizard', () => {
       expect(screen.getByText(caption)).toBeDefined();
 
       // The same race in all of them — legal at any count, and the whole point of a slot picker
-      const picks = Array.from({ length: count }, () => 'elf');
+      const picks = Array.from({ length: count }, () => 'Elf');
       pickRaces(...picks);
 
       expect(screen.getByRole('button', { name: 'Next' })).toHaveProperty('disabled', false);
@@ -327,7 +328,7 @@ describe('CharacterCreationWizard', () => {
     render(<CharacterCreationWizard />);
 
     fireEvent.change(nameField(), { target: { value: 'Aria' } });
-    pickRaces('elf', 'human'); // DEX 2, and a block that says nothing about DEX
+    pickRaces('Elf', 'Human'); // DEX 2, and a block that says nothing about DEX
     next();
     next();
 
@@ -341,7 +342,7 @@ describe('CharacterCreationWizard', () => {
     fireEvent.change(nameField(), { target: { value: 'Aria' } });
     // A pure-blood: roundup((2 + 2) / 2) = 2, the elf's own block rather than half of it. This is
     // what replaced `Empty`, and it is the whole reason a slot takes a duplicate.
-    pickRaces('elf', 'elf');
+    pickRaces('Elf', 'Elf');
     next();
     next();
 
@@ -602,7 +603,7 @@ describe('CharacterCreationWizard', () => {
     render(<CharacterCreationWizard />);
 
     fireEvent.change(nameField(), { target: { value: 'Aria' } });
-    pickRaces('elf', 'human');
+    pickRaces('Elf', 'Human');
     next();
     next();
     fireEvent.change(screen.getByLabelText(/Strength \(STR\)/), { target: { value: '5' } });
@@ -669,7 +670,7 @@ describe('CharacterCreationWizard', () => {
 
     fireEvent.change(nameField(), { target: { value: 'Aria' } });
     // A pure-blood elf — both of the ruleset's slots, the same race in each (TICKET-RACE-04)
-    pickRaces('elf', 'elf');
+    pickRaces('Elf', 'Elf');
     next(); // Archetype — none defined in this fixture
     next();
     fireEvent.change(screen.getByLabelText(/Strength \(STR\)/), { target: { value: '5' } });
@@ -748,7 +749,11 @@ describe('CharacterCreationWizard', () => {
     }
 
     /** The step's pickers, one per focus slot */
-    const focusSlots = () => screen.queryAllByLabelText(/^Focus \d+$/) as HTMLSelectElement[];
+    const focusSlots = () => screen.queryAllByLabelText(/^Focus \d+$/);
+
+    /** Put a skill in one 1-based focus slot, naming it the way the picker does */
+    const pickFocus = (slot: number, skillName: string) =>
+      chooseFromCombobox(`Focus ${slot}`, skillName);
 
     function toFocusStep() {
       fillIdentity();
@@ -767,12 +772,11 @@ describe('CharacterCreationWizard', () => {
       expect(screen.getByRole('button', { name: 'Next' })).toHaveProperty('disabled', true);
 
       // The same skill in two slots is legal and is how a character specialises twice over
-      const [one, two, three] = focusSlots();
-      fireEvent.change(one as HTMLSelectElement, { target: { value: 'STL' } });
-      fireEvent.change(two as HTMLSelectElement, { target: { value: 'ALC' } });
+      pickFocus(1, 'Stealth');
+      pickFocus(2, 'Alchemy');
       expect(screen.getByRole('button', { name: 'Next' })).toHaveProperty('disabled', true);
 
-      fireEvent.change(three as HTMLSelectElement, { target: { value: 'STL' } });
+      pickFocus(3, 'Stealth');
       expect(screen.getByRole('button', { name: 'Next' })).toHaveProperty('disabled', false);
     });
 
@@ -781,10 +785,9 @@ describe('CharacterCreationWizard', () => {
       render(<CharacterCreationWizard />);
       toFocusStep();
 
-      const [one, two, three] = focusSlots();
-      fireEvent.change(one as HTMLSelectElement, { target: { value: 'STL' } });
-      fireEvent.change(two as HTMLSelectElement, { target: { value: 'ALC' } });
-      fireEvent.change(three as HTMLSelectElement, { target: { value: 'STL' } });
+      pickFocus(1, 'Stealth');
+      pickFocus(2, 'Alchemy');
+      pickFocus(3, 'Stealth');
       next();
 
       fireEvent.click(screen.getByRole('button', { name: 'Create Character' }));

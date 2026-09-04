@@ -45,6 +45,28 @@ const sourceFiles = uiFiles().filter(
   (file) => (file.endsWith('.ts') || file.endsWith('.tsx')) && !file.includes('.test.')
 );
 
+/**
+ * The `.tsx` files that are *a component*, as opposed to a part of one
+ *
+ * A component is `Name.tsx` in a `Name/` folder. A **dotted part** — `Combobox.sheet.tsx` — is a
+ * piece of that component split out for size, the way `Glyph.catalogue.ts` is (TICKET-UI-03, review:
+ * `Combobox.tsx` was the only file here holding more than one component). A part owes no
+ * `.style.ts`, because it draws with its component's, and owes no barrel entry, because the
+ * library's public surface is the component rather than its innards.
+ *
+ * The two rules below therefore ask this rather than "every `.tsx`". Test files are already out.
+ *
+ * @param file - An absolute path under `ui/`
+ * @returns True when the file is a component in its own right
+ */
+function isComponentFile(file: string): boolean {
+  if (!file.endsWith('.tsx') || file.includes('.test.')) return false;
+
+  const basename = file.split(/[\\/]/).pop() ?? '';
+  const parts = basename.split('.');
+  return parts.length === 2;
+}
+
 const relative = (file: string) => file.slice(UI_ROOT.length + 1).replace(/\\/g, '/');
 
 /**
@@ -59,9 +81,7 @@ const ROOT_STYLE_EXPORTS = /(?:export )?const (baseStyles|containerStyles|checkb
 
 describe('base component library conventions', () => {
   it('should have a .style.ts beside every component', () => {
-    const components = uiFiles()
-      .filter((file) => file.endsWith('.tsx') && !file.includes('.test.'))
-      .map(relative);
+    const components = uiFiles().filter(isComponentFile).map(relative);
 
     for (const component of components) {
       const expected = component.replace(/\.tsx$/, '.style.ts');
@@ -135,11 +155,29 @@ describe('base component library conventions', () => {
     }
 
     const components = uiFiles()
-      .filter((file) => file.endsWith('.tsx') && !file.includes('.test.'))
+      .filter(isComponentFile)
       .map((file) => relative(file).replace(/\.tsx$/, ''));
 
+    expect(components.length).toBeGreaterThan(0);
     for (const component of components) {
       expect(barrel, `${component} missing from the barrel`).toContain(`'./${component}'`);
+    }
+  });
+
+  it('should keep a dotted part out of the barrel, and find at least one to check', () => {
+    // The other half of `isComponentFile`: relaxing those two rules must not quietly relax them for
+    // real components too, so this pins that a part exists, is recognised as one, and stays private.
+    const parts = uiFiles().filter((file) => {
+      const isPart = file.endsWith('.tsx') && !file.includes('.test.');
+      return isPart && !isComponentFile(file);
+    });
+
+    expect(parts.length).toBeGreaterThan(0);
+
+    const barrel = readFileSync(join(UI_ROOT, 'index.ts'), 'utf8');
+    for (const part of parts) {
+      const name = relative(part).replace(/\.tsx$/, '');
+      expect(barrel, `${name} is a part and must not be exported`).not.toContain(`'./${name}'`);
     }
   });
 });
@@ -192,8 +230,20 @@ describe('feature components compose the library', () => {
   });
 
   it('should build controls out of primitives rather than raw elements (Requirement 21.4)', () => {
+    // `<select>` joined `<button>` at TICKET-UI-03, on the same argument: Requirement 21.4 names
+    // selects explicitly, feature code contained exactly zero of them the day the case was written,
+    // and a rule like this is cheap to start enforcing only while that is true.
+    //
+    // `<input>` and `<textarea>` are **not** here, and that is a decision rather than an oversight:
+    // `ConfigTransferPanel` and `AccountRulesetHome` each carry a documented `<input type="file">`,
+    // which cannot be styled through a wrapper, so covering those two elements needs an allow-list
+    // and an argument about what belongs on it. That is its own ticket, not a line added in passing.
     for (const { where, source } of featureSources()) {
       expect(source, `${where} renders a raw <button> — compose ui/Button`).not.toMatch(/<button/);
+      expect(
+        source,
+        `${where} renders a raw <select> — compose ui/Combobox or ui/Select`
+      ).not.toMatch(/<select/);
     }
   });
 

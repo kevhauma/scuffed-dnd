@@ -11,12 +11,12 @@
  */
 
 import { useId } from 'react';
-import { type UseFormReturn, useFieldArray } from 'react-hook-form';
+import { Controller, type UseFormReturn, useFieldArray } from 'react-hook-form';
 import type { CurrencyTier, Stat } from '#shared/types';
+import { Combobox } from '../../ui/Combobox/Combobox';
 import { Dialog } from '../../ui/Dialog/Dialog';
 import { FormField } from '../../ui/FormField/FormField';
 import { Label } from '../../ui/Label/Label';
-import { Select } from '../../ui/Select/Select';
 import { Text } from '../../ui/Text/Text';
 import { FormDialogActions } from '../shared/FormDialogActions';
 import { statRowOptions, ValueRowsField } from '../shared/ValueRowsField';
@@ -48,7 +48,6 @@ export function MaterialLevelFormDialog({
     register,
     formState: { errors },
     control,
-    watch,
   } = form;
   const { fields, append, remove } = useFieldArray({
     control,
@@ -56,6 +55,12 @@ export function MaterialLevelFormDialog({
   });
 
   const bonusOptions = statRowOptions(modifiableStats);
+
+  // Copy before sorting (CR-15): `currencyTiers` is the store's own `config.currencyTiers`, and
+  // `Array.prototype.sort` reorders in place — so the unguarded call had a render pass writing to
+  // persisted state.
+  const orderedTiers = [...currencyTiers].sort((a, b) => a.order - b.order);
+  const tierOptions = orderedTiers.map((tier) => ({ value: tier.id, label: tier.name }));
 
   const handleAddBonus = () => {
     append({ statId: modifiableStats[0]?.id ?? '', modifier: 0 });
@@ -100,7 +105,8 @@ export function MaterialLevelFormDialog({
           targetLabel="Stat"
           rows={fields}
           onRemove={remove}
-          registerTarget={(index) => register(`bonuses.${index}.statId` as const)}
+          control={control}
+          targetName={(index) => `bonuses.${index}.statId` as const}
           registerValue={(index) => register(`bonuses.${index}.modifier`, { valueAsNumber: true })}
           rowNoun="bonus"
           valueLabel="Modifier"
@@ -150,20 +156,21 @@ export function MaterialLevelFormDialog({
                 <Label htmlFor={tierId} className="block mb-1">
                   Currency Tier
                 </Label>
-                <Select
-                  id={tierId}
-                  value={watch('tierId')}
-                  onChange={(e) => form.setValue('tierId', e.target.value)}
-                  // Copy before sorting (CR-15): this prop is the store's own
-                  // `config.currencyTiers`, and `Array.prototype.sort` reorders in place — so the
-                  // unguarded call had a render pass writing to persisted state
-                  options={[...currencyTiers]
-                    .sort((a, b) => a.order - b.order)
-                    .map((tier) => ({
-                      value: tier.id,
-                      label: tier.name,
-                    }))}
-                  className="w-full"
+                {/* `Controller` rather than the old `watch`/`setValue` pair (TICKET-UI-03): a
+                    `Combobox` reports a value rather than an event, and a controlled field is
+                    what CR-35 wanted here in the first place — rhf's dirty tracking sees it. */}
+                <Controller
+                  name="tierId"
+                  control={control}
+                  render={({ field }) => (
+                    <Combobox
+                      id={tierId}
+                      value={field.value}
+                      onChange={field.onChange}
+                      options={tierOptions}
+                      className="w-full"
+                    />
+                  )}
                 />
               </div>
             </div>

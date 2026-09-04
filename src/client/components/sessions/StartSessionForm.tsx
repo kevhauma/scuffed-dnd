@@ -18,9 +18,9 @@ import { useId, useState } from 'react';
 import type { RulesetSummary } from '#shared/types/api';
 import { Button } from '../ui/Button/Button';
 import { Card } from '../ui/Card/Card';
+import { Combobox } from '../ui/Combobox/Combobox';
 import { FormField } from '../ui/FormField/FormField';
 import { Label } from '../ui/Label/Label';
-import { Select } from '../ui/Select/Select';
 import { Text } from '../ui/Text/Text';
 import { sectionStyles } from './sessions.style';
 
@@ -69,10 +69,10 @@ function Form({ rulesets, onStart }: StartSessionFormProps) {
       />
       <div>
         <Label htmlFor={rulesetFieldId}>Ruleset</Label>
-        <Select
+        <Combobox
           id={rulesetFieldId}
           value={chosen}
-          onChange={(event) => setRulesetId(event.target.value)}
+          onChange={setRulesetId}
           options={rulesets.map((ruleset) => ({ value: ruleset.id, label: ruleset.name }))}
           className="mt-1"
         />

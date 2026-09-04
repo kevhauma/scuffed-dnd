@@ -36,6 +36,7 @@ vi.mock('../../../services/storage', () => ({
 import { calculateCharacter } from '#shared/engine/calculator';
 import { useCharacterStore } from '../../../stores/characterStore';
 import { useConfigStore } from '../../../stores/configStore';
+import { chooseFromCombobox } from '../../ui/Combobox/Combobox.fixtures';
 import { CharacterSheet } from './CharacterSheet';
 
 function createConfig(overrides: Partial<Configuration> = {}): Configuration {
@@ -595,14 +596,11 @@ describe('CharacterSheet', () => {
       };
     }
 
-    const focusSlots = () => screen.queryAllByLabelText(/^Focus \d+$/) as HTMLSelectElement[];
-
     it('should write a pick through the store and show what it multiplies by', () => {
       useConfigStore.setState({ config: withFocusDials(), isLoaded: true });
       render(<CharacterSheet characterId="char1" />);
 
-      const [first] = focusSlots();
-      fireEvent.change(first as HTMLSelectElement, { target: { value: 'STL' } });
+      chooseFromCombobox('Focus 1', 'Stealth');
 
       // Through the store, which is the only thing that persists (the hard rule)
       expect(useCharacterStore.getState().characters[0].focusSkillIds).toEqual(['STL']);

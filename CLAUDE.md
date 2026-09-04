@@ -169,9 +169,14 @@ acceptance criteria.
   component's *own* sub-elements is fine. A **popover primitive anchors on an inner wrapper, never
   on its root** (TICKET-UI-02): `baseStyles` is empty, an inner anchor carries `relative`, and the
   sheet carries `absolute` and its `z-`. Feature components own all layout and compose primitives
-  instead of raw `<button>`/`<input>`/`<select>`/`<textarea>` — and the `<button>` half is now
-  **checked** by `components/ui/libraryConventions.test.ts`, which also fails on a hand-rolled
-  `role="menu"` outside `ui/Menu/`.
+  instead of raw `<button>`/`<input>`/`<select>`/`<textarea>` — and the `<button>` **and `<select>`**
+  halves are now **checked** by `components/ui/libraryConventions.test.ts`, which also fails on a
+  hand-rolled `role="menu"` outside `ui/Menu/`.
+- **A picker's control follows where its options come from** (TICKET-UI-03): a picker whose options
+  come from the **ruleset** is a `Combobox` — searchable, `value`/`onChange`, registered through
+  `Controller` in a react-hook-form field — and one whose options come from **the code** stays a
+  `Select`. The rule is provenance, the exemptions are listed once in `Combobox`'s JSDoc, and
+  `EquipmentSlotTile` is the single named exception to it.
 - **Medieval theme tokens only** — `parchment-*`, `ink-*`, `stone-*`, `crimson`, `forest`,
   `royal`, `amber`, `font-heading`/`font-body`/`font-mono`, `shadow-parchment*`. A raw hex or a
   `bg-blue-500` is a bug.
@@ -335,12 +340,21 @@ acceptance criteria.
 decline, continue with the task and leave the browser criterion open with a note. If something is
 broken in the browser, they will come back to correct it.
 
-**An arrow-key check must send `"ArrowDown"`, never `"Down"`** (learned closing TICKET-UI-02). The
-preview harness's `computer{action:"key", text:"Down"}` delivers a `keydown` whose `key` is the
-**empty string**, so any handler that switches on `event.key` correctly ignores it — and the check
-reads as a broken feature. `"ArrowDown"` / `"ArrowUp"` deliver properly. A run using the short name
-proves nothing in either direction, so confirm the key that actually arrived (a one-line
-`document.addEventListener('keydown', …)` probe) before concluding a keyboard interaction is broken.
+**A key check must send the full `KeyboardEvent.key` name** — `"ArrowDown"`, never `"Down"` (learned
+closing TICKET-UI-02); `"Enter"`, never `"Return"` (learned closing TICKET-UI-03, by probe). The
+preview harness delivers the short name as a `keydown` whose `key` is the **empty string**, so any
+handler that switches on `event.key` correctly ignores it — and the check reads as a broken feature.
+A run using a short name proves nothing in either direction, so confirm the key that actually
+arrived (a one-line `document.addEventListener('keydown', …)` probe) before concluding a keyboard
+interaction is broken.
+
+**React's root container is `document` itself**, because TanStack Start renders `<html>` (verified
+at TICKET-UI-03 by finding `__reactContainer$…` on `document`). Two consequences worth knowing
+before debugging an event that will not stay put: a React `onX` handler calling
+`event.stopPropagation()` **cannot** shield a listener registered on `document` — they are siblings
+on one node, so it takes `event.nativeEvent.stopImmediatePropagation()` — and a unit test of that
+will pass either way, since Testing Library renders into a div under `<body>` and so puts React's
+container below `document`. Assert the mechanism, and check it live.
 
 **A check that needs two Accounts needs two cookie jars, not two sign-ins** (learned closing
 TICKET-GAM-03). Cookies are scoped to the *host*, so the one dev server answering on

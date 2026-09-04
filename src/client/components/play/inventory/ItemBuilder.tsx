@@ -23,8 +23,8 @@ import { useId, useState } from 'react';
 import type { ComposedItem } from '#shared/types/character';
 import type { Inlay, Item, Material } from '#shared/types/config';
 import { Button } from '../../ui/Button/Button';
+import { Combobox } from '../../ui/Combobox/Combobox';
 import { Label } from '../../ui/Label/Label';
-import { Select } from '../../ui/Select/Select';
 import { Text } from '../../ui/Text/Text';
 import { type PartFamily, PartPicker } from './PartPicker';
 
@@ -111,12 +111,12 @@ export function ItemBuilder({ templates, materials, inlays, labelFor, onBuild }:
       <div className="grid gap-3 sm:grid-cols-3">
         <div>
           <Label htmlFor={templateSelectId}>Item</Label>
-          <Select
+          <Combobox
             id={templateSelectId}
             value={template}
             placeholder="Choose an item"
             options={templates.map((item) => ({ value: item.id, label: item.name }))}
-            onChange={(event) => setTemplate(event.target.value)}
+            onChange={setTemplate}
             className="mt-1 w-full"
           />
         </div>

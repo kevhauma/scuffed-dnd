@@ -15,6 +15,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { RulesetSummary } from '#shared/types/api';
+import { chooseFromCombobox } from '../ui/Combobox/Combobox.fixtures';
 import { StartSessionForm } from './StartSessionForm';
 
 vi.mock('@tanstack/react-router', () => ({
@@ -68,7 +69,7 @@ describe('StartSessionForm', () => {
     fireEvent.change(screen.getByLabelText('What to call it'), {
       target: { value: 'Tuesday night' },
     });
-    fireEvent.change(screen.getByLabelText('Ruleset'), { target: { value: 'r2' } });
+    chooseFromCombobox('Ruleset', 'Emberfall');
     fireEvent.click(screen.getByRole('button', { name: 'Start game' }));
 
     await waitFor(() => expect(onStart).toHaveBeenCalledWith('r2', 'Tuesday night'));

@@ -16,6 +16,7 @@ import { useId } from 'react';
 import { Controller, type UseFormReturn } from 'react-hook-form';
 import type { Configuration, DiceLadder } from '#shared/types';
 import { ROLL_CATEGORIES } from '#shared/types';
+import { Combobox } from '../../ui/Combobox/Combobox';
 import { Dialog } from '../../ui/Dialog/Dialog';
 import { FormField } from '../../ui/FormField/FormField';
 import { FormulaEditor } from '../../ui/FormulaEditor/FormulaEditor';
@@ -88,19 +89,28 @@ export function RollDefinitionFormDialog({
 
         <div>
           <Label htmlFor={ladderId}>Dice Ladder</Label>
-          <Select
-            id={ladderId}
-            className="w-full mt-1"
-            // The empty option is what `handleAdd` selects when there is more than one ladder;
-            // without it the select renders blank with nothing telling the User to choose
-            options={[
-              { value: '', label: 'Select a dice ladder' },
-              ...availableLadders.map((ladder) => ({
-                value: ladder.id,
-                label: `${ladder.name} — ${ladder.dieSizes.join(' | ')}`,
-              })),
-            ]}
-            {...register('ladderId', { required: 'A roll needs a ladder to decompose down' })}
+          <Controller
+            name="ladderId"
+            control={control}
+            rules={{ required: 'A roll needs a ladder to decompose down' }}
+            render={({ field }) => (
+              <Combobox
+                id={ladderId}
+                className="w-full mt-1"
+                error={errors.ladderId !== undefined}
+                // The empty option is what `handleAdd` selects when there is more than one ladder;
+                // without it the picker renders blank with nothing telling the User to choose
+                options={[
+                  { value: '', label: 'Select a dice ladder' },
+                  ...availableLadders.map((ladder) => ({
+                    value: ladder.id,
+                    label: `${ladder.name} — ${ladder.dieSizes.join(' | ')}`,
+                  })),
+                ]}
+                value={field.value}
+                onChange={field.onChange}
+              />
+            )}
           />
           {errors.ladderId && (
             <Text variant="error" as="p" className="mt-1">
@@ -111,6 +121,9 @@ export function RollDefinitionFormDialog({
 
         <div>
           <Label htmlFor={categoryId}>Category</Label>
+          {/* Stays a `Select` while the ladder above became a `Combobox`, which is the adoption
+              rule in one form: `CATEGORY_OPTIONS` is a closed set spelled in this codebase and the
+              ladders are the ruleset's own. See `Combobox`'s JSDoc. */}
           <Select
             id={categoryId}
             className="w-full mt-1"

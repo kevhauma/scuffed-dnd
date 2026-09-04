@@ -35,6 +35,7 @@ vi.mock('../../../services/storage', () => ({
 
 import { useCharacterStore } from '../../../stores/characterStore';
 import { useConfigStore } from '../../../stores/configStore';
+import { chooseFromCombobox, comboboxOptions } from '../../ui/Combobox/Combobox.fixtures';
 import { PassivesPanel } from './PassivesPanel';
 
 /** One invested stat, a skill weighted entirely off it, and the two shapes the sheet's tab holds */
@@ -123,11 +124,9 @@ function stored(): Character {
   return useCharacterStore.getState().characters[0];
 }
 
-/** Hand out whatever the picker is currently showing */
-function grant(name: string) {
-  fireEvent.change(screen.getByLabelText('Hand out a passive'), {
-    target: { value: name },
-  });
+/** Pick a passive by the name it is shown under, and hand it out */
+function grant(passiveName: string) {
+  chooseFromCombobox('Hand out a passive', passiveName);
   fireEvent.click(screen.getByRole('button', { name: 'Grant' }));
 }
 
@@ -154,11 +153,13 @@ describe('PassivesPanel', () => {
     // One derived list read two ways — the whole reason neither control has to tell the other
     drawPassives(createConfig(), createCharacter());
 
-    grant('charmed');
+    grant('Charm immunity');
 
     expect(stored().passiveIds).toEqual(['charmed']);
     expect(screen.getByText('Charm immunity')).toBeDefined();
-    expect(screen.queryByRole('option', { name: 'Charm immunity' })).toBeNull();
+    // Gone from the picker: the sheet closed on choosing, and the granted one is off the list
+    const stillOffered = comboboxOptions('Hand out a passive');
+    expect(stillOffered).not.toContain('Charm immunity');
   });
 
   it('resolves a templated effect for the holder rather than showing the braces', () => {

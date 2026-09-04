@@ -235,7 +235,12 @@ formula with `String.includes` — ask the parser.
   margin, flex/grid, `position`, z-index, or their own width — layout is always the **caller's**
   job, passed via `className`. A test (`libraryConventions.test.ts`) enforces this mechanically.
 - **Feature components** (`components/config/`, `components/play/`) own all layout and compose
-  the primitives. Never a raw `<button>` or `<input>` in a feature component.
+  the primitives. Never a raw `<button>` or `<input>` in a feature component — the `<button>` and
+  `<select>` halves of that are checked by `libraryConventions.test.ts`, not just stated.
+- **Two pickers, and which one you use is a rule rather than taste**: a dropdown whose options come
+  from the **ruleset** is a searchable `Combobox`; one whose options come from **the code** — a
+  closed enum like a rounding mode — stays a `Select`. `Combobox`'s JSDoc carries the rule and its
+  one exemption.
 - Each configuration domain follows the same **four-part shape** — copy it for new domains:
   - `XConfigPanel.tsx` — layout and composition only, no logic
   - `XCard.tsx` — renders one entity
@@ -385,6 +390,18 @@ carrying a user story, the as-is / to-be, and acceptance criteria.
   serve a stale CSS bundle. Hard-reload the browser before concluding your token doesn't work.
 - **`npx tsc --noEmit` is expected to show 2 errors.** They're enumerated in
   [TEST_STATUS.md](TEST_STATUS.md). New errors = your problem; those 2 = known baseline.
+- **`event.stopPropagation()` does not shield a `document` listener here.** This is a TanStack Start
+  app, so React's root container *is* `document` — React's delegated listener and anything the app
+  registers on `document` (`Dialog`'s Escape handler, say) are two listeners on **one node**, and
+  stopping propagation to ancestors achieves nothing. Reach for
+  `event.nativeEvent.stopImmediatePropagation()`. The trap is that a unit test of this passes either
+  way: Testing Library renders into a div under `<body>`, which puts React's container *below*
+  `document`. Assert the mechanism, and confirm it in a real browser (learned at TICKET-UI-03, where
+  dismissing a dropdown was closing the form dialog behind it and throwing the edit away).
+- **A popover inside a `Dialog` gets clipped**, because the panel is `overflow-hidden` around an
+  `overflow-y-auto` body — a native `<select>`'s popup escapes the document, an absolutely
+  positioned sheet does not. `Combobox` measures the room and flips upward; anything else that opens
+  low in a long form has the same problem to solve.
 - **One known open bug** (found by integration testing, ticketed separately): a main skill that a
   character never allocated is missing from the formula context, so *adding* a main skill to a
   ruleset breaks every existing character's sheet with an `Undefined variable` error.

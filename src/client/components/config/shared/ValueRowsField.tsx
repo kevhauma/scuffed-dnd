@@ -18,19 +18,33 @@
  * two stats it weighs, and a template moves the eight skills it moves. Different shapes, two
  * components.
  *
- * The two `register` calls belong to the caller, because the field-array path is part of the
- * caller's form type and nothing here can know it. Everything around them — the header, the Add
- * button, the guidance, the empty state, the per-row `aria-label`s — is the same either way.
+ * The field paths belong to the caller, because the field-array path is part of the caller's form
+ * type and nothing here can know it. Everything around them — the header, the Add button, the
+ * guidance, the empty state, the per-row `aria-label`s — is the same either way. The component is
+ * generic over the caller's form so `targetName` can be a real `FieldPath` rather than a `string`
+ * nothing checks.
+ *
+ * **Why the target picker takes `control` rather than a `register` return** (TICKET-UI-03): it is a
+ * `Combobox` now, which reports a value rather than a change event, so it is registered through
+ * `Controller`. The alternative was a `renderTarget` render prop like `StatRowsField`'s, which
+ * would have put four near-identical `Controller` blocks in the four callers — the duplication this
+ * component exists to prevent. All four already hold `control` for their `useFieldArray`.
  *
  * **Validates: Concept 02; Concept 09; v4 systems/10, systems/11; Requirements 21.1-21.5**
  */
 
 import type { ReactNode } from 'react';
-import type { UseFormRegisterReturn } from 'react-hook-form';
+import {
+  type Control,
+  Controller,
+  type FieldPath,
+  type FieldValues,
+  type UseFormRegisterReturn,
+} from 'react-hook-form';
 import type { Stat } from '#shared/types';
 import { Button } from '../../ui/Button/Button';
+import { Combobox } from '../../ui/Combobox/Combobox';
 import { Input } from '../../ui/Input/Input';
-import { Select } from '../../ui/Select/Select';
 import { Text } from '../../ui/Text/Text';
 
 /** One entry a row's picker may name — the stored id, and how a User reads it */
@@ -52,7 +66,7 @@ export function statRowOptions(stats: Stat[]): RowOption[] {
   return stats.map((stat) => ({ value: stat.id, label: `${stat.name} (${stat.abbreviation})` }));
 }
 
-export interface ValueRowsFieldProps {
+export interface ValueRowsFieldProps<TFieldValues extends FieldValues> {
   /** What the block is called — "Governing stats", "Stat Bonuses/Penalties" */
   title: string;
   /** The Add button's label */
@@ -65,8 +79,10 @@ export interface ValueRowsFieldProps {
   /** The field array's rows, in order — only their keys are read */
   rows: { id: string }[];
   onRemove: (index: number) => void;
-  /** How one row's target picker registers, given its index */
-  registerTarget: (index: number) => UseFormRegisterReturn;
+  /** The caller's form, so the target picker can be a controlled field */
+  control: Control<TFieldValues>;
+  /** What one row's target picker is called in the caller's form, given its index */
+  targetName: (index: number) => FieldPath<TFieldValues>;
   /** How one row's number box registers, given its index */
   registerValue: (index: number) => UseFormRegisterReturn;
   /** What one row is called, for the target picker's label — "bonus", "weight" */
@@ -81,7 +97,7 @@ export interface ValueRowsFieldProps {
   children?: ReactNode;
 }
 
-export function ValueRowsField({
+export function ValueRowsField<TFieldValues extends FieldValues>({
   title,
   addLabel,
   onAdd,
@@ -89,14 +105,15 @@ export function ValueRowsField({
   targetLabel,
   rows,
   onRemove,
-  registerTarget,
+  control,
+  targetName,
   registerValue,
   rowNoun,
   valueLabel,
   valuePlaceholder,
   valueStep,
   children,
-}: ValueRowsFieldProps) {
+}: ValueRowsFieldProps<TFieldValues>) {
   return (
     <div className="space-y-2">
       <div className="flex justify-between items-center">
@@ -116,42 +133,62 @@ export function ValueRowsField({
 
       {children}
 
-      {rows.map((row, index) => (
-        <div key={row.id} className="flex gap-2 items-start">
-          {/*
-            `register`, not watch/setValue (CR-35): the archetype dialog proves the primitive takes
-            it, and rhf's dirty tracking only sees a registered field. The rows repeat, so each
-            control names its own row — there is no visible label to point `htmlFor` at.
+      {rows.map((row, index) => {
+        const fieldName = targetName(index);
+        const pickerLabel = `${targetLabel} for ${rowNoun} row ${index + 1}`;
+
+        return (
+          <div key={row.id} className="flex gap-2 items-start">
+            {/*
+            A **registered** field, not watch/setValue (CR-35): rhf's dirty tracking only sees one.
+            Since TICKET-UI-03 the picker is a `Combobox`, which reports a value rather than an
+            event, so registration is spelled `Controller` rather than `register` — a controlled
+            field is still a registered one, which is what CR-35 was actually asking for. The rows
+            repeat, so each control names its own row: there is no visible label to point
+            `htmlFor` at.
           */}
-          <div className="flex-1">
-            <Select
-              aria-label={`${targetLabel} for ${rowNoun} row ${index + 1}`}
-              options={options}
-              className="w-full"
-              {...registerTarget(index)}
-            />
+            <div className="flex-1">
+              <Controller
+                control={control}
+                name={fieldName}
+                render={({ field }) => {
+                  // The target of a row is always a stored id; anything else is an empty picker
+                  const current = typeof field.value === 'string' ? field.value : '';
+
+                  return (
+                    <Combobox
+                      aria-label={pickerLabel}
+                      options={options}
+                      className="w-full"
+                      value={current}
+                      onChange={field.onChange}
+                    />
+                  );
+                }}
+              />
+            </div>
+            <div className="flex-1">
+              {/* The number's label carries no row noun — "Weight for weight row 2" says it twice */}
+              <Input
+                type="number"
+                step={valueStep}
+                placeholder={valuePlaceholder ?? valueLabel}
+                aria-label={`${valueLabel} for row ${index + 1}`}
+                className="w-full"
+                {...registerValue(index)}
+              />
+            </div>
+            <Button
+              type="button"
+              variant="danger"
+              onClick={() => onRemove(index)}
+              className="text-xs px-2 py-1 mt-1"
+            >
+              Remove
+            </Button>
           </div>
-          <div className="flex-1">
-            {/* The number's label carries no row noun — "Weight for weight row 2" says it twice */}
-            <Input
-              type="number"
-              step={valueStep}
-              placeholder={valuePlaceholder ?? valueLabel}
-              aria-label={`${valueLabel} for row ${index + 1}`}
-              className="w-full"
-              {...registerValue(index)}
-            />
-          </div>
-          <Button
-            type="button"
-            variant="danger"
-            onClick={() => onRemove(index)}
-            className="text-xs px-2 py-1 mt-1"
-          >
-            Remove
-          </Button>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

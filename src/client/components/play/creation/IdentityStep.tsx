@@ -23,9 +23,9 @@
 import type { UseFormRegister } from 'react-hook-form';
 import type { Race } from '#shared/types/config';
 import { Card } from '../../ui/Card/Card';
+import { Combobox, type ComboboxOption } from '../../ui/Combobox/Combobox';
 import { FormField } from '../../ui/FormField/FormField';
 import { Label } from '../../ui/Label/Label';
-import { Select, type SelectOption } from '../../ui/Select/Select';
 import { Text } from '../../ui/Text/Text';
 import type { CharacterCreationFormData } from './useCharacterCreation';
 
@@ -59,7 +59,7 @@ export interface IdentityStepProps {
 }
 
 export function IdentityStep({ register, races, raceSlots, onSelectRace }: IdentityStepProps) {
-  const options: SelectOption[] = races.map((race) => ({ value: race.id, label: race.name }));
+  const options: ComboboxOption[] = races.map((race) => ({ value: race.id, label: race.name }));
 
   return (
     <Card className="p-6">
@@ -100,13 +100,13 @@ export function IdentityStep({ register, races, raceSlots, onSelectRace }: Ident
                         invalid would paint the step red before the Player has touched anything.
                         The step's own message names the shortfall, which is where a Player who is
                         being stopped is already looking */}
-                    <Select
+                    <Combobox
                       id={fieldId}
                       className="w-64"
                       options={options}
                       placeholder="Choose a race"
                       value={raceId}
-                      onChange={(event) => onSelectRace(index, event.target.value)}
+                      onChange={(chosen) => onSelectRace(index, chosen)}
                     />
                   </div>
                 );

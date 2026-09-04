@@ -1,22 +1,22 @@
+import { popoverSurfaceStyles } from '../popover.style';
+
 // Container styles - intrinsic only; width and placement come from the caller's className
 export const containerStyles = '';
 
 // Error message styles
 export const errorMessageStyles = ['mt-2', 'text-sm', 'text-crimson', 'font-body'].join(' ');
 
-// Suggestion list styles
+// Suggestion list styles — placement here, paper in `popoverSurfaceStyles` (TICKET-UI-03).
+// `z-10` is the lowest of the three popovers on purpose: a `Combobox` and a `FormulaEditor` are
+// siblings in `StatFormDialog` and `RollDefinitionFormDialog`, and an open option list has to cover
+// the formula box below it rather than the other way round.
 export const suggestionListStyles = [
   'absolute',
   'top-full',
   'left-0',
   'right-0',
   'mt-1',
-  'bg-parchment-50',
-  'surface-vellum',
-  'border border-ink-700/50',
-  'ring-1 ring-inset ring-parchment-50',
-  'rounded-md',
-  'shadow-parchment-lg',
+  popoverSurfaceStyles,
   'z-10',
   'max-h-48',
   'overflow-y-auto',

@@ -21,12 +21,12 @@
  */
 
 import { useId } from 'react';
-import { type UseFormReturn, useFieldArray } from 'react-hook-form';
+import { Controller, type UseFormReturn, useFieldArray } from 'react-hook-form';
 import type { EquipmentSlot } from '#shared/types';
+import { Combobox } from '../../ui/Combobox/Combobox';
 import { Dialog } from '../../ui/Dialog/Dialog';
 import { FormField } from '../../ui/FormField/FormField';
 import { Label } from '../../ui/Label/Label';
-import { Select } from '../../ui/Select/Select';
 import { Text } from '../../ui/Text/Text';
 import { Textarea } from '../../ui/Textarea/Textarea';
 import { FormDialogActions } from '../shared/FormDialogActions';
@@ -110,14 +110,21 @@ export function ItemFormDialog({
 
         <div>
           <Label htmlFor={itemEquipmentSlotId}>Equipment Slot (optional)</Label>
-          <Select
-            id={itemEquipmentSlotId}
-            {...register('equipmentSlotType')}
-            options={[
-              { value: '', label: 'None (Miscellaneous)' },
-              ...equipmentSlots.map((s) => ({ value: s.type, label: s.name })),
-            ]}
-            className="w-full mt-1"
+          <Controller
+            name="equipmentSlotType"
+            control={control}
+            render={({ field }) => (
+              <Combobox
+                id={itemEquipmentSlotId}
+                value={field.value}
+                onChange={field.onChange}
+                options={[
+                  { value: '', label: 'None (Miscellaneous)' },
+                  ...equipmentSlots.map((s) => ({ value: s.type, label: s.name })),
+                ]}
+                className="w-full mt-1"
+              />
+            )}
           />
         </div>
 
@@ -129,7 +136,8 @@ export function ItemFormDialog({
           targetLabel="Skill"
           rows={fields}
           onRemove={remove}
-          registerTarget={(index) => register(`skillBonuses.${index}.skillId` as const)}
+          control={control}
+          targetName={(index) => `skillBonuses.${index}.skillId` as const}
           registerValue={(index) =>
             register(`skillBonuses.${index}.modifier`, { valueAsNumber: true })
           }

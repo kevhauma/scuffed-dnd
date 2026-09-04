@@ -16,6 +16,8 @@
  * trusting it.
  */
 
+import { popoverSurfaceStyles } from '../popover.style';
+
 /**
  * The outermost element
  *
@@ -41,19 +43,20 @@ export const anchorStyles = 'relative inline-flex';
  */
 export const triggerStyles = 'text-base leading-none';
 
-/** The unrolled sheet */
+/**
+ * The unrolled sheet
+ *
+ * Placement here, paper in {@link popoverSurfaceStyles} — the same parchment `FormulaEditor` and
+ * `Combobox` are drawn on (TICKET-UI-03). Where it hangs and what it sits above stay local,
+ * because those are the parts that differ per popover.
+ */
 export const popoverStyles = [
   'absolute right-0 top-full',
   'mt-1',
   'z-20',
   'min-w-40',
   'py-1',
-  'bg-parchment-50',
-  'surface-vellum',
-  'border border-ink-700/50',
-  'ring-1 ring-inset ring-parchment-50',
-  'rounded-md',
-  'shadow-parchment-lg',
+  popoverSurfaceStyles,
 ].join(' ');
 
 /** What every item wears, whatever it does */

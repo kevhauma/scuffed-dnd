@@ -22,6 +22,7 @@ vi.mock('../../../../services/storage', () => ({
 }));
 
 import { useConfigStore } from '../../../../stores/configStore';
+import { chooseFromCombobox } from '../../../ui/Combobox/Combobox.fixtures';
 import { clickRowEdit } from '../../shared/rowActions.fixtures';
 import { SkillsPanel } from './SkillsPanel';
 
@@ -139,7 +140,7 @@ describe('SkillsPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add Stat' }));
     await waitFor(() => expect(weightRows().pickers).toHaveLength(2));
 
-    fireEvent.change(weightRows().pickers[1], { target: { value: 'stat-dex' } });
+    chooseFromCombobox('Stat for weight row 2', 'Dexterity (DEX)');
     fireEvent.change(weightRows().weights[1], { target: { value: '0.1' } });
     save();
 
@@ -165,7 +166,7 @@ describe('SkillsPanel', () => {
     render(<SkillsPanel />);
 
     openEditor();
-    fireEvent.change(weightRows().pickers[0], { target: { value: 'stat-dex' } });
+    chooseFromCombobox('Stat for weight row 1', 'Dexterity (DEX)');
     fireEvent.change(weightRows().weights[0], { target: { value: '0.3' } });
     save();
 
@@ -197,7 +198,7 @@ describe('SkillsPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add Stat' }));
     await waitFor(() => expect(weightRows().pickers).toHaveLength(1));
 
-    fireEvent.change(weightRows().pickers[0], { target: { value: 'stat-dex' } });
+    chooseFromCombobox('Stat for weight row 1', 'Dexterity (DEX)');
     fireEvent.change(weightRows().weights[0], { target: { value: '0.3' } });
     save();
 

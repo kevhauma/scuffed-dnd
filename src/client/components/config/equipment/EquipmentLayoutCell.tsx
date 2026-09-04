@@ -8,10 +8,11 @@
  * because the whole purpose of the builder is that the User is arranging the thing the Player will
  * look at. A parchment-coloured editor for a timber board would make them arrange it twice.
  *
- * The assignment control is a real `Select` rather than drag-and-drop: no new dependency, it works
- * from a keyboard and on a phone, and "column 2, row 1" is a nameable thing a test can address.
- * Its blank option is a genuine `''` entry rather than the primitive's `placeholder`, which renders
- * disabled — clearing a cell has to be choosable.
+ * The assignment control is a real form control rather than drag-and-drop: no new dependency, it
+ * works from a keyboard and on a phone, and "column 2, row 1" is a nameable thing a test can
+ * address. Its blank option is a genuine `''` entry rather than the primitive's `placeholder` —
+ * clearing a cell has to be choosable. Since TICKET-UI-03 it is a `Combobox`, because the slots on
+ * offer are the ruleset's own and a board can carry a lot of them.
  *
  * **Validates: Requirements 21.1-21.5, 22.1-22.6**
  */
@@ -19,9 +20,9 @@
 import type { EquipmentSlot } from '#shared/types';
 import { gridCellClasses } from '../../shared/equipmentGrid';
 import { Button } from '../../ui/Button/Button';
+import { Combobox } from '../../ui/Combobox/Combobox';
 import { Glyph } from '../../ui/Glyph/Glyph';
 import { GLYPH_LABELS } from '../../ui/Glyph/Glyph.catalogue';
-import { Select } from '../../ui/Select/Select';
 
 export interface EquipmentLayoutCellProps {
   /** 1-based */
@@ -96,12 +97,16 @@ export function EquipmentLayoutCell({
         {slot ? slot.name : `${column}·${row}`}
       </span>
 
-      <Select
+      {/* `size="sm"` rather than `className="text-xs"`, which is what this passed to the old
+          `Select` and which a `Combobox` would silently ignore: a board tile narrows to ~77px, and
+          at the default size the chevron alone reserves 40px of that. */}
+      <Combobox
         aria-label={`Slot at column ${column}, row ${row}`}
         value={slot?.type ?? ''}
         options={options}
-        onChange={(event) => onAssign(column, row, event.target.value)}
-        className="mt-auto w-full text-xs"
+        size="sm"
+        onChange={(chosen) => onAssign(column, row, chosen)}
+        className="mt-auto w-full"
       />
     </li>
   );

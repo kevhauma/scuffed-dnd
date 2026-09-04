@@ -33,8 +33,8 @@
 
 import { useId } from 'react';
 import { Card } from '../../ui/Card/Card';
+import { Combobox } from '../../ui/Combobox/Combobox';
 import { Label } from '../../ui/Label/Label';
-import { Select } from '../../ui/Select/Select';
 import { Text } from '../../ui/Text/Text';
 import { NoControlsNotice } from '../shared/NoControlsNotice';
 import { SpellbookRow } from './SpellbookRow';
@@ -102,14 +102,14 @@ export function SpellbookPanel({ characterId }: SpellbookPanelProps) {
       {canAct && pools.length > 1 && (
         <div className="mb-3">
           <Label htmlFor={poolSelectId}>Cast from</Label>
-          <Select
+          <Combobox
             id={poolSelectId}
             value={chosenPool?.id ?? ''}
             options={pools.map((pool) => ({
               value: pool.id,
               label: `${pool.name} — ${pool.current} left`,
             }))}
-            onChange={(event) => setPoolId(event.target.value)}
+            onChange={setPoolId}
             className="mt-1 w-full"
           />
         </div>

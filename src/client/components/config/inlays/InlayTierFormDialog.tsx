@@ -86,7 +86,8 @@ export function InlayTierFormDialog({
           targetLabel="Stat"
           rows={fields}
           onRemove={remove}
-          registerTarget={(index) => register(`bonuses.${index}.statId` as const)}
+          control={control}
+          targetName={(index) => `bonuses.${index}.statId` as const}
           registerValue={(index) => register(`bonuses.${index}.modifier`, { valueAsNumber: true })}
           rowNoun="grant"
           valueLabel="Modifier"

@@ -21,13 +21,13 @@
  */
 
 import { useId } from 'react';
-import type { UseFormReturn } from 'react-hook-form';
+import { Controller, type UseFormReturn } from 'react-hook-form';
 import type { Stat } from '#shared/types';
+import { Combobox, type ComboboxOption } from '../../ui/Combobox/Combobox';
 import { Dialog } from '../../ui/Dialog/Dialog';
 import { FormField } from '../../ui/FormField/FormField';
 import { Input } from '../../ui/Input/Input';
 import { Label } from '../../ui/Label/Label';
-import { Select, type SelectOption } from '../../ui/Select/Select';
 import { Text } from '../../ui/Text/Text';
 import { FormDialogActions } from '../shared/FormDialogActions';
 import { StatRowsField } from '../shared/StatRowsField';
@@ -59,7 +59,7 @@ interface RaceFormDialogProps {
  * @param current - What this race says, which may be none of them
  * @returns The options, blank first
  */
-function identityOptions(listed: string[], current: string): SelectOption[] {
+function identityOptions(listed: string[], current: string): ComboboxOption[] {
   const offered = listed.map((word) => ({ value: word, label: word }));
   const unlisted =
     current !== '' && !listed.includes(current)
@@ -81,6 +81,7 @@ export function RaceFormDialog({
 }: RaceFormDialogProps) {
   const {
     register,
+    control,
     watch,
     formState: { errors },
   } = form;
@@ -124,21 +125,35 @@ export function RaceFormDialog({
           <div className="flex flex-wrap gap-4">
             <div className="space-y-1">
               <Label htmlFor={`${fieldPrefix}-type`}>Creature Type</Label>
-              <Select
-                id={`${fieldPrefix}-type`}
-                className="w-48"
-                options={typeOptions}
-                {...register('type')}
+              <Controller
+                name="type"
+                control={control}
+                render={({ field }) => (
+                  <Combobox
+                    id={`${fieldPrefix}-type`}
+                    className="w-48"
+                    options={typeOptions}
+                    value={field.value}
+                    onChange={field.onChange}
+                  />
+                )}
               />
             </div>
 
             <div className="space-y-1">
               <Label htmlFor={`${fieldPrefix}-size`}>Size</Label>
-              <Select
-                id={`${fieldPrefix}-size`}
-                className="w-48"
-                options={sizeOptions}
-                {...register('size')}
+              <Controller
+                name="size"
+                control={control}
+                render={({ field }) => (
+                  <Combobox
+                    id={`${fieldPrefix}-size`}
+                    className="w-48"
+                    options={sizeOptions}
+                    value={field.value}
+                    onChange={field.onChange}
+                  />
+                )}
               />
             </div>
 

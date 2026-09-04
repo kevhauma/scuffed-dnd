@@ -240,25 +240,63 @@ Two families of judgement, both concrete here rather than generic.
   as is a modal or popover owning its placement. Every one accepts `className` so the caller can
   position it. `src/client/components/ui/libraryConventions.test.ts` asserts all of this, plus that each
   component has a `.style.ts` and appears in the barrel — run it before hand-auditing.
-- **A popover primitive anchors on an inner wrapper, never on its root** (TICKET-UI-02). This is the
-  shape to copy for anything that opens — `Menu` today, and the row-action menus of MAT-04, ITEM-03,
-  RACE-05 and NAV-04 through it. `baseStyles` is the empty string, so the outermost element carries
+- **A popover primitive anchors on an inner wrapper, never on its root** (TICKET-UI-02, and
+  `Combobox` at TICKET-UI-03). This is the shape to copy for anything that opens — the row-action
+  menus of MAT-04, ITEM-03, RACE-05 and NAV-04 go through it. `baseStyles` is the empty string, so
+  the outermost element carries
   nothing but the caller's `className`; an inner anchor carries `relative`; the sheet carries
   `absolute`, its `z-`, and any margin. It is `FormulaEditor`'s existing shape stated as a rule, and
   it settles Requirement 21.3 *inside* the requirement rather than by widening it — a component that
   puts `relative` on its own root is asking for an exception it does not need. Assert the split in
   the component's own test against the style module's source, the way `Menu.test.tsx` does; the
-  library-wide convention test only sees the root constant.
+  library-wide convention test only sees the root constant. The **surface** the three popovers share
+  — the parchment, border, ring and shadow — lives in `ui/popover.style.ts`; **placement stays
+  local**, because where a sheet hangs and what it sits above differ per popover and are the half
+  the Requirement 21.3 assertions read.
+- **A popover inside a `Dialog` is clipped, and Escape inside one is a data-loss risk**
+  (TICKET-UI-03, both found in the browser rather than in review). `Dialog`'s panel is
+  `overflow-hidden` around an `overflow-y-auto` body, so an absolutely positioned sheet low in a long
+  form is cut off where a native `<select>`'s popup would escape the document — `Combobox` measures
+  the room at open time and flips upward. And `Dialog` closes on Escape from a listener on
+  `document`, which **`event.stopPropagation()` cannot shield**: this app's React root container *is*
+  `document` (TanStack Start renders `<html>`), so React's delegated listener and the dialog's are
+  two listeners on one node. Use `event.nativeEvent.stopImmediatePropagation()`. Worse, the obvious
+  unit test passes either way, because Testing Library renders into a div under `<body>` and puts
+  React's container below `document` — so **assert the mechanism**, not the outcome.
+- **A caller needing a smaller control passes a `size`, never a `className`** (CR-07's rule one
+  layer out; `Button`'s `xs` states it and `Combobox`'s `sm` repeats it). Typography and padding
+  sent through `className` lose to the component's own on stylesheet order — and where the component
+  is a wrapper around an inner control, as `Combobox` is, they never reach it at all and fail
+  *silently*. `className` is for width, margin and placement (Requirement 21.6); anything else is a
+  variant the component owns. This cost `EquipmentLayoutCell` its legibility for one review round.
+- **A component too big to read may be split into dotted parts** — `Combobox.sheet.tsx` beside
+  `Combobox.tsx`, the way `Glyph.catalogue.ts` sits beside `Glyph.tsx`. Split on a real seam (the
+  stateless half, the pure decision) rather than by line count, keep the part out of `ui/index.ts`,
+  and note that a part owes no `.style.ts` of its own. Two components in one file is the thing to
+  avoid; `libraryConventions.test.ts` knows the difference.
 - **Theme tokens only inside `components/ui/`** — no `bg-white` (use `parchment-50`, the paper
   tone) and no hex literals. A new shade goes in `styles.css`'s `@theme` block as a named token
   first (`--color-royal-dark`, `--color-crimson-dark`, …). Note: Tailwind v4's dev server serves a
   stale CSS bundle after a new token is added — hard-reload before concluding it doesn't work.
 - **Feature components own all layout** and compose base components — never a raw `<button>`,
   `<input>`, `<select>`, or `<textarea>` in `components/config/` or `components/play/`. Since
-  TICKET-UI-02 the `<button>` half is **checked**, not just stated: `libraryConventions.test.ts`
-  walks every non-test `.tsx` under `components/` outside `ui/` and fails on one, along with any
-  hand-rolled `role="menu"`. It was true with zero exceptions the day it was written, which is the
-  only moment a rule like that is cheap to start enforcing.
+  TICKET-UI-02 the `<button>` half is **checked**, not just stated, and since TICKET-UI-03 the
+  `<select>` half is too: `libraryConventions.test.ts` walks every non-test `.tsx` under
+  `components/` and `routes/` outside `ui/` and fails on either, along with any hand-rolled
+  `role="menu"`. Each was true with zero exceptions the day it was added, which is the only moment a
+  rule like that is cheap to start enforcing. `<input>` and `<textarea>` are **not** covered, and
+  that is a decision: `ConfigTransferPanel` and `AccountRulesetHome` each carry a documented
+  `<input type="file">`, so covering them needs an allow-list and an argument about what belongs on
+  it.
+- **A picker's control follows where its options come from** (TICKET-UI-03, v4.1 D4). *A picker whose
+  options come from the ruleset is a `Combobox`; a picker whose options come from the code is a
+  `Select`.* A closed enum the User cannot grow has four entries for ever and a filter box over four
+  entries is furniture; a list the ruleset fills has no ceiling. The rule is **provenance**, so it is
+  answered by reading the `options` expression rather than by counting entries on the day you look —
+  and the exemptions live in `Combobox`'s JSDoc, stated once, rather than being re-argued per site.
+  A `Combobox` reports **a value, not an event**, so a react-hook-form field registers it with
+  `Controller` rather than `register`; that still satisfies CR-35, whose objection is to
+  `watch`/`setValue` bypassing registration.
 - **A row's actions go behind `ui/Menu`, not beside it** (TICKET-UI-02, v4.1 D4). A card or table
   row with an *Edit* and a *Delete* renders one ⋮, its items from
   `config/shared/rowActionItems.ts`'s `editAndDelete`, and the menu is **named for its row**

@@ -26,7 +26,7 @@
 
 import { Button } from '../../ui/Button/Button';
 import { Card } from '../../ui/Card/Card';
-import { Select } from '../../ui/Select/Select';
+import { Combobox } from '../../ui/Combobox/Combobox';
 import { Text } from '../../ui/Text/Text';
 import { ConfigEmptyState } from '../shared/ConfigEmptyState';
 import { ConfigPanelShell, NoConfigurationNotice } from '../shared/ConfigPanelShell';
@@ -92,9 +92,12 @@ export function ItemsConfigPanel() {
           {itemCategories.length > 0 && (
             <div className="flex items-center gap-2">
               <Text variant="body-small-secondary">Filter by category:</Text>
-              <Select
+              <Combobox
+                // The adjacent "Filter by category:" is prose rather than a `Label`, and a trigger
+                // with no accessible name is one a screen reader announces as its current value
+                aria-label="Filter by category"
                 value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
+                onChange={setCategoryFilter}
                 options={[
                   { value: 'all', label: 'All Categories' },
                   ...itemCategories.map((cat) => ({

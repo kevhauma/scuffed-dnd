@@ -24,6 +24,7 @@ vi.mock('../../../services/storage', () => ({
 }));
 
 import { useConfigStore } from '../../../stores/configStore';
+import { chooseFromCombobox, comboboxOptions } from '../../ui/Combobox/Combobox.fixtures';
 import { clickRowAction } from '../shared/rowActions.fixtures';
 import { MaterialsConfigPanel } from './MaterialsConfigPanel';
 
@@ -107,7 +108,10 @@ const badge = (text: string) =>
   );
 
 /** The stat picker on the first bonus row */
-const targetPicker = () => screen.getAllByRole('combobox')[0] as HTMLSelectElement;
+const TARGET_PICKER = 'Stat for bonus row 1';
+
+/** What that picker offers, as a User reads it */
+const targetOptions = () => comboboxOptions(TARGET_PICKER);
 
 describe('MaterialsConfigPanel', () => {
   beforeEach(() => {
@@ -127,7 +131,7 @@ describe('MaterialsConfigPanel', () => {
     render(<MaterialsConfigPanel />);
     openLevelEditor();
 
-    const options = Array.from(targetPicker().options).map((option) => option.textContent);
+    const options = targetOptions();
 
     expect(options).toContain('Strength (STR)');
     expect(options).toContain('Mana (MANA)'); // a resource — "+50 max Mana" is the point
@@ -137,7 +141,7 @@ describe('MaterialsConfigPanel', () => {
     render(<MaterialsConfigPanel />);
     openLevelEditor();
 
-    const options = Array.from(targetPicker().options).map((option) => option.textContent);
+    const options = targetOptions();
 
     expect(options).not.toContain('APT (APT)');
     expect(options).toHaveLength(2);
@@ -149,16 +153,18 @@ describe('MaterialsConfigPanel', () => {
     render(<MaterialsConfigPanel />);
     openLevelEditor();
 
-    const options = Array.from(targetPicker().options).map((option) => option.value);
+    // Read as labels since TICKET-UI-03: a `Combobox` puts no stored id in the DOM, and the skill
+    // being absent is just as provable by the word a User would have had to pick
+    const options = targetOptions();
 
-    expect(options).not.toContain('STL');
+    expect(options).not.toContain('Stealth');
   });
 
   it('should persist an edited modifier as a stat id, through the store', async () => {
     render(<MaterialsConfigPanel />);
     openLevelEditor();
 
-    fireEvent.change(targetPicker(), { target: { value: 'str-id' } });
+    chooseFromCombobox(TARGET_PICKER, 'Strength (STR)');
     fireEvent.click(screen.getByRole('button', { name: 'Update Level' }));
 
     await waitFor(() => {
@@ -184,11 +190,8 @@ describe('MaterialsConfigPanel', () => {
     openLevelEditor();
 
     // The picker still reads in `order`, and the store's array is untouched by the render
-    const tierPicker = screen.getByLabelText('Currency Tier') as HTMLSelectElement;
-    expect(Array.from(tierPicker.options).map((option) => option.value)).toEqual([
-      'gold',
-      'silver',
-    ]);
+    const offered = comboboxOptions('Currency Tier');
+    expect(offered).toEqual(['Gold', 'Silver']);
     expect(useConfigStore.getState().config?.currencyTiers.map((tier) => tier.id)).toEqual([
       'silver',
       'gold',

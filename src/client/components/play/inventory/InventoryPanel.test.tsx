@@ -29,6 +29,7 @@ vi.mock('../../../services/storage', () => ({
 
 import { useCharacterStore } from '../../../stores/characterStore';
 import { useConfigStore } from '../../../stores/configStore';
+import { chooseFromCombobox, comboboxOptions } from '../../ui/Combobox/Combobox.fixtures';
 import { CharacterSheet } from '../sheet/CharacterSheet';
 import { InventoryPanel } from './InventoryPanel';
 
@@ -379,9 +380,9 @@ describe('InventoryPanel', () => {
 
     render(<InventoryPanel characterId="char1" />);
 
-    fireEvent.change(screen.getByLabelText('Item'), { target: { value: 'rope' } });
-    fireEvent.change(screen.getByLabelText('Material'), { target: { value: 'iron' } });
-    fireEvent.change(screen.getByLabelText('Material tier'), { target: { value: '1' } });
+    chooseFromCombobox('Item', 'Rope');
+    chooseFromCombobox('Material', 'Iron');
+    chooseFromCombobox('Material tier', '1 · Iron');
     fireEvent.click(screen.getByRole('button', { name: 'Build' }));
 
     const built = inventory();
@@ -398,14 +399,13 @@ describe('InventoryPanel', () => {
     // others, which is what makes an absent tier unpickable rather than a refusal a Player meets
     render(<InventoryPanel characterId="char1" />);
 
-    fireEvent.change(screen.getByLabelText('Material'), { target: { value: 'iron' } });
+    chooseFromCombobox('Material', 'Iron');
 
-    const tiers = screen.getByLabelText('Material tier') as HTMLSelectElement;
-    const offered = Array.from(tiers.options)
-      .filter((option) => !option.disabled)
-      .map((option) => option.value);
+    // Every option is choosable since TICKET-UI-03 — the `Combobox`'s placeholder is the trigger's
+    // own text rather than a disabled entry in the list, so there is nothing to filter out
+    const offered = comboboxOptions('Material tier');
 
-    expect(offered).toEqual(['1']);
+    expect(offered).toEqual(['1 · Iron']);
   });
 
   it('should not build until an item, a material and a tier are all picked', () => {
@@ -415,13 +415,13 @@ describe('InventoryPanel', () => {
 
     expect(button.disabled).toBe(true);
 
-    fireEvent.change(screen.getByLabelText('Item'), { target: { value: 'rope' } });
+    chooseFromCombobox('Item', 'Rope');
     expect((screen.getByRole('button', { name: 'Build' }) as HTMLButtonElement).disabled).toBe(
       true
     );
 
-    fireEvent.change(screen.getByLabelText('Material'), { target: { value: 'iron' } });
-    fireEvent.change(screen.getByLabelText('Material tier'), { target: { value: '1' } });
+    chooseFromCombobox('Material', 'Iron');
+    chooseFromCombobox('Material tier', '1 · Iron');
     expect((screen.getByRole('button', { name: 'Build' }) as HTMLButtonElement).disabled).toBe(
       false
     );
@@ -464,9 +464,9 @@ describe('InventoryPanel', () => {
 
     render(<InventoryPanel characterId="char1" />);
 
-    fireEvent.change(screen.getByLabelText('Item'), { target: { value: 'rope' } });
-    fireEvent.change(screen.getByLabelText('Material'), { target: { value: 'iron' } });
-    fireEvent.change(screen.getByLabelText('Material tier'), { target: { value: '1' } });
+    chooseFromCombobox('Item', 'Rope');
+    chooseFromCombobox('Material', 'Iron');
+    chooseFromCombobox('Material tier', '1 · Iron');
     fireEvent.click(screen.getByRole('button', { name: 'Build' }));
 
     const stored = useCharacterStore.getState().characters[0].inventory;

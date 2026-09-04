@@ -1143,13 +1143,26 @@ And two are the operator's doors into the built artefact — plain runners, not 
 
 **`ui/` — base primitives.** One folder per component holding `Name.tsx`, `Name.style.ts`,
 `Name.test.tsx`. Current set: Button, Input, Select, Textarea, Checkbox, Card, Label, Text,
-FormField, Dialog, Menu, FormulaEditor, ValidationReport, ErrorChip — **read `ui/index.ts` for the
-live list**. They carry intrinsic styling only (colors, typography, padding, borders, states);
-margin, flex/grid, and positioning arrive from the caller's `className`.
+FormField, Dialog, Menu, Combobox, FormulaEditor, ValidationReport, ErrorChip — **read `ui/index.ts`
+for the live list**. They carry intrinsic styling only (colors, typography, padding, borders,
+states); margin, flex/grid, and positioning arrive from the caller's `className`.
 `libraryConventions.test.ts` enforces all of that by walking the folder, so a new primitive is
 covered without editing the test — **and since TICKET-UI-02 it also looks *outside* `ui/`**, failing
-on any feature component that renders a raw `<button>` or hand-rolls a `role="menu"` (Requirement
-21.4, whose evidence can only live in the library's consumers).
+on any feature component that renders a raw `<button>`, a raw `<select>` (added by TICKET-UI-03) or
+a hand-rolled `role="menu"` (Requirement 21.4, whose evidence can only live in the library's
+consumers).
+
+**A component may be split into dotted parts.** `Name.tsx` is the component; `Name.<part>.tsx` or
+`Name.<part>.ts` is a piece of it — `Combobox.sheet.tsx`, `Combobox.filter.ts`,
+`Glyph.catalogue.ts`. A part owes **no** `.style.ts` (it draws with its component's) and **no barrel
+entry** (the library's public surface is the component, not its innards), and
+`libraryConventions.test.ts` encodes exactly that split, including a case asserting a part exists and
+stays private. Reach for one when a component file grows past comfortably reading in one sitting.
+
+**`popover.style.ts`** sits loose at the root of `ui/`, not in a component folder: it holds
+`popoverSurfaceStyles`, the parchment sheet that `Menu`, `Combobox` and `FormulaEditor` are all
+drawn on. Surface only — each of the three keeps its own `absolute`, `z-` and margin, because where
+a sheet hangs and what it sits above genuinely differ per popover.
 
 **`Menu`** (TICKET-UI-02) is the row-actions primitive: a ⋮ trigger — or whatever `triggerContent`
 the caller supplies, because TICKET-NAV-04's is an avatar — over a list of `{label, onSelect, tone}`
@@ -1166,6 +1179,38 @@ than inventing per-table buttons. Three things worth knowing before touching it:
 - **Its keyboard contract is deliberately bounded**: arrow traversal with wrap, Escape closing and
   restoring focus, outside-press closing without stealing focus, Tab leaving. No Home/End, no
   typeahead, no `aria-activedescendant`, no submenus — nothing needs them yet.
+
+**`Combobox`** (TICKET-UI-03) is the searchable picker: a trigger showing the current choice, a
+filter box, and the filtered options. It takes the same `{value, label}[]` `Select` takes, but
+reports **a value rather than an event** (`onChange: (value: string) => void`), so a
+react-hook-form field registers it through `Controller` rather than `register`. Eighteen call sites
+across configuration, creation and play. Four things worth knowing:
+
+- **Which pickers are this and which stay `Select` is a stated rule, not a per-site judgement**: *a
+  picker whose options come from the ruleset is a `Combobox`; a picker whose options come from the
+  code is a `Select`.* Provenance, checkable by reading the `options` expression. Nine `Select`s
+  survive on that rule, one of them — `EquipmentSlotTile`'s `opacity-0` overlay across a 110px tile —
+  as a **named exception**, since a rule about provenance cannot see an invisible control.
+- **It is not `Menu` with a text box, and the divergence is structural.** `Menu` moves DOM focus
+  between items; a `Combobox` must keep focus in the filter box or typing stops working, so the
+  highlight moves by **`aria-activedescendant`** instead. That is why nothing was extracted between
+  them beyond the shared surface.
+- **The sheet flips upward when it would be clipped**
+  ([`Combobox.placement.ts`](../../../src/client/components/ui/Combobox/Combobox.placement.ts)),
+  measured against the nearest clipping ancestor at open time. `Dialog` is `overflow-hidden` around
+  an `overflow-y-auto` body, and a field low in a long form had two thirds of its list below the
+  fold. It does **not** portal to `document.body`.
+- **Escape uses `stopImmediatePropagation`** so a form dialog around it survives being dismissed.
+  See the `coding-conventions` skill and CLAUDE.md's *Verifying* section for why the obvious
+  `stopPropagation` does nothing in this app.
+- **A smaller control is `size="sm"`, never a `className`.** `className` reaches the wrapper, and
+  the trigger sets its own type and padding, so typography or padding sent through `className`
+  silently does nothing — the same trap `Button`'s `xs` documents. `EquipmentLayoutCell`'s board
+  tile is the caller that needed it.
+
+Its parts: `Combobox.sheet.tsx` (the open popover, which holds no state), `Combobox.filter.ts` (the
+case- and accent-insensitive matcher), `Combobox.placement.ts` (which way it opens), and
+`Combobox.fixtures.ts` (the open-filter-press driver the panel suites use to pick from one).
 
 **`config/shared/rowActionItems.ts`** is the pair every card's menu ends with — `editAndDelete({
 onEdit, onDelete })`. Extracted on arrival rather than after the fact, because sixteen identical

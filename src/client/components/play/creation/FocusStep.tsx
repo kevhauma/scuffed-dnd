@@ -21,8 +21,8 @@
 
 import type { Skill } from '#shared/types/config';
 import { Card } from '../../ui/Card/Card';
+import { Combobox, type ComboboxOption } from '../../ui/Combobox/Combobox';
 import { Label } from '../../ui/Label/Label';
-import { Select, type SelectOption } from '../../ui/Select/Select';
 import { Text } from '../../ui/Text/Text';
 
 export interface FocusStepProps {
@@ -41,7 +41,7 @@ export interface FocusStepProps {
 }
 
 export function FocusStep({ skills, focusSlots, isDialled, onSelectFocusSkill }: FocusStepProps) {
-  const options: SelectOption[] = skills.map((skill) => ({ value: skill.id, label: skill.name }));
+  const options: ComboboxOption[] = skills.map((skill) => ({ value: skill.id, label: skill.name }));
 
   return (
     <Card className="p-6">
@@ -69,13 +69,13 @@ export function FocusStep({ skills, focusSlots, isDialled, onSelectFocusSkill }:
                   {/* No `error` flag on an empty slot, for `IdentityStep`'s reason: every slot
                       starts empty, and the step's own message is where a Player being stopped is
                       already looking */}
-                  <Select
+                  <Combobox
                     id={fieldId}
                     className="w-64"
                     options={options}
                     placeholder="Choose a skill"
                     value={skillId}
-                    onChange={(event) => onSelectFocusSkill(index, event.target.value)}
+                    onChange={(chosen) => onSelectFocusSkill(index, chosen)}
                   />
                 </div>
               );

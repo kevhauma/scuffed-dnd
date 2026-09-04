@@ -12,6 +12,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Configuration, Item, Skill } from '#shared/types/config';
 import { useConfigStore } from '../../../stores/configStore';
+import { chooseFromCombobox } from '../../ui/Combobox/Combobox.fixtures';
 import { clickRowEdit } from '../shared/rowActions.fixtures';
 import { ItemsConfigPanel } from './ItemsConfigPanel';
 
@@ -184,9 +185,7 @@ describe('ItemsConfigPanel', () => {
       });
 
       render(<ItemsConfigPanel />);
-      fireEvent.change(screen.getByDisplayValue('All Categories'), {
-        target: { value: 'Bakery' },
-      });
+      chooseFromCombobox('Filter by category', 'Bakery');
 
       // Narrowing to one category leaves that category's shop heading and no other
       expect(screen.getByText('Bread')).toBeDefined();
@@ -225,13 +224,9 @@ describe('ItemsConfigPanel', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Add Skill Bonus' }));
       fireEvent.click(screen.getByRole('button', { name: 'Add Skill Bonus' }));
 
-      fireEvent.change(screen.getByRole('combobox', { name: 'Skill for skill bonus row 1' }), {
-        target: { value: 'athletics-id' },
-      });
+      chooseFromCombobox('Skill for skill bonus row 1', 'Athletics');
       fireEvent.change(screen.getByLabelText('Modifier for row 1'), { target: { value: '2' } });
-      fireEvent.change(screen.getByRole('combobox', { name: 'Skill for skill bonus row 2' }), {
-        target: { value: 'sneaking-id' },
-      });
+      chooseFromCombobox('Skill for skill bonus row 2', 'Sneaking');
       // Left at zero: it moves nothing, so it is not part of the vector
       fireEvent.change(screen.getByLabelText('Modifier for row 2'), { target: { value: '0' } });
 
@@ -253,9 +248,7 @@ describe('ItemsConfigPanel', () => {
 
       openNewItemDialog();
       fireEvent.click(screen.getByRole('button', { name: 'Add Skill Bonus' }));
-      fireEvent.change(screen.getByRole('combobox', { name: 'Skill for skill bonus row 1' }), {
-        target: { value: 'athletics-id' },
-      });
+      chooseFromCombobox('Skill for skill bonus row 1', 'Athletics');
       fireEvent.change(screen.getByLabelText('Modifier for row 1'), { target: { value: '' } });
 
       submitNewItem();

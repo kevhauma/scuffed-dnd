@@ -20,6 +20,11 @@ vi.mock('../../../services/storage', () => ({
 
 import type { EquipmentSlot } from '#shared/types/config';
 import { useConfigStore } from '../../../stores/configStore';
+import {
+  chooseFromCombobox,
+  comboboxOptions,
+  comboboxText,
+} from '../../ui/Combobox/Combobox.fixtures';
 import { EquipmentLayoutPanel } from './EquipmentLayoutPanel';
 
 const HEAD: EquipmentSlot = { type: 'head', name: 'Head', description: '' };
@@ -34,9 +39,32 @@ function withSlots(...slots: EquipmentSlot[]) {
   }
 }
 
-/** The cell control at a 1-based position */
-function cell(column: number, row: number): HTMLSelectElement {
-  return screen.getByLabelText(`Slot at column ${column}, row ${row}`) as HTMLSelectElement;
+/** What the cell control at a 1-based position is called */
+function cellName(column: number, row: number): string {
+  return `Slot at column ${column}, row ${row}`;
+}
+
+/**
+ * What a cell currently shows
+ *
+ * The slot's **name** since TICKET-UI-03, where the control became a `Combobox`: a picker shows
+ * what a User reads rather than the stored type it writes. `— Empty —` is a free cell.
+ */
+function cellText(column: number, row: number): string {
+  const name = cellName(column, row);
+  return comboboxText(name);
+}
+
+/** Put a slot on a cell, naming it the way the picker does */
+function assign(column: number, row: number, label: string): void {
+  const name = cellName(column, row);
+  chooseFromCombobox(name, label);
+}
+
+/** Everything a cell offers, as the User reads it */
+function cellOptions(column: number, row: number): string[] {
+  const name = cellName(column, row);
+  return comboboxOptions(name);
 }
 
 describe('EquipmentLayoutPanel', () => {
@@ -52,8 +80,11 @@ describe('EquipmentLayoutPanel', () => {
     render(<EquipmentLayoutPanel />);
 
     expect(useConfigStore.getState().config?.equipmentLayout).toEqual({ columns: 3, rows: 4 });
-    expect(cell(2, 1).value).toBe('head');
-    expect(cell(2, 4).value).toBe('feet');
+
+    const head = cellText(2, 1);
+    const feet = cellText(2, 4);
+    expect(head).toBe('Head');
+    expect(feet).toBe('Feet');
   });
 
   it('should draw one control per cell of the configured grid', () => {
@@ -73,7 +104,7 @@ describe('EquipmentLayoutPanel', () => {
   it('should place a slot on the cell the User chose', () => {
     render(<EquipmentLayoutPanel />);
 
-    fireEvent.change(cell(1, 1), { target: { value: 'horns' } });
+    assign(1, 1, 'Horns');
 
     const slots = useConfigStore.getState().config?.equipmentSlots ?? [];
     expect(slots.find((slot) => slot.type === 'horns')?.placement).toEqual({
@@ -86,21 +117,25 @@ describe('EquipmentLayoutPanel', () => {
   it('should turn out whoever was standing on the cell', () => {
     render(<EquipmentLayoutPanel />);
 
-    fireEvent.change(cell(2, 1), { target: { value: 'horns' } });
+    assign(2, 1, 'Horns');
 
     const slots = useConfigStore.getState().config?.equipmentSlots ?? [];
     expect(slots.find((slot) => slot.type === 'head')?.placement).toBeUndefined();
-    expect(cell(2, 1).value).toBe('horns');
+
+    const evicted = cellText(2, 1);
+    expect(evicted).toBe('Horns');
   });
 
   it('should move a placed slot to another cell in one gesture', () => {
     // Offering only the *unplaced* slots would make this two: empty the old cell, fill the new one
     render(<EquipmentLayoutPanel />);
 
-    fireEvent.change(cell(1, 1), { target: { value: 'head' } });
+    assign(1, 1, 'Head (from column 2, row 1)');
 
-    expect(cell(1, 1).value).toBe('head');
-    expect(cell(2, 1).value).toBe('');
+    const movedTo = cellText(1, 1);
+    const movedFrom = cellText(2, 1);
+    expect(movedTo).toBe('Head');
+    expect(movedFrom).toBe('— Empty —');
     expect(
       useConfigStore.getState().config?.equipmentSlots.find((slot) => slot.type === 'head')
         ?.placement
@@ -110,18 +145,20 @@ describe('EquipmentLayoutPanel', () => {
   it('should say where a slot standing elsewhere would come from', () => {
     render(<EquipmentLayoutPanel />);
 
-    const offered = [...cell(1, 1).options].map((option) => option.text);
+    const offered = cellOptions(1, 1);
     expect(offered).toContain('Head (from column 2, row 1)');
     // The cell's own occupant is named plainly — it is not coming from anywhere
-    expect([...cell(2, 1).options].map((option) => option.text)).toContain('Head');
+    const ownCell = cellOptions(2, 1);
+    expect(ownCell).toContain('Head');
   });
 
   it('should empty a cell without deleting the slot', () => {
     render(<EquipmentLayoutPanel />);
 
-    fireEvent.change(cell(2, 1), { target: { value: '' } });
+    assign(2, 1, '— Empty —');
 
-    expect(cell(2, 1).value).toBe('');
+    const emptied = cellText(2, 1);
+    expect(emptied).toBe('— Empty —');
     expect(useConfigStore.getState().config?.equipmentSlots).toHaveLength(3);
     expect(
       screen.getByRole('heading', { name: 'Not on the figure' }).parentElement?.textContent
@@ -157,7 +194,7 @@ describe('EquipmentLayoutPanel', () => {
 
   it('should offer a glyph for every slot kind, not just the ones the seed knows', () => {
     render(<EquipmentLayoutPanel />);
-    fireEvent.change(cell(1, 1), { target: { value: 'horns' } });
+    assign(1, 1, 'Horns');
 
     fireEvent.click(screen.getByRole('button', { name: /^Glyph for Horns/ }));
 
@@ -223,7 +260,8 @@ describe('EquipmentLayoutPanel at any slot count', () => {
 
     render(<EquipmentLayoutPanel />);
 
-    expect(cell(2, 1).value).toBe('head_gear');
+    const onlySlot = cellText(2, 1);
+    expect(onlySlot).toBe('head_gear');
     expect(unplacedNames()).toContain('Every slot is placed.');
   });
 
@@ -232,12 +270,23 @@ describe('EquipmentLayoutPanel at any slot count', () => {
 
     render(<EquipmentLayoutPanel />);
 
-    expect(cell(2, 1).value).toBe('head_gear');
-    expect(cell(2, 2).value).toBe('upperbody_gear');
-    expect(cell(2, 3).value).toBe('lowerbody_gear');
-    expect(cell(2, 4).value).toBe('foot_gear');
-    expect(cell(1, 2).value).toBe('right_hand');
-    expect(cell(3, 2).value).toBe('left_hand');
+    const seeded = [
+      cellText(2, 1),
+      cellText(2, 2),
+      cellText(2, 3),
+      cellText(2, 4),
+      cellText(1, 2),
+      cellText(3, 2),
+    ];
+    const expected = [
+      'head_gear',
+      'upperbody_gear',
+      'lowerbody_gear',
+      'foot_gear',
+      'right_hand',
+      'left_hand',
+    ];
+    expect(seeded).toEqual(expected);
     expect(unplacedNames()).toContain('Every slot is placed.');
   });
 
@@ -261,7 +310,9 @@ describe('EquipmentLayoutPanel at any slot count', () => {
       [3, 4],
     ];
     freeCells.forEach(([column, row], index) => {
-      fireEvent.change(cell(column, row), { target: { value: INVENTED_SIX[index] } });
+      // These fixtures name a slot after its own type, so the label the picker shows is the type
+      const label = INVENTED_SIX[index] ?? '';
+      assign(column ?? 0, row ?? 0, label);
     });
 
     expect(unplacedNames()).toContain('Every slot is placed.');

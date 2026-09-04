@@ -16,8 +16,8 @@
  */
 
 import { useId } from 'react';
+import { Combobox, type ComboboxOption } from '../../ui/Combobox/Combobox';
 import { Label } from '../../ui/Label/Label';
-import { Select, type SelectOption } from '../../ui/Select/Select';
 
 /** One family this column offers, reduced to what the control needs of it */
 export interface PartFamily {
@@ -54,7 +54,7 @@ export interface PartPickerProps {
  * @param rungs - Each stored row's rung number and the name to show it by, if it has one
  * @returns One option per rung, ascending
  */
-function tierOptions(rungs: PartFamily['rungs']): SelectOption[] {
+function tierOptions(rungs: PartFamily['rungs']): ComboboxOption[] {
   const ascending = [...rungs].sort((left, right) => left.rung - right.rung);
 
   return ascending.map(({ rung, name }) => ({
@@ -78,28 +78,30 @@ export function PartPicker({
   const picked = families.find((candidate) => candidate.id === familyId);
   const named = families.map((family) => ({ value: family.id, label: family.name }));
   const options = noneLabel ? [{ value: '', label: noneLabel }, ...named] : named;
+  const pickedRungs = picked?.rungs ?? [];
+  const rungOptions = tierOptions(pickedRungs);
 
   return (
     <div className="flex flex-col gap-2">
       <div>
         <Label htmlFor={familySelectId}>{label}</Label>
-        <Select
+        <Combobox
           id={familySelectId}
           value={familyId}
           {...(noneLabel ? {} : { placeholder: `Choose a ${label.toLowerCase()}` })}
           options={options}
-          onChange={(event) => onFamily(event.target.value)}
+          onChange={onFamily}
           className="mt-1 w-full"
         />
       </div>
-      <Select
+      <Combobox
         id={tierSelectId}
         aria-label={`${label} tier`}
         value={rung}
         placeholder="Choose a tier"
-        options={tierOptions(picked?.rungs ?? [])}
+        options={rungOptions}
         disabled={familyId === ''}
-        onChange={(event) => onRung(event.target.value)}
+        onChange={onRung}
         className="w-full"
       />
     </div>

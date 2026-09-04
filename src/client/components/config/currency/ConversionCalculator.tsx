@@ -11,9 +11,9 @@ import { useId, useState } from 'react';
 import { convertCurrency } from '#shared/engine/currency';
 import type { CurrencyTier } from '#shared/types';
 import { Card } from '../../ui/Card/Card';
+import { Combobox } from '../../ui/Combobox/Combobox';
 import { Input } from '../../ui/Input/Input';
 import { Label } from '../../ui/Label/Label';
-import { Select } from '../../ui/Select/Select';
 import { Text } from '../../ui/Text/Text';
 
 interface ConversionCalculatorProps {
@@ -61,10 +61,10 @@ export function ConversionCalculator({ tiers }: ConversionCalculatorProps) {
 
         <div>
           <Label htmlFor={calcFromId}>From Tier</Label>
-          <Select
+          <Combobox
             id={calcFromId}
             value={fromTierId}
-            onChange={(e) => setFromTierId(e.target.value)}
+            onChange={setFromTierId}
             options={tiers.map((tier) => ({ value: tier.id, label: tier.name }))}
             className="w-full mt-1"
           />
