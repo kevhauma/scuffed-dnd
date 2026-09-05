@@ -28,6 +28,7 @@ vi.mock('../../../services/storage', () => ({
 
 import { useCharacterStore } from '../../../stores/characterStore';
 import { useConfigStore } from '../../../stores/configStore';
+import { drawnRowHeaders } from '../shared/configTable.fixtures';
 import { clickRowAction } from '../shared/rowActions.fixtures';
 import { InlaysConfigPanel } from './InlaysConfigPanel';
 
@@ -85,14 +86,13 @@ const expandZircon = () => fireEvent.click(screen.getByRole('button', { name: 'E
  * The rung numbers the tier table drew, in the order it drew them (TICKET-MAT-04)
  *
  * The ladder is a table now, so the word *Tier* is said once in the column header and a row's own
- * cell holds the bare number — `getByText('Tier 1')` is asking for the old bordered box.
+ * cell holds the bare number — `getByText('Tier 1')` is asking for the old bordered box. Reading a
+ * table's row headers back is `drawnRowHeaders`, shared since TICKET-ITEM-03 made it three suites;
+ * this name is kept locally because *rung* is what these particular row headers are.
  *
  * @returns One string per row, top to bottom
  */
-function drawnRungs(): string[] {
-  const headings = screen.getAllByRole('rowheader');
-  return headings.map((cell) => cell.textContent ?? '');
-}
+const drawnRungs = drawnRowHeaders;
 
 /**
  * A card's actions sit behind its ⋮ menu since TICKET-UI-02

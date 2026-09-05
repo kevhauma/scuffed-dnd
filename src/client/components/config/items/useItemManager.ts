@@ -18,7 +18,13 @@
  * pair, because what a thing is made of is a fact about the thing a Player *built*. So the ruleset's
  * material list is no longer read here at all — TICKET-INV-06's builder is where a tier is picked.
  *
- * **Validates: Requirements 7.1, 7.2, 7.3, 7.4; v4 systems/11, systems/12**
+ * **7.2 is no longer cited here** (TICKET-ITEM-03). It reads *"allow Users to assign an optional
+ * Material to each Item"*, and this hook stopped writing a material at TICKET-INV-05 — the line
+ * outlived the code it described by two tickets. The requirement itself is stale rather than
+ * unmet, which is a requirement change and outranks a ticket; it is noted on ITEM-03 and left for
+ * whoever amends Requirement 7.
+ *
+ * **Validates: Requirements 7.1, 7.3, 7.4; v4 systems/11, systems/12**
  */
 
 import { useState } from 'react';
@@ -82,6 +88,38 @@ function sparseSkillBonuses(rows: SkillModifier[]): SkillModifier[] | undefined 
     (row) => row.skillId !== '' && Number.isFinite(row.modifier) && row.modifier !== 0
   );
   return kept.length === 0 ? undefined : kept;
+}
+
+/**
+ * The template a filled-in form describes
+ *
+ * Pure, at module scope, beside {@link sparseSkillBonuses} — extracted from the save handler at
+ * TICKET-ITEM-03, which found the hook at **16 cognitive** while chasing a `fallow` finding. The
+ * four blank-to-absent decisions are a fact about *what a form means* rather than about React, so
+ * this is where they read best whatever the hook's score is.
+ *
+ * **Every optional field is explicitly `undefined` rather than omitted.** That is what tells
+ * `updateItem` to *delete* the key, so clearing the shop leaves no `"shop": ""` behind —
+ * `useInlayManager`'s rule for a heading, and `addItem` runs the same cleaner on the way in.
+ *
+ * @param data - What the form holds
+ * @param editingItemId - The template being edited, or `null` when this is a new one
+ * @returns The template to store
+ */
+function itemFromForm(data: ItemFormData, editingItemId: string | null): Item {
+  const shop = data.shop.trim();
+  const bonuses = sparseSkillBonuses(data.skillBonuses);
+  const id = editingItemId ?? crypto.randomUUID();
+
+  return {
+    id,
+    name: data.name,
+    description: data.description,
+    categoryId: data.categoryId || undefined,
+    shop: shop === '' ? undefined : shop,
+    equipmentSlotType: data.equipmentSlotType || undefined,
+    skillBonuses: bonuses,
+  };
 }
 
 /** The category value standing for "don't narrow by category at all" */
@@ -165,6 +203,9 @@ export function useItemManager() {
     setIsItemDialogOpen(true);
   };
 
+  // Plain arrows, like every other manager's. TICKET-ITEM-03 wrapped these two in `useCallback` so
+  // that `ItemTable`'s per-row `React.memo` could hit, then measured the memo at zero on the
+  // 830-template corpus and removed both — see `ItemTable.row.tsx`, which carries the numbers.
   const handleEditItem = (id: string) => {
     const item = items.find((i) => i.id === id);
     if (!item) return;
@@ -187,21 +228,7 @@ export function useItemManager() {
   };
 
   const handleSaveItem = itemForm.handleSubmit((data) => {
-    const shop = data.shop.trim();
-    const bonuses = sparseSkillBonuses(data.skillBonuses);
-
-    const item: Item = {
-      id: editingItemId || crypto.randomUUID(),
-      name: data.name,
-      description: data.description,
-      categoryId: data.categoryId || undefined,
-      // Explicitly `undefined` rather than omitted: that is what tells `updateItem` to *delete* the
-      // key, so clearing the shop leaves no `"shop": ""` behind — `useInlayManager`'s rule for a
-      // heading, and `addItem` runs the same cleaner on the way in
-      shop: shop === '' ? undefined : shop,
-      equipmentSlotType: data.equipmentSlotType || undefined,
-      skillBonuses: bonuses,
-    };
+    const item = itemFromForm(data, editingItemId);
 
     if (editingItemId) {
       updateItem(editingItemId, item);

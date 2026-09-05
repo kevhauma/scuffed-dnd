@@ -402,6 +402,16 @@ carrying a user story, the as-is / to-be, and acceptance criteria.
   way: Testing Library renders into a div under `<body>`, which puts React's container *below*
   `document`. Assert the mechanism, and confirm it in a real browser (learned at TICKET-UI-03, where
   dismissing a dropdown was closing the form dialog behind it and throwing the edit away).
+- **An `overflow-x-auto` box does not stop the *page* scrolling sideways unless its flex ancestors
+  can shrink.** A flex item's automatic minimum size is its content's **min-content** width, so
+  `AppShell`'s sheet — a `grow` flex item — refused to be narrower than the widest thing on it. The
+  items table's own scroll box behaved perfectly and `document.body.scrollWidth` still exceeded
+  `clientWidth` by 73px, i.e. a horizontal scrollbar under the whole app. The fix is `min-w-0` on
+  the flex item (already applied at TICKET-ITEM-03); the trap is that it is invisible until
+  something genuinely wide arrives, and no test catches it — jsdom does not lay out. Check
+  `document.body.scrollWidth === document.body.clientWidth` in a real browser whenever you add a
+  wide surface, and note that the browser pane reports a **zero-width viewport while it is hidden**,
+  which makes every such measurement meaningless until you call `resize_window`.
 - **A popover inside a `Dialog` gets clipped**, because the panel is `overflow-hidden` around an
   `overflow-y-auto` body — a native `<select>`'s popup escapes the document, an absolutely
   positioned sheet does not. `Combobox` measures the room and flips upward; anything else that opens

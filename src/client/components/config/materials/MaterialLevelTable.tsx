@@ -27,11 +27,11 @@ import type { CurrencyTier, MaterialLevel, Stat } from '#shared/types';
 import { StatModifierBadges } from '../../shared/StatModifierBadges';
 import { Menu } from '../../ui/Menu/Menu';
 import { Text } from '../../ui/Text/Text';
+import { ColumnHeader } from '../shared/ColumnHeader';
 import {
   actionsCellStyles,
   captionStyles,
   cellStyles,
-  headerCellStyles,
   rowHeaderCellStyles,
   scrollContainerStyles,
   tableStyles,
@@ -77,21 +77,11 @@ export function MaterialLevelTable({
 
         <thead>
           <tr>
-            <th className={headerCellStyles} scope="col">
-              <Text variant="body-small-secondary">Level</Text>
-            </th>
-            <th className={headerCellStyles} scope="col">
-              <Text variant="body-small-secondary">Name</Text>
-            </th>
-            <th className={headerCellStyles} scope="col">
-              <Text variant="body-small-secondary">Bonuses</Text>
-            </th>
-            <th className={headerCellStyles} scope="col">
-              <Text variant="body-small-secondary">Value</Text>
-            </th>
-            <th className={headerCellStyles} scope="col">
-              <Text variant="body-small-secondary">Actions</Text>
-            </th>
+            <ColumnHeader>Level</ColumnHeader>
+            <ColumnHeader>Name</ColumnHeader>
+            <ColumnHeader>Bonuses</ColumnHeader>
+            <ColumnHeader>Value</ColumnHeader>
+            <ColumnHeader>Actions</ColumnHeader>
           </tr>
         </thead>
 

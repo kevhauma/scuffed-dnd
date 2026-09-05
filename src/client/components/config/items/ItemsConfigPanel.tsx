@@ -17,11 +17,17 @@
  *
  * **Templates are listed under the shop that sells them** (v4 systems/11, TICKET-ITEM-01). The
  * headings are the ruleset's own words — nine in the source workbook, three or none in somebody
- * else's — and a ruleset that names no shops gets the one flat grid it always had, grouped and
+ * else's — and a ruleset that names no shops gets the one flat list it always had, grouped and
  * filtered by category exactly as before. The category filter still narrows the list; the shops
  * re-head whatever survives it, so a filter cannot leave an empty heading standing.
  *
- * **Validates: Requirements 7.1, 7.2, 7.3, 7.4, 21.1-21.5; v4 systems/11**
+ * **The catalog is a table since TICKET-ITEM-03**, one row per template and one column per skill,
+ * because the fact a User wants from 830 templates is comparative — *which of these gives
+ * Athletics?* — and a two-column grid of cards answers that by making them read all 830. The shop
+ * headings survive as the table's sections; `ItemCard` did not survive at all, and neither did
+ * `SkillBonusBadges`, whose only production consumer it was.
+ *
+ * **Validates: Requirements 7.1, 7.3, 7.4, 21.1-21.5; v4 systems/11**
  */
 
 import { Button } from '../../ui/Button/Button';
@@ -30,8 +36,8 @@ import { Combobox } from '../../ui/Combobox/Combobox';
 import { Text } from '../../ui/Text/Text';
 import { ConfigEmptyState } from '../shared/ConfigEmptyState';
 import { ConfigPanelShell, NoConfigurationNotice } from '../shared/ConfigPanelShell';
-import { ItemCard } from './ItemCard';
 import { ItemFormDialog } from './ItemFormDialog';
+import { ItemTable } from './ItemTable';
 import { useItemManager } from './useItemManager';
 
 export function ItemsConfigPanel() {
@@ -124,33 +130,14 @@ export function ItemsConfigPanel() {
           // Which of the two filters emptied it is `itemsEmptyMessage`'s answer (TICKET-POL-05)
           <ConfigEmptyState message={emptyMessage} />
         ) : (
-          <div className="space-y-6">
-            {shopGroups.map((shop) => (
-              <div key={shop.label ?? ''} className="space-y-2">
-                {/* An unnamed group carries no heading: it is the templates the ruleset put in no
-                    shop, and a blank one would be a heading nobody asked for */}
-                {shop.label && (
-                  <Text variant="h5" as="h3">
-                    {shop.label}
-                  </Text>
-                )}
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {shop.members.map((item) => (
-                    <ItemCard
-                      key={item.id}
-                      item={item}
-                      equipmentSlots={equipmentSlots}
-                      skills={skills}
-                      searchTerm={search.term}
-                      onEdit={handleEditItem}
-                      onDelete={handleDeleteItem}
-                    />
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
+          <ItemTable
+            equipmentSlots={equipmentSlots}
+            onDelete={handleDeleteItem}
+            onEdit={handleEditItem}
+            searchTerm={search.term}
+            shops={shopGroups}
+            skills={skills}
+          />
         )}
       </Card>
 

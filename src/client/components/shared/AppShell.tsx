@@ -172,8 +172,16 @@ export function AppShell({ children }: AppShellProps) {
           render onto it are fresh vellum, so a card reads as something set down on the page. */}
       <main className="mx-auto flex w-full max-w-7xl grow px-4 py-6 sm:px-8 sm:py-10 lg:px-14">
         {/* `grow` on the sheet as well as on `main`: a short page should still look like a sheet
-            lying on the table rather than a strip torn off one */}
-        <div className="relative grow rounded-lg border border-oak-900/70 bg-parchment-200 surface-fibre shadow-parchment-lg ring-1 ring-inset ring-parchment-50/60">
+            lying on the table rather than a strip torn off one.
+
+            `min-w-0` is the half that is invisible until something wide arrives (TICKET-ITEM-03).
+            A flex item's automatic minimum size is its content's *min-content* width, so the sheet
+            refused to shrink below the widest thing on it — and the items table is 3,737px across
+            48 skill columns. Its own `overflow-x-auto` box scrolled correctly and the **page** grew
+            73px sideways anyway, which is a horizontal scrollbar under the whole app rather than
+            under the table. `min-w-0` says the sheet may be narrower than its contents, which is
+            what lets a scroll container inside it actually contain the scroll. */}
+        <div className="relative min-w-0 grow rounded-lg border border-oak-900/70 bg-parchment-200 surface-fibre shadow-parchment-lg ring-1 ring-inset ring-parchment-50/60">
           {PAGE_CORNERS.map((position) => (
             <Ornament
               key={position}

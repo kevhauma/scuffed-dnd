@@ -468,6 +468,14 @@ id.
   serialises as `null` and which the gate refuses — so a writer that let it through would produce a
   document this app cannot re-import. Copy the `Number.isFinite` guard into any new sparse-row writer;
   `useMaterialManager` and `useInlayManager` still lack it.
+
+  **A drawn column is not a stored row** (TICKET-ITEM-03). The items panel is a table with a column
+  for *every* skill the ruleset defines — 48 of them on the sheet corpus — and every one of the 830
+  templates therefore has 48 cells and, on average, 9 stored rows. The cells the vector does not
+  name are drawn **empty**, never as a `0`: a rendering that wrote back what it drew would turn
+  7,842 stored rows into 39,840 and make every skill look referenced by every item, which is exactly
+  the failure the sparse rule exists to prevent. `ItemsConfigPanel.test.tsx` pins it as a
+  byte-identity round trip through the panel.
 - **`shop?: string` is a free User word**, `Stat.group`'s and `Inlay.group`'s rules exactly:
   validated against nothing, the panel's headings are the distinct values present, absent means the
   template is in no shop. **It sits on the template rather than on a category record** because

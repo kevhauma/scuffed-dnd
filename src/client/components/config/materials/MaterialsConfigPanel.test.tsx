@@ -35,6 +35,7 @@ vi.mock('../../../services/storage', () => ({
 import { useConfigStore } from '../../../stores/configStore';
 import { chooseFromCombobox, comboboxOptions } from '../../ui/Combobox/Combobox.fixtures';
 import { isShown, markedText } from '../../ui/Highlight/Highlight.fixtures';
+import { drawnRowHeaders } from '../shared/configTable.fixtures';
 import { clickRowAction } from '../shared/rowActions.fixtures';
 import { MaterialsConfigPanel } from './MaterialsConfigPanel';
 
@@ -272,11 +273,10 @@ describe('MaterialsConfigPanel', () => {
       expandMaterial();
     }
 
-    /** The rung numbers the table drew, in the order it drew them */
-    function drawnRungs(): string[] {
-      const headings = screen.getAllByRole('rowheader');
-      return headings.map((cell) => cell.textContent ?? '');
-    }
+    // The rung numbers the table drew, in the order it drew them. Reading a configuration table's
+    // row headers back is `drawnRowHeaders` since TICKET-ITEM-03 made it three suites; the local
+    // name stays because *rung* is what these particular row headers are
+    const drawnRungs = drawnRowHeaders;
 
     /**
      * The ordinary cells of the row a rung heads

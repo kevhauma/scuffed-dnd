@@ -85,7 +85,9 @@ yarn start
   hundred of them
 - Catalogue passive abilities — resistances, immunities and senses, whose effect text may compute
   from the holder's own stats and skills
-- Design items and equipment systems
+- Design items and equipment systems — the catalogue is **one table, a column per skill**, so
+  *which of these gives Athletics?* is a column to read down rather than eight hundred cards to open;
+  the shops it groups by are the sections, and the name column stays pinned as the skills scroll
 - Configure races as stat blocks, with a creature type and size picked from your own lists
 - Set up multi-tier currency systems
 

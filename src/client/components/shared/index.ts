@@ -13,7 +13,6 @@ export * from './labelledGroups';
 export * from './ResolvedTemplate';
 export * from './readableMoment';
 export * from './SaveConflictBanner';
-export * from './SkillBonusBadges';
 export * from './StatModifierBadges';
 export * from './StorageFailureBanner';
 export * from './StorageNotice';

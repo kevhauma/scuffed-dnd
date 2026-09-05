@@ -1,4 +1,5 @@
 export * from './BlockedDeleteDialog';
+export * from './ColumnHeader';
 export * from './ConfigEmptyState';
 export * from './ConfigPanelShell';
 export * from './FormDialogActions';

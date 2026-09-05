@@ -26,11 +26,11 @@ import type { InlayTier, Stat } from '#shared/types';
 import { StatModifierBadges } from '../../shared/StatModifierBadges';
 import { Menu } from '../../ui/Menu/Menu';
 import { Text } from '../../ui/Text/Text';
+import { ColumnHeader } from '../shared/ColumnHeader';
 import {
   actionsCellStyles,
   captionStyles,
   cellStyles,
-  headerCellStyles,
   rowHeaderCellStyles,
   scrollContainerStyles,
   tableStyles,
@@ -74,15 +74,9 @@ export function InlayTierTable({
 
         <thead>
           <tr>
-            <th className={headerCellStyles} scope="col">
-              <Text variant="body-small-secondary">Tier</Text>
-            </th>
-            <th className={headerCellStyles} scope="col">
-              <Text variant="body-small-secondary">Grants</Text>
-            </th>
-            <th className={headerCellStyles} scope="col">
-              <Text variant="body-small-secondary">Actions</Text>
-            </th>
+            <ColumnHeader>Tier</ColumnHeader>
+            <ColumnHeader>Grants</ColumnHeader>
+            <ColumnHeader>Actions</ColumnHeader>
           </tr>
         </thead>
 

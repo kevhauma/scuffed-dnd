@@ -377,6 +377,18 @@ on one node, so it takes `event.nativeEvent.stopImmediatePropagation()` — and 
 will pass either way, since Testing Library renders into a div under `<body>` and so puts React's
 container below `document`. Assert the mechanism, and check it live.
 
+**A hidden preview pane has a zero-width viewport and never paints** (learned closing
+TICKET-ITEM-03). `window.innerWidth`, `document.body.clientWidth` and every `getBoundingClientRect`
+come back `0`, so a layout or overflow measurement taken then is meaningless rather than wrong —
+call `resize_window` with an explicit size first. Two consequences follow. `requestAnimationFrame`
+**never fires**, so a poll built on it hangs the tool call: use a `MutationObserver`, or a
+`MessageChannel` ping, both of which run without a paint. And `screenshot` is unreliable there — it
+times out or returns a mis-composited frame — so settle anything pixel-level natively, and if you
+cannot, say the check was not taken rather than asserting the outcome. **What is reliable** is the
+DOM: `document.body.scrollWidth` vs `clientWidth`, computed styles, and React's own commit, which
+for a discrete input event happens synchronously, so `performance.now()` either side of a
+`dispatchEvent` is a real render measurement.
+
 **A check that needs two Accounts needs two cookie jars, not two sign-ins** (learned closing
 TICKET-GAM-03). Cookies are scoped to the *host*, so the one dev server answering on
 `http://localhost:3000` **and** on `http://[::1]:3000` holds two signed-in Accounts at once — one

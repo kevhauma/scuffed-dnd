@@ -317,7 +317,7 @@ Two families of judgement, both concrete here rather than generic.
   `config/shared/configTable.style.ts`** (TICKET-MAT-04, and ITEM-03 / RACE-05 follow it). The
   module's docblock is the idiom and is the thing to read before writing the next one; four of its
   eight rules are worth knowing before you get there. Note `CurveGrid` and `FormulaPreview` import
-  the shell but predate the idiom and do not follow it — four modules take the class strings, two
+  the shell but predate the idiom and do not follow it — five modules take the class strings, three
   follow the scheme. **Columns are written out literally as JSX** — never a
   column-config array, which is a `Table` primitive under the wrong folder and D4 forbids it.
   **An absent fact is an empty cell**, never a `0` and never a dash; a zero the User *entered* is a
@@ -327,6 +327,28 @@ Two families of judgement, both concrete here rather than generic.
   three-line form. And the structure is fixed: scroll container → `<table>` → an `sr-only`
   `<caption>` naming the subject → `<th scope="col">` headers → one `<tr>` per row whose identifying
   cell is a `<th scope="row">`, with the row's ⋮ last and right-aligned.
+
+  **A `<th scope="col">` is `config/shared/ColumnHeader.tsx` since TICKET-ITEM-03**, and reading a
+  table back in a panel suite is `config/shared/configTable.fixtures.ts`'s `drawnRowHeaders()` /
+  `drawnColumnHeaders()`. Both were debts MAT-04 named for the third table and ITEM-03 paid.
+  **Three of the idiom's rules bind more loosely than they read**, and ITEM-03's docblock edits say
+  so where the rules live: a `config.skills.map(…)` is *not* the banned column-config array (the
+  columns are the ruleset's data, not a list a developer wrote); a stored index is a **compromise**
+  for a row with no identity of its own, so a table over entities keys on `entity.id`; and an unset
+  *equipment slot* reads `Unassigned` rather than empty, because unfinished work is not an absent
+  fact. Write the exception down where the rule is, or the next table copies a violation.
+- **Measure before you memoize, and delete the memo the measurement does not justify.**
+  TICKET-ITEM-03's item table is 830 rows × 52 columns, which is the strongest a-priori case for
+  `React.memo` this codebase has had. The memo was built, made to *hit* — two `useCallback`s in
+  `useItemManager` and one in `useGuardedDelete`, because a panel's delete handler is built on that
+  hook's `attemptDelete` — and then measured on the real corpus with a render counter at **exactly
+  zero**: the interaction it was protecting (opening the Add Item dialog) re-renders 0 rows with it
+  and 0 rows without, at the same wall time. What a panel re-renders on, it re-renders the rows for;
+  what it does not, never reaches them. All three were reverted, because the memo's real cost was a
+  `useCallback` inside a hook sixteen panels share and a `fallow` complexity finding on
+  `useItemManager` (14 → 16 cognitive, purely from two extra hooks). The lesson is not *never
+  memoize* — it is that a memo is a claim about a number, and an unmeasured one is speculative
+  generality wearing a performance costume.
 - Class strings live in the sibling `.style.ts` as `baseStyles` / `variantStyles` / `sizeStyles`
   constants joined from arrays, not inline template literals in the JSX.
 - A domain folder in `components/config/` follows the four-part shape: `XConfigPanel` (layout and

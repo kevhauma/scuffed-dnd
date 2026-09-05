@@ -98,7 +98,7 @@ renames a destination rather than adding one, and `Games` stays in the rail eith
 | `/config/stats` | `routes/config/stats.tsx` | `StatsConfigPanel` — the unified Stat: invested, resource and derived alike, every field in one editor with drag/arrow reordering (TICKET-STAT-02). The flat point-budget field is gone — TICKET-RES-02 derives it |
 | `/config/materials` | `routes/config/materials.tsx` | `MaterialsConfigPanel` |
 | `/config/inlays` | `routes/config/inlays.tsx` | `InlaysConfigPanel` (TICKET-INL-01) — the gem families a composed item can be socketed with, each a ladder of `{statId, modifier}` tiers. `MaterialsConfigPanel`'s shape over the other crafting ingredient, so it sits beside it in the nav; families are listed under the headings their own `group` names |
-| `/config/items` | `routes/config/items.tsx` | `ItemsConfigPanel` + `EquipmentSlotsConfigPanel`. Since TICKET-ITEM-01 a template carries its own per-skill bonus vector and the shop that sells it, and the panel lists templates under the shop headings the ruleset's own words name — no `/config/shops` route, and a ruleset naming no shops keeps the flat grid it always had |
+| `/config/items` | `routes/config/items.tsx` | `ItemsConfigPanel` + `EquipmentSlotsConfigPanel`. Since TICKET-ITEM-01 a template carries its own per-skill bonus vector and the shop that sells it, and the panel lists templates under the shop headings the ruleset's own words name — no `/config/shops` route, and a ruleset naming no shops keeps the flat list it always had. **A table since TICKET-ITEM-03**, one row per template and one column per skill, with the shops as `<tbody>` sections; `ItemCard` is gone |
 | `/config/races` | `routes/config/races.tsx` | `RacesConfigPanel` — and, in its `headerExtra`, the ruleset's two **creature reference lists** (sizes and types) through `ReferenceListEditor` (TICKET-RACE-03). They live on this route rather than one of their own because they exist for the pickers on the race form; there is no `/config/creatures` and adding one would be a page with two word lists on it |
 | `/config/archetypes` | `routes/config/archetypes.tsx` | `ArchetypesConfigPanel` — what a character is good at growing: `main`/`sub`/`non` per stat, which selects a `point_buy` column (TICKET-ARC-01) |
 | `/config/rolls` | `routes/config/rolls.tsx` | `RollsConfigPanel` + `DiceLaddersConfigPanel` (TICKET-ROLL-05) — a roll is an input formula fed down a ladder; the two are separate entities, so two panels, like `/config/items` and `/config/skills` |
@@ -1253,17 +1253,35 @@ lives — the scroll box, the `<table>`, an `sr-only` caption, the two kinds of 
 ordinary cell and the right-aligned actions cell. It names **no column**, deliberately: a style
 module that knows what a column means has become a `Table` primitive under the wrong folder, which
 [D4](../../../docs/v4.1_feedback/overview.md#d4--configuration-pages-converge-on-one-shape) rules
-out. **Four modules take its class strings; only two follow the whole idiom** — and the distinction
-matters, because a reader who assumes all four are in the scheme will find two that are not.
-[`MaterialLevelTable`](../../../src/client/components/config/materials/MaterialLevelTable.tsx) and
-[`InlayTierTable`](../../../src/client/components/config/inlays/InlayTierTable.tsx) follow it;
+out. **Five modules take its class strings; three follow the whole idiom** — and the distinction
+matters, because a reader who assumes all five are in the scheme will find two that are not.
+[`MaterialLevelTable`](../../../src/client/components/config/materials/MaterialLevelTable.tsx),
+[`InlayTierTable`](../../../src/client/components/config/inlays/InlayTierTable.tsx) and
+[`ItemTable`](../../../src/client/components/config/items/ItemTable.tsx) follow it;
 `CurveGrid` and `FormulaPreview` predate it and take the shell only (`CurveGrid` has no `<caption>`,
-`FormulaPreview`'s is deliberately visible with its own tighter padding). ITEM-03 and RACE-05 make
-four idiom followers. **Its docblock is the idiom**, eight rules long
+`FormulaPreview`'s is deliberately visible with its own tighter padding). RACE-05 makes four idiom
+followers. **Its docblock is the idiom**, eight rules long
 (columns written out literally as JSX, an absent fact is an empty cell, rows sorted for display but
-carrying the *stored* index, cell text through `ui/Text`), plus the two extensions MAT-04 foresaw and
-declined: a sticky first column and a focusable scroll container, both of which ITEM-03's 48-column
-table actually needs. Read it before writing the next table.
+carrying the *stored* index, cell text through `ui/Text`), and TICKET-ITEM-03 has since answered
+every question MAT-04 left in it — including **correcting one prediction that rested on a wrong
+premise**. Read it before writing the next table; the *What ITEM-03 answered* section is the part
+that saves the most time.
+
+Two pieces of the idiom now live beside it, both debts MAT-04 named and ITEM-03 paid:
+**`config/shared/ColumnHeader.tsx`** is the one `<th scope="col">` every configuration table draws
+(`children` plus a placement-only `className`; it knows nothing about which column it is drawing, so
+*which* columns a table has stays literal at the call site), and
+**`config/shared/configTable.fixtures.ts`** is how a panel suite reads one back — `drawnRowHeaders()`
+for the rows and `drawnColumnHeaders()` for the header row, the latter scoped to `<thead>` because a
+sectioned table's spanning `<th scope="colgroup">` is a `columnheader` to the accessibility tree too.
+
+**`items/ItemTable.tsx`** is the widest of them and the only one with sections, a sticky column and
+a focusable scroll box: 830 templates × 48 skill columns, one `<tbody>` per shop headed by a spanning
+`<th scope="colgroup">`, the Name column pinned with `sticky left-0` and an **inset `box-shadow`**
+rather than a `border-r` (a collapsed-border table paints its cells' borders in its own layer, so a
+border on a sticky cell can scroll away). `ItemTable.style.ts` holds those three strings and
+`ItemTable.row.tsx` is a dotted part on the reading seam. It is **not memoized** — that was built,
+measured at zero on the real corpus, and removed; the numbers are on TICKET-ITEM-03.
 
 `ErrorChip` (TICKET-FORM-06) is the standard stand-in for a value that could not be calculated.
 It takes plain `label`/`detail` strings, never a `FormulaError` — the caller turns an error into
@@ -1719,13 +1737,16 @@ TICKET-NAV-04), `useAppMode.ts` (route↔mode
 sync and the play-mode config lock), `useAppHydration.ts` (the app-wide LocalStorage restore,
 called only by `RootLayout`), `StorageNotice.tsx` (the storage-unavailable message it drives) and
 `IncompatibleDataNotice.tsx` (the pre-v2-data refusal, with the backup offer and the two-step
-start-fresh — TICKET-IO-03), `StatModifierBadges.tsx` (a material or inlay tier's modifiers as
+start-fresh — TICKET-IO-03) and `StatModifierBadges.tsx` (a material or inlay tier's modifiers as
 forest/crimson chips; it takes the ruleset's stats too, because a modifier names its target by
-**id** and resolving that to an abbreviation belongs in one place — TICKET-MAT-01) and its sibling
-`SkillBonusBadges.tsx` (an item template's skill vector, over the ruleset's skills — TICKET-ITEM-01).
-**Two components, one style module** (`modifierBadges.style.ts`): the two persisted rows name
-different entities, so one generic `{ targetId, modifier }` would let a material tier point at a
-skill — but a `+2` must not *look* different depending on which it is.
+**id** and resolving that to an abbreviation belongs in one place — TICKET-MAT-01).
+
+**`SkillBonusBadges.tsx` is gone (TICKET-ITEM-03)** — it drew an item template's skill vector as the
+same chips, and `ItemCard` was its only consumer. The item catalog is a table with a column per
+skill now, so a template's `+2` is a cell rather than a chip, and the badges went with the card.
+`modifierBadges.style.ts` **stays** beside `StatModifierBadges` on one consumer: it is where the
+argument lives that a `+2` must not *look* different depending on which entity it belongs to, and
+folding it in would be a change with no reader that the next badge list would undo.
 
 **…and `labelledGroups.ts`** (TICKET-ITEM-01) — `groupByLabel(entries, labelOf)` +
 `hasNamedGroups`: splitting a list into the headings the **ruleset's own words** name, in

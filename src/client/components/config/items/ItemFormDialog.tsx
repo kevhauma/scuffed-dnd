@@ -17,7 +17,13 @@
  * reading v4.0 retires. What a thing is made of is chosen when a Player *builds* one, so that picker
  * belongs to TICKET-INV-06's builder rather than to the ruleset's catalog.
  *
- * **Validates: Requirements 7.1, 7.2, 7.3, 7.4, 21.1-21.5; v4 systems/11, systems/12**
+ * 7.2 — *assign an optional Material to each Item* — is dropped, not unmet: a template has named no
+ * material since TICKET-INV-05 retired the fused Item/Material pair, so this dialog cannot validate
+ * it and never should have claimed to. Requirement 7 itself still describes the retired shape and
+ * wants amending, which outranks a ticket. (TICKET-ITEM-03 dropped it from `useItemManager` and
+ * `ItemsConfigPanel`; this file was the third and was missed until review.)
+ *
+ * **Validates: Requirements 7.1, 7.3, 7.4, 21.4, 21.5; v4 systems/11, systems/12**
  */
 
 import { useId } from 'react';

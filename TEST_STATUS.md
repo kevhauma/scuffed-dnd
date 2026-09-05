@@ -1,8 +1,9 @@
 # Test Status
 
-_Last verified: 2026-09-05 (`npx vitest run`) at **TICKET-MAT-04 — material levels and inlay tiers
-as tables**, the current count-setter at **4558** across 276 files. The
+_Last verified: 2026-09-05 (`npx vitest run`) at **TICKET-ITEM-03 — the item catalog as a table,
+one column per skill**, the current count-setter at **4561** across 275 files. The
 checkpoints before it were
+**TICKET-MAT-04 — material levels and inlay tiers as tables** at 4558 across 276 files,
 **TICKET-POL-05 — a search box on every configuration page** at 4550,
 **TICKET-UI-03 — every dropdown is searchable** at 4481,
 **TICKET-CHAR-06 — My Characters, and the game each one is in** at 4433,
@@ -69,12 +70,12 @@ CR-08, CR-20) at 1674._
 
 ## Summary
 
-- **Total tests**: 4558
-- **Passing**: 4558 (100%)
+- **Total tests**: 4561
+- **Passing**: 4561 (100%)
 - **Skipped**: 0
 - **Failing**: 0
 
-Split across **276 files**: `server` in node, everything else in happy-dom.
+Split across **275 files**: `server` in node, everything else in happy-dom.
 
 > **This block had gone three checkpoints stale** (it read 3863 / 232 files, last true at DM-03)
 > and was corrected at LIVE-01. A summary that disagrees with the header of the very file whose job
@@ -321,6 +322,52 @@ Split across **276 files**: `server` in node, everything else in happy-dom.
 > gap is not a regression — nothing was failing at either number — it is a checkpoint that was
 > written from a partial run. PLY-01's delta is stated against the measured 2827, and the rule this
 > corrects is worth writing down: **re-measure the baseline, don't quote the last row.**
+
+## TICKET-ITEM-03 — +3 tests, **−1 file** (4558 → 4561), and a memo that measured at zero
+
+**The net +3 is four movements, and only one of them is "added tests".** `ItemsConfigPanel.test.tsx`
+gained an eleven-case *the catalog as a table* block and lost one — *should spell a saved template's
+bonuses by skill name on its card*, which asserted `Athletics: +2` on a chip that no longer exists,
+because a skill is a column now. And `client/components/shared/SkillBonusBadges.test.tsx` was
+**deleted entire, with its seven cases and the component under it**: `ItemCard` was the badges' only
+production consumer, the table absorbed the card, and CLAUDE.md's dead-code rule has no "kept for
+later". 4558 + 11 − 1 − 7 = 4561, across 275 files.
+
+**Four of the eleven are mutation proofs, each shown failing against exactly one mistake**, with the
+literal message recorded in the case so the next reader can re-run the experiment: indexing a cell by
+skill **name** instead of id (`expected '+3' to be ''`), drawing a `0` where a template moves nothing
+(`expected [ '0', '0' ] to deeply equal [ '', '' ]`), flattening the shop sections into one `<tbody>`
+(`expected […] to have a length of 3 but got 2`), and storing the vector in **column order** rather
+than as it was (the byte-identity compare). Two of those experiments were **rejected before they
+counted**: the by-name mutation first written as a bare `moved.get(skill.name)` failed *two* cases,
+so it was refined to the realistic mistake — an index built by name — which fails one; and the
+dense-write mutation the plan named failed *five*, because ITEM-01's four sparse cases already cover
+what a **new** template writes. The round-trip case earns its place on the *edit of an existing
+vector*, which nothing covered, and its fixture stores the two bonuses in the reverse of column
+order so that it does. **A mutation proof that fails several cases has not isolated anything**; the
+work is in narrowing the mutation until it does, and saying so when it will not narrow.
+
+**MAT-04's stored-index proof has no counterpart here, and none was faked.** An `Item` has an `id`
+that the edit and delete handlers already address, so the mistake that row exists to catch is
+unavailable — which is also why the idiom's rule 7 does not bind to this table, now written into the
+rule itself rather than left as an unexplained difference.
+
+**The finding worth more than the tests: a `React.memo` measured at exactly zero.** The approved plan
+called for one on each of 830 rows, and the a-priori case was the strongest this codebase has had
+(52 columns × 830 rows is ~43,000 cells). It was built and made to *hit* — `useItemManager`'s two row
+handlers through `useCallback`, and `useGuardedDelete`'s `attemptDelete` too, since a panel's delete
+handler is built on it — then instrumented with a render counter and run against the 830-template
+corpus in the browser: **opening and closing the Add Item dialog re-renders 0 rows with the memo and
+0 rows without it**, at the same wall time. The counter was verified alive on the same build (1,660
+row renders on clearing the search — 830 under StrictMode's double-invoke), so the zero is a
+measurement rather than dead instrumentation. All three changes were reverted. The memo's price had
+been a `useCallback` inside a hook sixteen panels share, and a `fallow` complexity finding on
+`useItemManager` (14 → **16 cognitive**, one over threshold, entirely from two extra hooks). The
+performance table lives on the ticket; the short version is **277 ms** to draw the full catalog in
+the production build, against the card grid's 896 ms and a 500 ms budget, so it shipped uncapped.
+
+**Typecheck and lint baselines unmoved**: `npx tsc --noEmit` still the documented 2, `npx biome
+check` clean, `yarn run arch` no violations across 909 modules.
 
 ## TICKET-MAT-04 — +8 tests, +0 files (4550 → 4558), and four assertions checked by breaking the code
 
@@ -3919,6 +3966,7 @@ cools off keeps its row with the ticket that cooled it, so the direction of trav
 
 | File | Hotspot score | First flagged by | Latest | Status |
 | --- | --- | --- | --- | --- |
+| `src/client/components/config/materials/MaterialsConfigPanel.test.tsx` | 12.5 | TICKET-ITEM-03's run | 6 commits, 0.12 density, 0 fan-in | ▲ **Accelerating — TICKET-ITEM-03**, and **the visit was two lines**: a local `drawnRungs()` deleted in favour of the shared `drawnRowHeaders()` that `configTable.fixtures.ts` now holds, plus the import. The file is here because MAT-01, MAT-04 and POL-05 all reshaped it recently and this ticket's shared-fixture pass tipped it, not because of anything ITEM-03 did to it — the same shape the four-suite UI-02 row records, one ticket on. **The direction is worth checking as always**: this visit deleted three lines and added two. What would earn a real tag is a ticket that has to reshape its `createConfig` fixture rather than re-point a helper; the six-month window already holds three such reshapes, so the fourth is the one to watch. Note the other six files this ticket touched came back **cooling or stable**, `useItemManager.ts` (0.17 density) included — its `useCallback` detour was reverted and `itemFromForm` left it shorter than it started |
 | `src/client/components/config/materials/MaterialCard.tsx` · `inlays/InlayCard.tsx` | 5.2 · 5.8 | TICKET-MAT-04's run | 3 commits each, 196/40 and 176/38 added/deleted, 0.10 · 0.11 density, 3 fan-in each | ▲ **Accelerating — TICKET-MAT-04**. **One line for two files because they are one finding**: the two cards are the same job one entity apart, they have been visited by the same three tickets (MAT-01/INL-01 for the shape, UI-02 for the row menu, POL-05 for the search mark), and MAT-04 did the identical thing to both. What makes these rows unusual is the direction: **both files got *smaller***, the ladder moving out to `MaterialLevelTable` / `InlayTierTable`, so the churn recorded here is a card being emptied rather than filled. `MaterialCard` also gained the display sort it never had — `InlayCard` has sorted by rung since INL-01, and the material card drew `Material.levels` in stored order while `handleAddLevel` offers `levels.length + 1`, which draws out of sequence the moment a rung is deleted and another added. **What would earn a real tag**: a fourth visit that puts logic *back* into either card. Both are now a header, a disclosure, a sort and a table; if a ticket needs one of them to decide something, that decision belongs in the domain's `useXManager` |
 | `src/client/components/config/shared/FormulaPreview.tsx` | 7.1 | TICKET-MAT-04's run | 3 commits, 385 added / 165 deleted, 0.14 density, 5 fan-in | ▲ **Accelerating — TICKET-MAT-04**, and this ticket's visit was **two import lines and two renames** (`captionStyles`/`headerCellStyles` → `ladderCaptionStyles`/`ladderHeaderCellStyles`, to clear the duplicate exports the shared table module introduced). The score is FORM-08 → FORM-09 → SPL-03 catching up, not this. Worth a row anyway, because the file is genuinely the busiest thing in `config/shared/` with 5 fan-in and it is the one place a formula's meaning is rendered twice — once as a sample, once as a ladder. **What would earn a real tag**: a third reading added beside those two. `FormulaPreview` is already close to the size where `SampleInputs`'s split (TICKET-FORM-08) should be repeated for the ladder |
 | `src/client/components/config/curves/useCurveManager.ts` · `items/useItemManager.ts` · `stats/useStatManager.ts` | 11.2 · 9.5 · 8.6 | TICKET-POL-05's run | 3 commits each, 0.22 · 0.19 · 0.17 density | ▲ **Accelerating — TICKET-POL-05**. **Three rows on one line because they are one finding**, in the shape UI-02's four-suite row records: a search box went into *fifteen* managers, and these three were already the densest of them, so the shared visit tipped them over. The visit itself is four lines each — `useSearch()`, a `filter`, two keys on the return — and **two of the three are the ones where it was not four lines**, which is the part worth watching: `useItemManager` gained `itemsEmptyMessage` (the Items page is the only section with *two* narrowings, so "empty" has four causes) and `useStatManager` gained the `(stat, index)` pairing that keeps reordering honest under a filter. `useCurveManager` is the plain case and is here on density alone — it was 0.22 before this ticket touched it. **What would earn a real tag**: MAT-04, ITEM-03 and RACE-05 all reshape a list these managers feed, so if any of them has to change *how* one filters rather than *what* it filters, the predicate wants extracting from the hook before the fourth caller, not after. Nothing to do now; the predicate is four lines and deliberately unshared, because a skill matches on its name and a constant on its value |

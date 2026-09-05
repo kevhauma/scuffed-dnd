@@ -4,16 +4,23 @@
  * Tests for the ItemsConfigPanel component.
  *
  * The TICKET-ITEM-01 half drives the real store: the shop headings are the ruleset's own words
- * rather than a list the app knows, a ruleset naming no shops keeps the flat grid it always had, and
+ * rather than a list the app knows, a ruleset naming no shops keeps the flat list it always had, and
  * a saved template's skill vector is **sparse** — what the panel writes is what the store holds.
+ *
+ * The TICKET-ITEM-03 half is about the table that replaced the card grid, and four of its cases are
+ * written as **mutation proofs**: each fails against exactly one plausible mistake and against no
+ * other case in the file. Looking a cell up by skill *name* instead of by id, writing a stored zero
+ * for every drawn column, drawing a `0` where a template moves nothing, and flattening the shop
+ * groups into one `<tbody>` are the four, and the case that catches each says so.
  */
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Configuration, Item, Skill } from '#shared/types/config';
+import type { Configuration, EquipmentSlot, Item, Skill } from '#shared/types/config';
 import { useConfigStore } from '../../../stores/configStore';
 import { chooseFromCombobox } from '../../ui/Combobox/Combobox.fixtures';
 import { isShown, markedText } from '../../ui/Highlight/Highlight.fixtures';
+import { drawnColumnHeaders, drawnRowHeaders } from '../shared/configTable.fixtures';
 import { clickRowEdit } from '../shared/rowActions.fixtures';
 import { ItemsConfigPanel } from './ItemsConfigPanel';
 
@@ -300,28 +307,6 @@ describe('ItemsConfigPanel', () => {
       });
     });
 
-    it('should spell a saved templates bonuses by skill name on its card', () => {
-      useConfigStore.setState({
-        config: createConfig([
-          {
-            id: 'axe',
-            name: 'Battleaxe',
-            description: '',
-            skillBonuses: [
-              { skillId: 'athletics-id', modifier: 2 },
-              { skillId: 'sneaking-id', modifier: -1 },
-            ],
-          },
-        ]),
-        isLoaded: true,
-      });
-
-      render(<ItemsConfigPanel />);
-
-      expect(screen.getByText(/Athletics: \+2/)).toBeDefined();
-      expect(screen.getByText(/Sneaking: -1/)).toBeDefined();
-    });
-
     it('should store only the skills a template actually moves', async () => {
       useConfigStore.setState({ config: createConfig([]), isLoaded: true });
       render(<ItemsConfigPanel />);
@@ -421,6 +406,285 @@ describe('ItemsConfigPanel', () => {
       await waitFor(() => {
         expect(storedItems()[0]).not.toHaveProperty('shop');
       });
+    });
+  });
+
+  describe('the catalog as a table (TICKET-ITEM-03)', () => {
+    const ATHLETICS: Skill = {
+      id: 'athletics-id',
+      name: 'Athletics',
+      description: '',
+      statWeights: [],
+    };
+    const SNEAKING: Skill = {
+      id: 'sneaking-id',
+      name: 'Sneaking',
+      description: '',
+      statWeights: [],
+    };
+    const MAIN_HAND: EquipmentSlot = { type: 'main_hand', name: 'Main Hand', description: '' };
+
+    /**
+     * A ruleset holding these templates, over the skills and slots the case cares about
+     *
+     * @param items - The templates to draw
+     * @param overrides - The skills and equipment slots, when a case needs something else
+     * @returns The configuration
+     */
+    function tableConfig(items: Item[], overrides: Partial<Configuration> = {}): Configuration {
+      return {
+        id: 'config1',
+        name: 'Test Config',
+        version: '1.0',
+        schemaVersion: 10,
+        stats: [],
+        skills: [ATHLETICS, SNEAKING],
+        materials: [],
+        materialCategories: [],
+        items,
+        equipmentSlots: [MAIN_HAND],
+        races: [],
+        currencyTiers: [],
+        createdAt: '2024-01-01',
+        updatedAt: '2024-01-01',
+        ...overrides,
+      };
+    }
+
+    /**
+     * Draw the panel over a ruleset
+     *
+     * @param items - The templates to draw
+     * @param overrides - The skills and equipment slots, when a case needs something else
+     */
+    function renderTable(items: Item[], overrides: Partial<Configuration> = {}) {
+      const config = tableConfig(items, overrides);
+      useConfigStore.setState({ config, isLoaded: true });
+      render(<ItemsConfigPanel />);
+    }
+
+    /**
+     * The ordinary cells of the row a template heads, left to right
+     *
+     * The name is the row's `<th scope="row">` and is deliberately not among them, so a cell index
+     * lines up with a column-header index shifted by one.
+     *
+     * @param name - The template's name, as it reads
+     * @returns Category, Slot, one cell per skill, then Actions
+     */
+    function cellsOf(name: string): HTMLElement[] {
+      const heading = screen.getByRole('rowheader', { name });
+      const row = heading.closest('tr') as HTMLElement;
+      return within(row).getAllByRole('cell');
+    }
+
+    it('should draw one row per template, headed by its name', () => {
+      renderTable([
+        { id: 'axe', name: 'Battleaxe', description: '' },
+        { id: 'bow', name: 'Longbow', description: '' },
+      ]);
+
+      const drawn = drawnRowHeaders();
+      expect(drawn).toEqual(['Battleaxe', 'Longbow']);
+    });
+
+    it('should give every skill a column, in the ruleset’s own order', () => {
+      renderTable([{ id: 'axe', name: 'Battleaxe', description: '' }]);
+
+      const columns = drawnColumnHeaders();
+      expect(columns).toEqual(['Name', 'Category', 'Slot', 'Athletics', 'Sneaking', 'Actions']);
+    });
+
+    it('should land each bonus in the column of the skill it names', () => {
+      renderTable([
+        {
+          id: 'axe',
+          name: 'Battleaxe',
+          description: '',
+          skillBonuses: [
+            { skillId: 'sneaking-id', modifier: -1 },
+            { skillId: 'athletics-id', modifier: 2 },
+          ],
+        },
+      ]);
+
+      // Addressed by the header's position rather than by counting cells, so the case says
+      // *under Athletics* rather than *the fourth thing on the row*
+      const columns = drawnColumnHeaders();
+      const athletics = columns.indexOf('Athletics');
+      const sneaking = columns.indexOf('Sneaking');
+      const cells = cellsOf('Battleaxe');
+
+      // The row header is not a cell, so a column index is one ahead of its cell index
+      expect(cells[athletics - 1].textContent).toBe('+2');
+      expect(cells[sneaking - 1].textContent).toBe('-1');
+    });
+
+    it('should give two skills sharing a spelling two columns, keyed on id', () => {
+      // The sheet genuinely holds `skinning` and `Skinning`. TICKET-SKL-02's first-one-wins is a
+      // rule about resolving a **formula reference**, not a promise that names are unique.
+      //
+      // **Mutation proof**: looking a cell up by skill name rather than by id puts the bonus in
+      // whichever column matched first, and this is the only case in the file that notices —
+      // `AC: expected '+3' to be ''` on the *first* of the two `skinning` columns, which is the
+      // one the knife does not move. (Recorded the other way round at first; corrected at review,
+      // because a quoted failure message is offered as reproducible evidence.)
+      const lower: Skill = {
+        id: 'skinning-lower',
+        name: 'skinning',
+        description: '',
+        statWeights: [],
+      };
+      const upper: Skill = {
+        id: 'skinning-upper',
+        name: 'skinning',
+        description: '',
+        statWeights: [],
+      };
+      renderTable(
+        [
+          {
+            id: 'knife',
+            name: 'Skinning Knife',
+            description: '',
+            skillBonuses: [{ skillId: 'skinning-upper', modifier: 3 }],
+          },
+        ],
+        { skills: [lower, upper] }
+      );
+
+      const columns = drawnColumnHeaders();
+      expect(columns).toEqual(['Name', 'Category', 'Slot', 'skinning', 'skinning', 'Actions']);
+
+      const cells = cellsOf('Skinning Knife');
+      // Category, Slot, then the two same-named columns: the bonus names the *second* skill
+      expect(cells[2].textContent).toBe('');
+      expect(cells[3].textContent).toBe('+3');
+    });
+
+    it('should leave a template that moves nothing with empty cells, not zeroes', () => {
+      // **Mutation proof, and the one that does *not* isolate** — recorded honestly rather than
+      // claimed clean. A `moved.get(skill.id) ?? 0` fails here with
+      // `AC: expected [ '0', '0' ] to deeply equal [ '', '' ]`, and it *also* fails the
+      // duplicate-spelling case above, whose knife leaves one `skinning` column unmoved and asserts
+      // that cell is `''`. Two cases rather than one, so this proves the mistake is caught without
+      // proving which case is load-bearing for it. Both are worth keeping: this one states the rule
+      // (idiom rule 4 — a drawn column must not read as a stored one), the other happens to notice.
+      // The narrower knife that would isolate — defaulting only when `skillBonuses` is absent
+      // entirely — is a different mistake from the one worth guarding against.
+      renderTable([{ id: 'rope', name: 'Rope', description: '' }]);
+
+      const columns = drawnColumnHeaders();
+      const athletics = columns.indexOf('Athletics');
+      const sneaking = columns.indexOf('Sneaking');
+      const cells = cellsOf('Rope');
+      const skillCells = [cells[athletics - 1].textContent, cells[sneaking - 1].textContent];
+
+      expect(skillCells).toEqual(['', '']);
+    });
+
+    it('should draw the fixed columns alone when the ruleset defines no skills', () => {
+      renderTable([{ id: 'rope', name: 'Rope', description: '' }], { skills: [] });
+
+      const columns = drawnColumnHeaders();
+      expect(columns).toEqual(['Name', 'Category', 'Slot', 'Actions']);
+    });
+
+    it('should section the table by shop, one row group each', () => {
+      // **Mutation proof**: flattening the groups into a single `<tbody>` leaves every heading and
+      // every row exactly where it was — `getByRole('heading')` still finds both shops — and fails
+      // only here, with `AC: expected [ … ] to have a length of 3 but got 2`. The shop headings'
+      // own four cases (above) cannot
+      // catch it, which is why the row groups are counted rather than the headings.
+      renderTable([
+        { id: 'axe', name: 'Battleaxe', description: '', shop: 'Imperial Forge' },
+        { id: 'bread', name: 'Bread', description: '', shop: 'Imperial Grocery' },
+      ]);
+
+      const groups = screen.getAllByRole('rowgroup');
+      // One `<thead>` plus one `<tbody>` per shop
+      expect(groups).toHaveLength(3);
+
+      const forge = screen.getByRole('heading', { name: 'Imperial Forge' });
+      const section = forge.closest('tbody') as HTMLElement;
+      // Through the fixture rather than a bare `rowheader` query: a section's heading is a
+      // `<th scope="rowgroup">` *inside* the section it heads, so it is a `rowheader` too, and
+      // `drawnRowHeaders` is where the "a row's own heading never spans" discriminator lives
+      const named = drawnRowHeaders(section);
+      expect(named).toEqual(['Battleaxe']);
+    });
+
+    it('should read an unassigned slot as a state rather than as a blank', () => {
+      // All 830 imported templates are in this state — the sheet's item matrix has no slot column —
+      // so this is the row a User is looking *for*, and a blank cell would hide it
+      renderTable([
+        { id: 'axe', name: 'Battleaxe', description: '', equipmentSlotType: 'main_hand' },
+        { id: 'rope', name: 'Rope', description: '' },
+      ]);
+
+      const assigned = cellsOf('Battleaxe');
+      const unassigned = cellsOf('Rope');
+      expect(assigned[1].textContent).toBe('Main Hand');
+      expect(unassigned[1].textContent).toBe('Unassigned');
+    });
+
+    it('should make the scrolling region reachable from the keyboard', () => {
+      // 48 columns is wider than any screen, so the box scrolls — and a region that scrolls has to
+      // be focusable to be scrollable without a mouse (WCAG 2.1.1)
+      renderTable([{ id: 'axe', name: 'Battleaxe', description: '' }]);
+
+      const region = screen.getByRole('region', { name: 'Item templates' });
+      const reachable = region.getAttribute('tabindex');
+      expect(reachable).toBe('0');
+      expect(region.className).toContain('overflow-x-auto');
+    });
+
+    it('should pin the name column against the left edge while the rest scrolls', () => {
+      renderTable([{ id: 'axe', name: 'Battleaxe', description: '' }]);
+
+      const name = screen.getByRole('rowheader', { name: 'Battleaxe' });
+      // A ground of its own, because the sticky cell is painted over the columns sliding under it
+      expect(name.className).toContain('sticky');
+      expect(name.className).toContain('left-0');
+      expect(name.className).toContain('bg-parchment-50');
+    });
+
+    it('should leave a template’s stored vector byte-identical across an edit', async () => {
+      // **Mutation proof, and the vector is stored in the *reverse* of column order on purpose.**
+      // Writing `{ skillId, modifier: 0 }` for every drawn column is caught here and by ITEM-01's
+      // four sparse cases as well, so it is not what makes this case distinct. What is: a table
+      // draws its columns in the ruleset's order, and the plausible ITEM-03 mistake is to conclude
+      // the *storage* should be in that order too. Sorting the saved vector by column leaves every
+      // other case in the file green — the two cells still render under the right two headers — and
+      // fails only here, with `AC: expected '[…"sneaking-id"…"athletics-id"…]' to be
+      // '[…"athletics-id"…"sneaking-id"…]'`. Byte-identical means byte-identical.
+      renderTable([
+        {
+          id: 'axe',
+          name: 'Battleaxe',
+          description: '',
+          skillBonuses: [
+            { skillId: 'sneaking-id', modifier: -1 },
+            { skillId: 'athletics-id', modifier: 2 },
+          ],
+        },
+      ]);
+
+      const stored = useConfigStore.getState().config?.items ?? [];
+      const before = JSON.stringify(stored);
+
+      clickRowEdit('Battleaxe');
+      const save = screen.getByRole('button', { name: 'Save Changes' });
+      fireEvent.click(save);
+
+      await waitFor(() => {
+        const dialog = screen.queryByRole('dialog');
+        expect(dialog).toBeNull();
+      });
+
+      const settled = useConfigStore.getState().config?.items ?? [];
+      const after = JSON.stringify(settled);
+      expect(after).toBe(before);
     });
   });
 });
