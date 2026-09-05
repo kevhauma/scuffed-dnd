@@ -36,6 +36,7 @@
 
 import { Button } from '../../ui/Button/Button';
 import { ErrorChip } from '../../ui/ErrorChip/ErrorChip';
+import { Highlight } from '../../ui/Highlight/Highlight';
 import { Text } from '../../ui/Text/Text';
 import type { DerivedValue } from './derivedValue';
 import { readable, signed } from './readableNumber';
@@ -79,6 +80,22 @@ export interface CountRowProps {
   onAdjust?: (points: number) => void;
   /** `sm` for the skills grid, where there are forty-odd of these and they are secondary */
   size?: 'sm' | 'md';
+  /**
+   * What the section holding this row is filtered by, marked in the name; blank marks nothing
+   *
+   * The configuration cards' own prop, spelled the same way and doing the same thing
+   * (TICKET-POL-05, TICKET-CHAR-05) — a row that survived a filter says *why* it survived. It is
+   * the whole label that is marked, `code` included, rather than the name alone: with a blank term
+   * `Highlight` returns the bare string, so an unsearched row holds exactly the one text node it
+   * held before this prop existed and no caller's query changes shape.
+   *
+   * **A caller must search whatever it asks to have marked.** Today the one caller filters on
+   * `skill.name` and passes no `code`, so the two cannot diverge — but a caller that matched on
+   * name alone while passing a code would mark inside `(STR)` for a term its own predicate never
+   * looked at, which is a mark claiming a match that did not happen. If a second surface wants a
+   * narrower mark it passes a narrower `label`, rather than this prop growing a field to exclude.
+   */
+  searchTerm?: string;
 }
 
 const sizeStyles = {
@@ -123,8 +140,10 @@ export function CountRow({
   canSpend = true,
   onAdjust,
   size = 'md',
+  searchTerm = '',
 }: CountRowProps) {
   const scale = sizeStyles[size];
+  const label = code === undefined ? name : `${name} (${code})`;
 
   const shown = contributions.filter(
     (contribution) => contribution.alwaysShow || contribution.value !== 0
@@ -179,7 +198,7 @@ export function CountRow({
         </span>
 
         <Text variant={scale.name} as="span" className="min-w-0 truncate">
-          {code === undefined ? name : `${name} (${code})`}
+          <Highlight text={label} term={searchTerm} />
         </Text>
       </div>
 

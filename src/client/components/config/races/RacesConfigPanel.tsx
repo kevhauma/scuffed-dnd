@@ -23,11 +23,11 @@
  */
 
 import { CREATURE_LIST } from '#shared/types';
+import { noMatchesMessage } from '../../shared/searchEmptyMessage';
 import { Button } from '../../ui/Button/Button';
 import { Text } from '../../ui/Text/Text';
 import { ConfigEmptyState } from '../shared/ConfigEmptyState';
 import { ConfigPanelShell, NoConfigurationNotice } from '../shared/ConfigPanelShell';
-import { noMatchesMessage } from '../shared/searchEmptyMessage';
 import { CreatureTermFormDialog } from './CreatureTermFormDialog';
 import { CreatureTermTable } from './CreatureTermTable';
 import { RaceCard } from './RaceCard';

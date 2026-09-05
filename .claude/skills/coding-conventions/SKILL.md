@@ -399,7 +399,23 @@ Two families of judgement, both concrete here rather than generic.
   `useCurrencyManager`) — renumbering under a filter turns *move up* into a different feature. And a
   filtered-empty list says a **different sentence** from an unconfigured one; where two narrowings
   can compose, which of them emptied it is a named function with its own test
-  (`itemsEmptyMessage`).
+  (`itemsEmptyMessage`). The sentence itself is `noMatchesMessage` from **`components/shared/`**,
+  which is where TICKET-CHAR-05 moved it from `config/shared/` when the character sheet needed it —
+  the search idiom is not configuration's any more, and its four shared pieces (`useSearch`,
+  `Highlight`, `Highlight.match`, `noMatchesMessage`) all sit outside `components/config/` for that
+  reason.
+- **A searched surface outside a configuration panel draws its own box, and that is not a second
+  implementation** (TICKET-CHAR-05). `ConfigPanelShell`'s `search` slot exists because *fifteen
+  sections want the identical control*; the character sheet composes no shell, so `SkillsSection`
+  calls `useSearch` itself and places its own `Input`. Ask what would actually drift: the term, the
+  fold, the mark and the sentence are the four shared modules and none of them is re-written — what
+  is repeated is a dozen lines of layout, which Requirement 21.5 assigns to the feature component
+  anyway. Copy the *placement* freely; never copy the *predicate* or the *marking*.
+- **A row component that can appear under a filter takes an optional `searchTerm` and renders
+  `Highlight` over its whole label** — the configuration cards' prop, spelled the same way, now on
+  `play/shared/CountRow` too. Highlight the composed label (`name (code)`) rather than the pieces:
+  with a blank term it returns the bare string, so an unsearched row holds exactly the one text node
+  it held before the prop existed and no existing caller's `getByText` changes shape.
 - **Marking a matched substring is `ui/Highlight`, and there is exactly one of them.**
   `<Highlight text={field} term={term} />` takes the field that was searched rather than the row,
   renders the bare string when nothing matches, and builds React children — never a markup string,

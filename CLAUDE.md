@@ -182,7 +182,12 @@ acceptance criteria.
   `ui/Highlight/Highlight.tsx`, which builds React children and never a markup string; nothing under
   `components/` or `routes/` may hand the DOM one, and `libraryConventions.test.ts` refuses it. What
   "matches" means lives once in `Highlight.match.ts`, which `Combobox.filter.ts` imports, so a page
-  search and a dropdown filter cannot disagree.
+  search and a dropdown filter cannot disagree. **A searched surface that is not a configuration
+  panel draws its own box** (TICKET-CHAR-05, the sheet's skills grid): the shell's slot is a
+  configuration frame and the sheet composes no shell, so `SkillsSection` calls `useSearch` itself and
+  places its own `Input`. What may never be re-written is the shared four — `useSearch`,
+  `Highlight`, `Highlight.match` and `noMatchesMessage`, all of which now live outside
+  `components/config/` (`shared/searchEmptyMessage.ts` moved there for exactly this caller).
 - **A picker's control follows where its options come from** (TICKET-UI-03): a picker whose options
   come from the **ruleset** is a `Combobox` — searchable, `value`/`onChange`, registered through
   `Controller` in a react-hook-form field — and one whose options come from **the code** stays a

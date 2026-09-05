@@ -8,11 +8,11 @@
  * **Validates: Concept 05; Requirements 21.1-21.5**
  */
 
+import { noMatchesMessage } from '../../shared/searchEmptyMessage';
 import { Button } from '../../ui/Button/Button';
 import { Text } from '../../ui/Text/Text';
 import { ConfigEmptyState } from '../shared/ConfigEmptyState';
 import { ConfigPanelShell, NoConfigurationNotice } from '../shared/ConfigPanelShell';
-import { noMatchesMessage } from '../shared/searchEmptyMessage';
 import { ConstantCard } from './ConstantCard';
 import { ConstantFormDialog } from './ConstantFormDialog';
 import { useConstantManager } from './useConstantManager';

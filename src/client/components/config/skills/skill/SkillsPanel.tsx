@@ -10,10 +10,10 @@
  * **Validates: Concept 02; Requirements 21.1-21.5, 21.7**
  */
 
+import { noMatchesMessage } from '../../../shared/searchEmptyMessage';
 import { Button } from '../../../ui/Button/Button';
 import { ConfigEmptyState } from '../../shared/ConfigEmptyState';
 import { ConfigPanelShell, NoConfigurationNotice } from '../../shared/ConfigPanelShell';
-import { noMatchesMessage } from '../../shared/searchEmptyMessage';
 import { SkillCard } from './SkillCard';
 import { SkillFormDialog } from './SkillFormDialog';
 import { useSkillManager } from './useSkillManager';

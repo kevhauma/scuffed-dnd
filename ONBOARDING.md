@@ -247,7 +247,10 @@ formula with `String.includes` — ask the parser.
 - **Every configuration page has a search box, and it belongs to the frame.** `ConfigPanelShell`
   draws it; the panel's `useXManager` calls `useSearch()` and decides only *what matches* for its own
   rows. The matched letters are marked by `ui/Highlight` — the one `<mark>` in the tree, shared with
-  the character sheet's skill search.
+  the character sheet's skill search, which since TICKET-CHAR-05 is real: `SkillsSection` filters the
+  48-row grid with the same `useSearch`, the same fold and the same mark, but draws **its own** box,
+  because the shell is a configuration frame and the sheet has none. The sentence for a term that
+  matched nothing is `noMatchesMessage` in `components/shared/`, used by both.
 - Each configuration domain follows the same **four-part shape** — copy it for new domains:
   - `XConfigPanel.tsx` — layout and composition only, no logic
   - `XCard.tsx` — renders one entity

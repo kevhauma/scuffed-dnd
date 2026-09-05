@@ -32,8 +32,8 @@ import { useForm } from 'react-hook-form';
 import type { Item, SkillModifier } from '#shared/types';
 import { useConfigStore } from '../../../stores/configStore';
 import { groupByLabel } from '../../shared/labelledGroups';
+import { noMatchesMessage } from '../../shared/searchEmptyMessage';
 import { useSearch } from '../../shared/useSearch';
-import { noMatchesMessage } from '../shared/searchEmptyMessage';
 import { useGuardedDelete } from '../shared/useGuardedDelete';
 import type { RowOption } from '../shared/ValueRowsField';
 

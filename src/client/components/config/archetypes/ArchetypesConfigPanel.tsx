@@ -12,10 +12,10 @@
  * **Validates: Concept 03; Requirements 21.1-21.5**
  */
 
+import { noMatchesMessage } from '../../shared/searchEmptyMessage';
 import { Button } from '../../ui/Button/Button';
 import { ConfigEmptyState } from '../shared/ConfigEmptyState';
 import { ConfigPanelShell, NoConfigurationNotice } from '../shared/ConfigPanelShell';
-import { noMatchesMessage } from '../shared/searchEmptyMessage';
 import { ArchetypeCard } from './ArchetypeCard';
 import { ArchetypeFormDialog } from './ArchetypeFormDialog';
 import { useArchetypeManager } from './useArchetypeManager';

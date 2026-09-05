@@ -98,6 +98,7 @@ yarn start
 - Manage inventory and equipment — the Backpack is everything you have built and are not wearing
 - Hold passive abilities, their effect text worked out for your own character
 - Track stats and skill progression
+- Search your own skills on the sheet, with the matched letters highlighted — the same search the configuration pages have
 - See which dice each roll asks for, derived from your own character — the app shows the pool, you throw the dice
 - All data stored locally in browser
 

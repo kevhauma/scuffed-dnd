@@ -1243,7 +1243,8 @@ TICKET-POL-05 rather than owning one), `Combobox.placement.ts` (which way it ope
 
 **`Highlight`** (TICKET-POL-05) marks every occurrence of a search term inside a piece of text —
 `<Highlight text={skill.name} term={term} />` — and is **the only `<mark>`-producing module in the
-tree**. TICKET-CHAR-05 imports it as it stands for the sheet's skill rows. Four things worth knowing:
+tree**. TICKET-CHAR-05 did import it as it stands for the sheet's skill rows, through `CountRow`'s
+optional `searchTerm`, and minted nothing. Four things worth knowing:
 
 - **It takes the field you searched, not the row**, so it is indifferent to what kind of entity the
   string came from. A row that matched on two fields renders two of these.
@@ -1266,6 +1267,20 @@ calls it in its `useXManager`, hands the state to `ConfigPanelShell` (which draw
 its own fields. **There is deliberately no shared predicate**: a skill matches on its name, an item
 on its name and category, a constant on its name and its *value*. The term is `useState` and is
 never persisted.
+
+**`shared/searchEmptyMessage.ts`** is the sentence for a term that matched nothing —
+`noMatchesMessage('skills', term)` → `No skills match "xyz".` It lived under `config/shared/` until
+TICKET-CHAR-05 and moved here beside `useSearch`, because the sheet's skills grid needed the same
+words and a play component reaching into `components/config/` would have been the tree's first
+cross-mode import. It owns the words only; where they are drawn is `ConfigEmptyState` on a
+configuration page and a plain `Text` on the sheet.
+
+**The sheet's skills grid is the one searched surface outside configuration mode**
+(`play/sheet/SkillsSection.tsx`, TICKET-CHAR-05). It calls `useSearch` itself — there is no manager
+hook and no `ConfigPanelShell` on the sheet — draws its own `Input` in its heading row, and passes
+`search.term` down to `CountRow`'s optional `searchTerm`, which is where the `Highlight` goes. The
+filter is local to that card: `FocusSkillsSection` is handed the ruleset's skills by `CharacterSheet`
+and still offers all 48 while the grid below shows two.
 
 **`config/shared/rowActionItems.ts`** is the pair every card's menu ends with — `editAndDelete({
 onEdit, onDelete })`. Extracted on arrival rather than after the fact, because sixteen identical
@@ -1576,7 +1591,10 @@ went with TICKET-SKL-04, which moved the level's ceiling into `skillCalculator`,
 whole and a term keeps its fraction. Since TICKET-SKL-05 a breakdown can carry a `focus × 2.1 +5.7`
 term — the multiplier **and what it contributed**, both from `CalculatedCharacter.skillFocus`, so the
 terms still sum to the number the level rounds up from; omitted entirely for a ruleset with no focus
-dials), **`FocusSkillsSection`** (TICKET-SKL-05 — the sheet's half of the workbook's Setup form:
+dials. **Since TICKET-CHAR-05 it also owns a search box** — `useSearch` called here rather than in a
+manager hook, an `Input` in its heading row, and `search.term` handed to every `CountRow` so the
+matched span is marked; the filter is this card's alone and never reaches the section above),
+**`FocusSkillsSection`** (TICKET-SKL-05 — the sheet's half of the workbook's Setup form:
 three `Select`s, each showing the multiplier its skill comes to, so two slots naming one skill both
 read `× 3.3` and the stacking is visible rather than stated. Every write goes through
 `characterStore.setFocusSkills`) and `RollsSection` as pure props. **`RollsSection`** (TICKET-ROLL-06,

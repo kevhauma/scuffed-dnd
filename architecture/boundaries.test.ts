@@ -106,6 +106,17 @@ describe('the three-root boundary', () => {
   });
 });
 
+describe('the two modes', () => {
+  it('refuses a play component reaching into components/config/', () => {
+    // TICKET-CHAR-05 moved `noMatchesMessage` out of `config/shared/` rather than import across,
+    // and wrote that reasoning into four documents — none of which could have stopped the next
+    // ticket doing the opposite. This is the half that can.
+    expect(rulesBrokenBy('src/client/components/play/boundaryFixtures/reachesConfig.ts')).toContain(
+      'play-does-not-reach-into-config'
+    );
+  });
+});
+
 describe('the layering rules', () => {
   it('refuses a framework in the Kernel — the zustand import DX-08 names', () => {
     expect(rulesBrokenBy('src/shared/boundaryFixtures/reachesFramework.ts')).toContain(

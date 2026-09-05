@@ -13,12 +13,12 @@
  * **Validates: v4 systems/10; Requirements 21.1-21.5**
  */
 
+import { noMatchesMessage } from '../../shared/searchEmptyMessage';
 import { Button } from '../../ui/Button/Button';
 import { Highlight } from '../../ui/Highlight/Highlight';
 import { Text } from '../../ui/Text/Text';
 import { ConfigEmptyState } from '../shared/ConfigEmptyState';
 import { ConfigPanelShell, NoConfigurationNotice } from '../shared/ConfigPanelShell';
-import { noMatchesMessage } from '../shared/searchEmptyMessage';
 import { InlayCard } from './InlayCard';
 import { InlayFormDialog } from './InlayFormDialog';
 import { InlayTierFormDialog } from './InlayTierFormDialog';

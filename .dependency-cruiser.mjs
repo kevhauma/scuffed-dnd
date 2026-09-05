@@ -217,6 +217,22 @@ export default {
       to: { path: 'node_modules/(drizzle-orm|better-sqlite3)(/|$)|^src/server/db/client' },
     },
     {
+      name: 'play-does-not-reach-into-config',
+      severity: 'error',
+      comment:
+        'A play-mode component imported from components/config/. The two modes are the app\'s own ' +
+        'split — a User builds a ruleset, a Player plays one — and a sheet reaching into a ' +
+        'configuration panel is the sheet depending on how the ruleset is *edited* rather than on ' +
+        'what it says. TICKET-CHAR-05 paid fifteen import edits to avoid being the first: the ' +
+        'sheet wanted `noMatchesMessage`, which lived under config/, and the answer was to move it ' +
+        'to components/shared/ — the folder whose own barrel says it holds what both modes use. ' +
+        'That reasoning was written into four documents and enforced by nothing, so a later ticket ' +
+        'could have reintroduced exactly what this one removed with `yarn run arch` still green. ' +
+        'The way to share something is to move it to components/shared/, not to import across.',
+      from: { path: '^src/client/components/play/', pathNot: FIXTURES },
+      to: { path: '^src/client/components/config/' },
+    },
+    {
       name: 'ui-primitives-are-leaves',
       severity: 'error',
       comment:

@@ -22,11 +22,11 @@
  * **Validates: v4 systems/13; Requirements 21.1-21.5**
  */
 
+import { noMatchesMessage } from '../../shared/searchEmptyMessage';
 import { Button } from '../../ui/Button/Button';
 import { Text } from '../../ui/Text/Text';
 import { ConfigEmptyState } from '../shared/ConfigEmptyState';
 import { ConfigPanelShell, NoConfigurationNotice } from '../shared/ConfigPanelShell';
-import { noMatchesMessage } from '../shared/searchEmptyMessage';
 import { SpellCard } from './SpellCard';
 import { SpellFormDialog } from './SpellFormDialog';
 import { useSpellManager } from './useSpellManager';

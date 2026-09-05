@@ -6,10 +6,10 @@
  * **Validates: Requirements 6.1, 6.2, 6.3, 6.4, 21.1-21.5**
  */
 
+import { noMatchesMessage } from '../../shared/searchEmptyMessage';
 import { Button } from '../../ui/Button/Button';
 import { ConfigEmptyState } from '../shared/ConfigEmptyState';
 import { ConfigPanelShell, NoConfigurationNotice } from '../shared/ConfigPanelShell';
-import { noMatchesMessage } from '../shared/searchEmptyMessage';
 import { MaterialCategoryCard } from './MaterialCategoryCard';
 import { MaterialCategoryFormDialog } from './MaterialCategoryFormDialog';
 import { MaterialFormDialog } from './MaterialFormDialog';

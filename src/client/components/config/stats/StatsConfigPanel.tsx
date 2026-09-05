@@ -13,11 +13,11 @@
  * **Validates: Concept 01; Requirements 3.1, 21.1-21.5**
  */
 
+import { noMatchesMessage } from '../../shared/searchEmptyMessage';
 import { Button } from '../../ui/Button/Button';
 import { Text } from '../../ui/Text/Text';
 import { ConfigEmptyState } from '../shared/ConfigEmptyState';
 import { ConfigPanelShell, NoConfigurationNotice } from '../shared/ConfigPanelShell';
-import { noMatchesMessage } from '../shared/searchEmptyMessage';
 import { StatCard } from './StatCard';
 import { StatFormDialog } from './StatFormDialog';
 import { useStatManager } from './useStatManager';

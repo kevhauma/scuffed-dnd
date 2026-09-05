@@ -10,11 +10,11 @@
  * **Validates: Concept 06; Concept 00 §1.1, §6**
  */
 
+import { noMatchesMessage } from '../../shared/searchEmptyMessage';
 import { Button } from '../../ui/Button/Button';
 import { Text } from '../../ui/Text/Text';
 import { ConfigEmptyState } from '../shared/ConfigEmptyState';
 import { ConfigPanelShell, NoConfigurationNotice } from '../shared/ConfigPanelShell';
-import { noMatchesMessage } from '../shared/searchEmptyMessage';
 import { CurveCard } from './CurveCard';
 import { CurveColumnDialog } from './CurveColumnDialog';
 import { CurveFormDialog } from './CurveFormDialog';

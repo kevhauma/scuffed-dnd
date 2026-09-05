@@ -1,5 +1,5 @@
 /**
- * What a configuration section says when its search matched nothing
+ * What a searched list says when its term matched nothing
  *
  * Fifteen sections filter a list and fourteen of them showed the same sentence with a different
  * noun in it. That is the `NoControlsNotice` shape again — copies differing in **data** rather than
@@ -11,9 +11,15 @@
  * a filter that ran over **categories**, and another spelled the sentence twice off two differently
  * named terms.
  *
- * **Not a component.** The panels render `ConfigEmptyState`, which owns how an empty card looks;
- * this owns only the words, so a section with its own shape (Items narrows twice) can compose the
- * sentence rather than inherit a layout.
+ * **It lives beside {@link useSearch} rather than under `config/` since TICKET-CHAR-05**, which put
+ * the same search over the character sheet's skills grid. The sentence was never configuration-
+ * specific — it names a noun and a term — and a play component reaching into `components/config/`
+ * for one line would have been the first cross-mode import in the tree. Its neighbour was already
+ * here for exactly that reason: `useSearch`'s own header calls itself the thing both modes call.
+ *
+ * **Not a component.** The configuration panels render `ConfigEmptyState`, which owns how an empty
+ * card looks, and the sheet's skills grid renders a `Text`; this owns only the words, so a section
+ * with its own shape (Items narrows twice) can compose the sentence rather than inherit a layout.
  */
 
 /**

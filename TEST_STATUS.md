@@ -1,9 +1,10 @@
 # Test Status
 
-_Last verified: 2026-09-05 (`npx vitest run`) at **TICKET-ROLL-09 — the sheet shows the dice, the
-table rolls them**, the current count-setter at **4557** across 273 files — and the **second**
-checkpoint in this file's history where the count went down, DX-09 being the first. The
+_Last verified: 2026-09-05 (`npx vitest run`) at **TICKET-CHAR-05 — search the sheet's skills, with
+the match highlighted**, the current count-setter at **4569** across 273 files. The
 checkpoints before it were
+**TICKET-ROLL-09 — the sheet shows the dice, the table rolls them** at 4557 across 273 files — the
+**second** checkpoint in this file's history where the count went down, DX-09 being the first —
 **TICKET-SPL-04 — a spell names what it costs** at 4625 across 277 files,
 **TICKET-RACE-05 — creature types and sizes become rows, not words** at 4588 across 276 files,
 **TICKET-ITEM-03 — the item catalog as a table, one column per skill** at 4561 across 275 files,
@@ -74,8 +75,8 @@ CR-08, CR-20) at 1674._
 
 ## Summary
 
-- **Total tests**: 4557
-- **Passing**: 4557 (100%)
+- **Total tests**: 4569
+- **Passing**: 4569 (100%)
 - **Skipped**: 0
 - **Failing**: 0
 
@@ -326,6 +327,66 @@ Split across **273 files**: `server` in node, everything else in happy-dom.
 > gap is not a regression — nothing was failing at either number — it is a checkpoint that was
 > written from a partial run. PLY-01's delta is stated against the measured 2827, and the rule this
 > corrects is worth writing down: **re-measure the baseline, don't quote the last row.**
+
+## TICKET-CHAR-05 — +12 tests, +0 files (4557 → 4569), and a module that changed address
+
+**The twelfth test is the review's, and it makes the move's whole justification real.** Relocating
+`noMatchesMessage` rested on *a play component must not import from `components/config/`* — a rule
+stated in four documents and **enforced by nothing**, so the next ticket could have reintroduced
+exactly what this one paid fifteen import edits to avoid, with `yarn run arch` still green.
+`.dependency-cruiser.mjs` now carries `play-does-not-reach-into-config`, proven the way every other
+boundary rule here is: a fixture under `components/play/boundaryFixtures/` that performs the exact
+import CHAR-05 declined to write, and a case in `architecture/boundaries.test.ts` asserting the rule
+fires against it. A rule with no fixture and a rule written wrong look identical from outside.
+
+*(The one pre-existing neighbour crossing, `rulesets/RulesetFormDialog.tsx` → `config/shared/`, is
+untouched and unaffected: the rule is scoped to `components/play/`, which is what the four prose
+claims always said.)*
+
+**All eleven land in `SkillsSection.test.tsx` (5 → 16)**, which is the whole of this ticket's test
+surface: the search is component state in one component, so there is no hook to test in isolation and
+nothing new in the Kernel. `useSearch`, `Highlight.match` and `ui/Highlight` are imported as they
+stand and already carry their own suites — including `Highlight.fixtures.ts`'s `isShown` /
+`markedText`, which this file now uses as its fourth consumer.
+
+**Five of the eleven were mutation-proved rather than merely written**, and the counts are worth
+recording because two of them are not isolated and saying so is the honest report:
+
+| Mutation | Cases that failed | Reading |
+|---|---|---|
+| Grid maps `skills` instead of `matching` | **2 of 16** | The two visibility cases (*narrow to the rows whose name holds the term*, and the DM's). The mark cases stayed green, correctly — the marks are right whether or not the non-matching rows are hidden, so they are not evidence of filtering |
+| `searchTerm={''}` on the row | **3 of 16** | Every case that reads `markedText()`. Not isolated, and not a fault: three different properties (several rows marked, the ruleset's own casing marked, the accent case) all depend on the one prop |
+| The empty sentence swapped for the ruleset-empty one | **1 of 16** | Exactly the case that exists for it |
+| Handler wired to `skills[0].id` rather than `skill.id` | **1 of 16** | Exactly one, and only because the fixture was **changed to make it so**: the first draft filtered to `Stealth`, which is first in the grid, so the mutant passed. The survivor is now `Perception`, third |
+| `canSpend` read off the visible rows | **1 of 16** | The hidden-rows case, which is the only one that rerenders with a drained budget |
+
+**The fourth row is the one to remember.** A test whose whole point is *the handler addresses the
+skill, not the position* proves nothing while the skill it addresses happens to be at position zero,
+and it passes just as green either way. The fixture is part of the assertion.
+
+**One module moved and nothing about it changed**: `noMatchesMessage` from
+`config/shared/searchEmptyMessage.ts` to `components/shared/searchEmptyMessage.ts`, beside
+`useSearch`. **Fifteen** import lines (the fourteen panels plus `useItemManager`), one barrel entry,
+zero test changes — it has no suite of its own
+and is covered through `useItemManager.test.ts` and eight panel suites, all of which pass unmoved.
+The reason is that the sheet needed the same sentence and a play component importing from
+`components/config/` would have been the tree's first cross-mode import.
+
+**`fallow audit --base main` is a pass** across 29 changed files: `dead_code_introduced` 0,
+`complexity_introduced` 0, `duplication_introduced` 0. `fallow dead-code` finishes at 2 issues, both
+pre-existing and in files this ticket never touched — `rulesetSync.RulesetHomeKind` and the `fallow`
+dependency itself, the same pair ROLL-09 recorded.
+
+**Two hotspot rows are owed**, and a third touched file is named for the pattern it belongs to:
+
+| File | Score | Trend | Ticket | Why |
+|---|---|---|---|---|
+| `src/client/components/play/sheet/SkillsSection.tsx` | 4.9 | ▲ accelerating | TICKET-CHAR-05 | 4 commits / 167 churn, density 0.08. Its **fourth** visit in this milestone's neighbourhood (SKL-03, SKL-04, SKL-05, now this), and the first that added a *concern* rather than a number: the section owns a search as well as a grid. Still one screenful and two helpers, so nothing to split yet — the trigger to name is a **second** filter arriving on this card (a category, a *only what I have spent on*), at which point the term and the predicate go to a `useSkillGrid` hook and the component stays layout, the way every configuration panel already is |
+| `src/client/components/play/shared/CountRow.tsx` | 2.8 | ▲ accelerating | TICKET-CHAR-05 | 3 commits / 257 churn, density 0.06, fan-in 4. The lowest-scoring row this table has taken, recorded because the *shape* of the growth is the thing to watch: three tickets running have added an optional prop (`canSpend` → DM-05's optional `onAdjust` → this ticket's `searchTerm`), each one correct on its own and each one another way the row can be configured. Four callers is still a shared row rather than a framework; a fifth optional prop is the point to ask whether the DM's reading and the Player's control are one component |
+
+**`FocusSkillsSection.tsx` also comes back Accelerating (3.3) and gets no row.** This ticket did not
+touch it — it appears because `fallow health --hotspots` reads six months of git history rather than
+the diff, and its churn is SKL-05's. Recording it here would be a row about somebody else's work.
 
 ## TICKET-ROLL-09 — **−68 tests, −4 files** (4625 → 4557), and the branch that had to survive the delete
 

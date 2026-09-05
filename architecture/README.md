@@ -35,7 +35,14 @@ crossing would pass every other test in the file.
 Each rule lands with a fixture that breaks it, and the suite's *reports every rule in the config at
 least once* test fails if one arrives without. Put the fixture in a `boundaryFixtures/` directory
 that the rule's `from` actually matches — `types-are-the-bottom-layer` needs one under
-`shared/types/`, `ui-primitives-are-leaves` one under `components/ui/`.
+`shared/types/`, `ui-primitives-are-leaves` one under `components/ui/`,
+`play-does-not-reach-into-config` one under `components/play/`.
+
+The last of those is the worked example of *why* the fixture is the rule rather than a formality.
+TICKET-CHAR-05 moved a module out of `components/config/` rather than let the character sheet import
+across, and wrote that reasoning into four documents — none of which could have stopped the next
+ticket doing the opposite. The rule was added at review, and it is the fixture that distinguishes a
+rule which fires from one whose `from` pattern quietly matches nothing.
 
 `yarn run arch` reports with `--output-type err-long`, which is the form that prints a rule's
 `comment`. Write the comment as the sentence you would want to read at 6pm on a Friday: what was
