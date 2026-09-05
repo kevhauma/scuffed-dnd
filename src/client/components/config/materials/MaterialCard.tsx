@@ -1,25 +1,25 @@
 /**
  * Material Card Component
  *
- * Displays a material with its levels, bonuses, and values.
+ * One material family: its name, its description, and — behind the disclosure — its level ladder.
+ * The ladder is a [table](./MaterialLevelTable.tsx) since TICKET-MAT-04, so ten rungs read as ten
+ * rows under one header rather than as ten bordered boxes each repeating *Bonuses:* and *Value:*.
+ * The disclosure stays: 24 families each showing a ten-row table at once is the problem it solves.
  *
- * Values are shown in the tier they read most naturally in (Requirement 10.4), with the amount the
- * User actually entered kept alongside whenever normalizing moved it — the stored value is never
- * rewritten, only displayed differently.
+ * How a value is displayed (Requirement 10.4) belongs to the table, not to this card.
  *
- * **Validates: Requirements 10.4, 21.1-21.5**
+ * **Validates: Requirements 6.4, 21.4, 21.5, 21.7**
  */
 
 import { useState } from 'react';
-import { formatCurrency, normalizeCurrency } from '#shared/engine/currency';
 import type { CurrencyTier, Material, Stat } from '#shared/types';
-import { StatModifierBadges } from '../../shared/StatModifierBadges';
 import { Button } from '../../ui/Button/Button';
 import { Card } from '../../ui/Card/Card';
 import { Highlight } from '../../ui/Highlight/Highlight';
 import { Menu } from '../../ui/Menu/Menu';
 import { Text } from '../../ui/Text/Text';
 import { editAndDelete } from '../shared/rowActionItems';
+import { MaterialLevelTable } from './MaterialLevelTable';
 
 interface MaterialCardProps {
   material: Material;
@@ -48,9 +48,14 @@ export function MaterialCard({
 }: MaterialCardProps) {
   const [isExpanded, setIsExpanded] = useState(false);
 
-  const getCurrencyTierName = (tierId: string) => {
-    return currencyTiers.find((t) => t.id === tierId)?.name || 'Unknown';
-  };
+  // **Drawn in rung order, stored in whatever order the User added to it.** `handleAddLevel` offers
+  // `levels.length + 1`, so a ladder that has had a rung deleted and another added draws out of
+  // sequence otherwise. The **stored** index travels with each row, because that is what the edit
+  // and delete handlers address — and the `map` copies before the `sort`, so this never reorders
+  // the store's own array in a render pass (CR-15). `InlayCard` has done this since INL-01.
+  const orderedLevels = material.levels
+    .map((level, index) => ({ level, index }))
+    .sort((first, second) => first.level.level - second.level.level);
 
   return (
     <Card variant="elevated" className="p-3">
@@ -94,60 +99,21 @@ export function MaterialCard({
 
       {/* Material Levels */}
       {isExpanded && (
-        <div className="ml-8 mt-3 space-y-2">
-          {material.levels.length === 0 ? (
+        <div className="ml-8 mt-3">
+          {orderedLevels.length === 0 ? (
             <Text variant="body-small-secondary" className="italic">
               No levels defined yet.
             </Text>
           ) : (
-            material.levels.map((level, index) => (
-              <div
-                key={level.level}
-                className="p-3 bg-parchment-50 border border-stone-200 rounded"
-              >
-                <div className="flex justify-between items-start mb-2">
-                  <div>
-                    <Text variant="body-small" className="font-semibold">
-                      Level {level.level}: {level.name}
-                    </Text>
-                  </div>
-                  {/* The row that motivated the whole ticket: an expanded ten-tier material used
-                      to show 23 buttons. The menu is named for its level, so forty of them on a
-                      page are still told apart. */}
-                  <Menu
-                    label={`Actions for level ${level.level} of ${material.name}`}
-                    items={editAndDelete({
-                      onEdit: () => onEditLevel(material.id, index),
-                      onDelete: () => onDeleteLevel(material.id, index),
-                    })}
-                    className="shrink-0"
-                  />
-                </div>
-
-                {/* Bonuses */}
-                {level.bonuses.length > 0 && (
-                  <div className="mb-2">
-                    <Text variant="body-small-secondary" className="mb-1">
-                      Bonuses:
-                    </Text>
-                    <StatModifierBadges modifiers={level.bonuses} stats={stats} />
-                  </div>
-                )}
-
-                {/* Value — shown in its natural tier, with the entered amount when they differ */}
-                <div>
-                  <Text variant="body-small-secondary">Value:</Text>
-                  <Text variant="body-small" className="ml-2">
-                    {formatCurrency(normalizeCurrency(level.value, currencyTiers), currencyTiers)}
-                  </Text>
-                  {normalizeCurrency(level.value, currencyTiers).tierId !== level.value.tierId && (
-                    <Text variant="caption" className="ml-2">
-                      entered as {level.value.amount} {getCurrencyTierName(level.value.tierId)}
-                    </Text>
-                  )}
-                </div>
-              </div>
-            ))
+            <MaterialLevelTable
+              materialId={material.id}
+              materialName={material.name}
+              rows={orderedLevels}
+              stats={stats}
+              currencyTiers={currencyTiers}
+              onEditLevel={onEditLevel}
+              onDeleteLevel={onDeleteLevel}
+            />
           )}
         </div>
       )}

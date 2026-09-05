@@ -125,6 +125,14 @@ route-tree check off entirely and `/config/curvs` compiles into a dead tab. Writ
 the call site. The same trap is waiting anywhere a literal is load-bearing downstream — route paths,
 storage keys, query keys — and it is invisible: the widened version compiles and passes.
 
+**The exception, because the rule reads unconditionally and is not**: `as const` also makes an array
+`readonly`, so an array that is *handed to something expecting a mutable one* cannot take it —
+`const TIERS = […] as const satisfies readonly CurrencyTier[]` assigned to `Configuration`'s
+`currencyTiers: CurrencyTier[]` is TS4104. Reach for `satisfies` when a literal is load-bearing
+downstream; a plain annotation is correct for a fixture whose literal types nothing reads. Applied
+wrongly and reverted at the MAT-04 review, which is why the exception is written down here rather
+than rediscovered by the next reviewer.
+
 Two things stay unions. A union of **non-string members or object shapes** is a discriminated
 union and is already the right tool (`FormulaAST`, `NumericEntry`). And a **base component's own
 variant prop** may stay inline (`size?: 'sm' | 'md'`) — its `.style.ts` map is the const object
@@ -305,6 +313,20 @@ Two families of judgement, both concrete here rather than generic.
   the distinction is worth keeping: a **disclosure** (`▶`/`▼`, which changes what the row shows) and
   **repeated direct manipulation** (`↑`/`↓` reordering, which is also the keyboard half of a drag
   handle) — a menu closes on each activation, so burying either makes the accessible path worse.
+- **A list of near-identical rows is a `<Feature>Table.tsx` beside the card, drawing its shell from
+  `config/shared/configTable.style.ts`** (TICKET-MAT-04, and ITEM-03 / RACE-05 follow it). The
+  module's docblock is the idiom and is the thing to read before writing the next one; four of its
+  eight rules are worth knowing before you get there. Note `CurveGrid` and `FormulaPreview` import
+  the shell but predate the idiom and do not follow it — four modules take the class strings, two
+  follow the scheme. **Columns are written out literally as JSX** — never a
+  column-config array, which is a `Table` primitive under the wrong folder and D4 forbids it.
+  **An absent fact is an empty cell**, never a `0` and never a dash; a zero the User *entered* is a
+  value and still reads as one. **Rows are sorted for display but carry their stored index**, because
+  the stored index is what the edit and delete handlers address — sorting the stored array instead
+  renumbers what the handlers mean, and `InlayCard`'s `.map((row, index) => …).sort(…)` is the
+  three-line form. And the structure is fixed: scroll container → `<table>` → an `sr-only`
+  `<caption>` naming the subject → `<th scope="col">` headers → one `<tr>` per row whose identifying
+  cell is a `<th scope="row">`, with the row's ⋮ last and right-aligned.
 - Class strings live in the sibling `.style.ts` as `baseStyles` / `variantStyles` / `sizeStyles`
   constants joined from arrays, not inline template literals in the JSX.
 - A domain folder in `components/config/` follows the four-part shape: `XConfigPanel` (layout and

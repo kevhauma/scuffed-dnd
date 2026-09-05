@@ -8,12 +8,21 @@
  * **stats** — resources included, so "+50 max Mana" is expressible — and never a derived stat,
  * whose formula is its only source.
  *
- * **Validates: Concept 09; Requirements 6.4, 6.5, 6.6, 21.1-21.5**
+ * Since TICKET-MAT-04 the ladder is a table, and the block that covers it asserts the four things
+ * a reshape of that kind can silently lose: the display order, Requirement 10.4's normalised value
+ * beside the entered one, an absent fact reading as an empty cell rather than a zero, and a row
+ * action addressing the level it names rather than the position it is drawn at.
+ *
+ * 21.1-21.3 are claims about the base library — that it exists, and how its own components style
+ * themselves — which a panel *test* validates even less than a feature component does. Narrowed at
+ * the MAT-04 review, along with the four modules that ticket touched.
+ *
+ * **Validates: Concept 09; Requirements 6.4, 6.5, 6.6, 10.4, 21.4, 21.5**
  */
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Configuration, Stat } from '#shared/types/config';
+import type { Configuration, CurrencyTier, MaterialLevel, Stat } from '#shared/types/config';
 
 vi.mock('../../../services/storage', () => ({
   loadConfiguration: vi.fn(() => null),
@@ -213,6 +222,155 @@ describe('MaterialsConfigPanel', () => {
     // The panel's own guidance says it too, so this matches the dialog's wording specifically
     expect(screen.getByText(/A derived stat takes its value from its formula/)).toBeDefined();
     expect(screen.getByRole('button', { name: 'Add Bonus' })).toHaveProperty('disabled', true);
+  });
+
+  describe('the level ladder as a table (TICKET-MAT-04)', () => {
+    /** Three rungs of money, deep enough that a copper price normalises two tiers up */
+    // Annotated rather than `as const satisfies`, and deliberately: this array is handed straight
+    // to `createConfig`, whose `currencyTiers` is a mutable `CurrencyTier[]`, so `as const` makes it
+    // `readonly` and TS4104 rejects the assignment. The `satisfies` rule exists to stop an
+    // annotation *widening* a literal that something downstream depends on being narrow; nothing
+    // here reads these as literal types, so the annotation is the right tool. Tried at the MAT-04
+    // review and reverted — recorded so it is not re-applied.
+    const LADDER_TIERS: CurrencyTier[] = [
+      { id: 'copper', name: 'Copper', order: 0, conversionToNext: 10 },
+      { id: 'silver', name: 'Silver', order: 1, conversionToNext: 10 },
+      { id: 'gold', name: 'Gold', order: 2, conversionToNext: 10 },
+    ];
+
+    /**
+     * Ten rungs, **stored deliberately out of sequence**
+     *
+     * A ladder that has had a rung deleted and another added is stored like this in real life —
+     * `handleAddLevel` offers `levels.length + 1` — so a card that does not sort draws 7 above 2,
+     * and a row action that trusts the position it is drawn at addresses the wrong level.
+     *
+     * Two rungs carry the awkward cases: 4 grants nothing, and 6 is worth zero.
+     *
+     * @returns The ladder as it sits in the store
+     */
+    function shuffledLadder(): MaterialLevel[] {
+      const stored = [7, 2, 10, 5, 1, 9, 3, 8, 4, 6];
+
+      return stored.map((rung) => ({
+        level: rung,
+        name: `Iron ${rung}`,
+        bonuses: rung === 4 ? [] : [{ statId: 'str-id', modifier: rung }],
+        // Rung 6 is worth zero — a price the User entered, not an absent one
+        value: { tierId: 'copper', amount: rung === 6 ? 0 : rung * 100 },
+      }));
+    }
+
+    /** Put that ladder on screen, expanded */
+    function renderLadder() {
+      const levels = shuffledLadder();
+      const iron = { id: 'iron', name: 'Iron Ore', description: '', categoryId: 'cloth', levels };
+      const config = createConfig({ currencyTiers: LADDER_TIERS, materials: [iron] });
+      useConfigStore.setState({ config, isLoaded: true });
+
+      render(<MaterialsConfigPanel />);
+      expandMaterial();
+    }
+
+    /** The rung numbers the table drew, in the order it drew them */
+    function drawnRungs(): string[] {
+      const headings = screen.getAllByRole('rowheader');
+      return headings.map((cell) => cell.textContent ?? '');
+    }
+
+    /**
+     * The ordinary cells of the row a rung heads
+     *
+     * Addressed by the rung rather than by position, which is the whole point of the row header.
+     *
+     * @param rung - The level number, as it reads
+     * @returns Name, Bonuses, Value, Actions — the `<th scope="row">` is not among them
+     */
+    function cellsOfRung(rung: string): HTMLElement[] {
+      const heading = screen.getByRole('rowheader', { name: rung });
+      const row = heading.closest('tr') as HTMLElement;
+      return within(row).getAllByRole('cell');
+    }
+
+    it('should draw one row per level, in level order however the ladder is stored', () => {
+      renderLadder();
+
+      const drawn = drawnRungs();
+      expect(drawn).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']);
+    });
+
+    it('should name each column once in the header rather than on every row', () => {
+      renderLadder();
+
+      const headings = screen.getAllByRole('columnheader');
+      const named = headings.map((cell) => cell.textContent);
+      expect(named).toEqual(['Level', 'Name', 'Bonuses', 'Value', 'Actions']);
+
+      // The ten boxes repeated these on every rung; the header says each of them once
+      const oldBonusLabels = screen.queryAllByText('Bonuses:');
+      const oldValueLabels = screen.queryAllByText('Value:');
+      expect(oldBonusLabels).toEqual([]);
+      expect(oldValueLabels).toEqual([]);
+    });
+
+    it('should show a value in the tier it reads best in, keeping the entered amount beside it', () => {
+      renderLadder();
+
+      const cells = cellsOfRung('10');
+      const valueCell = cells[2];
+      const read = valueCell.textContent ?? '';
+      expect(read).toContain('10 Gold');
+      expect(read).toContain('entered as 1000 Copper');
+
+      // Requirement 10.4 is a display rule: the stored value is never rewritten
+      const stored = useConfigStore.getState().config?.materials[0].levels ?? [];
+      const rung = stored.find((level) => level.level === 10);
+      expect(rung?.value).toEqual({ tierId: 'copper', amount: 1000 });
+    });
+
+    it('should leave a level that grants nothing an empty cell, never a zero', () => {
+      renderLadder();
+
+      const cells = cellsOfRung('4');
+      const bonusCell = cells[1];
+      const read = bonusCell.textContent;
+      expect(read).toBe('');
+    });
+
+    it('should still show a price the User entered as zero', () => {
+      // The empty cell above is *absence*; nought copper is a number somebody typed
+      renderLadder();
+
+      const cells = cellsOfRung('6');
+      const valueCell = cells[2];
+      const read = valueCell.textContent;
+      expect(read).toBe('0 Copper');
+    });
+
+    it('should fire a row action against the level the row names, not the position it is drawn at', async () => {
+      // Rung 3 is drawn third and stored seventh, so a table passing the drawn position deletes
+      // rung 10 and leaves this one standing
+      renderLadder();
+
+      clickRowAction('level 3 of Iron Ore', 'Delete');
+
+      await waitFor(() => {
+        const left = useConfigStore.getState().config?.materials[0].levels ?? [];
+        expect(left).toHaveLength(9);
+      });
+      const left = useConfigStore.getState().config?.materials[0].levels ?? [];
+      const rungs = left.map((level) => level.level);
+      expect(rungs).not.toContain(3);
+    });
+
+    it('should scroll inside its own container rather than widening the page', () => {
+      renderLadder();
+
+      const table = screen.getByRole('table');
+      const container = table.parentElement;
+      const classes = container?.className ?? '';
+      expect(classes).toContain('overflow-x-auto');
+    });
   });
 
   describe('search over two levels (TICKET-POL-05)', () => {

@@ -8,12 +8,15 @@
  * grants, **a rung may be missing** and nothing renders one at zero, and the Common/Precious
  * headings are the ruleset's own words rather than a pair of names the app knows.
  *
- * **Validates: v4 systems/10; Requirements 21.1-21.5**
+ * 21.1-21.3 are claims about the base library, which a panel test does not validate — narrowed at
+ * the MAT-04 review.
+ *
+ * **Validates: v4 systems/10; Requirements 21.4, 21.5**
  */
 
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Configuration, Inlay, Stat } from '#shared/types/config';
+import type { Configuration, Inlay, InlayTier, Stat } from '#shared/types/config';
 
 vi.mock('../../../services/storage', () => ({
   loadConfiguration: vi.fn(() => null),
@@ -79,6 +82,19 @@ const storedInlays = () => useConfigStore.getState().config?.inlays ?? [];
 const expandZircon = () => fireEvent.click(screen.getByRole('button', { name: 'Expand Zircon' }));
 
 /**
+ * The rung numbers the tier table drew, in the order it drew them (TICKET-MAT-04)
+ *
+ * The ladder is a table now, so the word *Tier* is said once in the column header and a row's own
+ * cell holds the bare number — `getByText('Tier 1')` is asking for the old bordered box.
+ *
+ * @returns One string per row, top to bottom
+ */
+function drawnRungs(): string[] {
+  const headings = screen.getAllByRole('rowheader');
+  return headings.map((cell) => cell.textContent ?? '');
+}
+
+/**
  * A card's actions sit behind its ⋮ menu since TICKET-UI-02
  *
  * The subject is the row the menu belongs to — a family (`Zircon`) or one of its rungs
@@ -117,11 +133,35 @@ describe('InlaysConfigPanel', () => {
     render(<InlaysConfigPanel />);
     expandZircon();
 
-    expect(screen.getByText('Tier 1')).toBeDefined();
-    expect(screen.getByText('Tier 9')).toBeDefined();
-    // The sheet's Zircon has no tenth row, and neither has this — a gap, not a zero
-    expect(screen.queryByText('Tier 10')).toBeNull();
-    expect(screen.getByText('DEX: +9')).toBeDefined();
+    const drawn = drawnRungs();
+    expect(drawn).toEqual(['1', '9']);
+    // The sheet's Zircon has no tenth row, and neither has this — a gap, not a zero. A table makes
+    // that easier to get wrong than the boxes did: a row per rung 1–10 is the obvious shape
+    const tenth = screen.queryByRole('rowheader', { name: '10' });
+    expect(tenth).toBeNull();
+
+    const grant = screen.getByText('DEX: +9');
+    expect(grant).toBeDefined();
+  });
+
+  it('should leave a rung that grants nothing an empty cell, never a zero', () => {
+    // Annotated, not `as const satisfies` — it is assigned to a mutable `InlayTier[]`, so `as
+    // const` yields TS4104. See the note in `MaterialsConfigPanel.test.tsx`.
+    const barren: InlayTier[] = [{ tier: 1, bonuses: [] }];
+    const config = createConfig({ inlays: [{ ...zircon, tiers: barren }] });
+    act(() => {
+      useConfigStore.setState({ config, isLoaded: true });
+    });
+
+    render(<InlaysConfigPanel />);
+    expandZircon();
+
+    const heading = screen.getByRole('rowheader', { name: '1' });
+    const row = heading.closest('tr') as HTMLElement;
+    const cells = within(row).getAllByRole('cell');
+    const grantsCell = cells[0];
+    const read = grantsCell.textContent;
+    expect(read).toBe('');
   });
 
   it('should add a family through the store', async () => {
@@ -257,8 +297,8 @@ describe('InlaysConfigPanel', () => {
     render(<InlaysConfigPanel />);
     expandZircon();
 
-    const drawn = screen.getAllByText(/^Tier \d+$/).map((node) => node.textContent);
-    expect(drawn).toEqual(['Tier 1', 'Tier 5', 'Tier 9']);
+    const drawn = drawnRungs();
+    expect(drawn).toEqual(['1', '5', '9']);
     // …and the delete still addresses the row it names, not the position it is drawn at
     clickRowAction('tier 5 of Zircon', 'Delete');
 

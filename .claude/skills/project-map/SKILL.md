@@ -1248,6 +1248,23 @@ two-item arrays is well past the third caller; what it actually buys is that **n
 (`[{ label: 'Add Level', … }, ...editAndDelete(…)]`) rather than configuring — there is no
 `onAddLevel` prop on the menu.
 
+**`config/shared/configTable.style.ts`** (TICKET-MAT-04) is where a configuration table's shell
+lives — the scroll box, the `<table>`, an `sr-only` caption, the two kinds of header cell, an
+ordinary cell and the right-aligned actions cell. It names **no column**, deliberately: a style
+module that knows what a column means has become a `Table` primitive under the wrong folder, which
+[D4](../../../docs/v4.1_feedback/overview.md#d4--configuration-pages-converge-on-one-shape) rules
+out. **Four modules take its class strings; only two follow the whole idiom** — and the distinction
+matters, because a reader who assumes all four are in the scheme will find two that are not.
+[`MaterialLevelTable`](../../../src/client/components/config/materials/MaterialLevelTable.tsx) and
+[`InlayTierTable`](../../../src/client/components/config/inlays/InlayTierTable.tsx) follow it;
+`CurveGrid` and `FormulaPreview` predate it and take the shell only (`CurveGrid` has no `<caption>`,
+`FormulaPreview`'s is deliberately visible with its own tighter padding). ITEM-03 and RACE-05 make
+four idiom followers. **Its docblock is the idiom**, eight rules long
+(columns written out literally as JSX, an absent fact is an empty cell, rows sorted for display but
+carrying the *stored* index, cell text through `ui/Text`), plus the two extensions MAT-04 foresaw and
+declined: a sticky first column and a focusable scroll container, both of which ITEM-03's 48-column
+table actually needs. Read it before writing the next table.
+
 `ErrorChip` (TICKET-FORM-06) is the standard stand-in for a value that could not be calculated.
 It takes plain `label`/`detail` strings, never a `FormulaError` — the caller turns an error into
 words with `describeFormulaError`. That interpreting happens once, in

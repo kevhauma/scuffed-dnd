@@ -5,22 +5,25 @@
  * for the other ingredient a composed item is made of.
  *
  * **A missing rung is drawn as missing.** The card lists the tiers the family *has*, each labelled
- * with its own number, so Zircon's nine rows read `Tier 1 … Tier 9` and nothing renders a tenth at
- * zero. Inventing the row would be inventing data the sheet does not have — and the rows are sorted
- * by rung for display, since the ladder is stored in the order the User added to it.
+ * with its own number, so Zircon's nine rows read 1 … 9 and nothing renders a tenth at zero.
+ * Inventing the row would be inventing data the sheet does not have — and the rows are sorted by
+ * rung for display, since the ladder is stored in the order the User added to it.
  *
- * **Validates: v4 systems/10; Requirements 21.1-21.5**
+ * The ladder itself is an [`InlayTierTable`](./InlayTierTable.tsx) since TICKET-MAT-04; this card
+ * owns the family's own header, its disclosure, and the sort.
+ *
+ * **Validates: v4 systems/10; Requirements 21.4, 21.5, 21.7**
  */
 
 import { useState } from 'react';
 import type { Inlay, Stat } from '#shared/types';
-import { StatModifierBadges } from '../../shared/StatModifierBadges';
 import { Button } from '../../ui/Button/Button';
 import { Card } from '../../ui/Card/Card';
 import { Highlight } from '../../ui/Highlight/Highlight';
 import { Menu } from '../../ui/Menu/Menu';
 import { Text } from '../../ui/Text/Text';
 import { editAndDelete } from '../shared/rowActionItems';
+import { InlayTierTable } from './InlayTierTable';
 
 interface InlayCardProps {
   inlay: Inlay;
@@ -49,7 +52,7 @@ export function InlayCard({
   const tierCount = inlay.tiers.length;
 
   // **Drawn in rung order, stored in the order the User added them.** Adding tier 5 to a family
-  // holding 1 and 9 would otherwise draw `Tier 1, Tier 9, Tier 5`. The **stored** index travels
+  // holding 1 and 9 would otherwise draw the rows 1, 9, 5. The **stored** index travels
   // with each row, because that is what the edit and delete handlers address — and the `map` copies
   // before the `sort`, so this never reorders the store's own array in a render pass (CR-15).
   const orderedTiers = inlay.tiers
@@ -96,40 +99,20 @@ export function InlayCard({
       </div>
 
       {isExpanded && (
-        <div className="ml-8 mt-3 space-y-2">
+        <div className="ml-8 mt-3">
           {tierCount === 0 ? (
             <Text variant="body-small-secondary" className="italic">
               No tiers defined yet.
             </Text>
           ) : (
-            orderedTiers.map(({ tier, index }) => (
-              <div key={tier.tier} className="p-3 bg-parchment-50 border border-stone-200 rounded">
-                <div className="flex justify-between items-start mb-2 gap-2">
-                  <Text variant="body-small" className="font-semibold">
-                    Tier {tier.tier}
-                  </Text>
-                  {/* The per-tier row is `MaterialCard`'s per-level row one entity over, so it
-                      takes the same menu. The rung's own number stays in the name, which is what
-                      the old pair of `aria-label`s were carrying. */}
-                  <Menu
-                    label={`Actions for tier ${tier.tier} of ${inlay.name}`}
-                    items={editAndDelete({
-                      onEdit: () => onEditTier(inlay.id, index),
-                      onDelete: () => onDeleteTier(inlay.id, index),
-                    })}
-                    className="shrink-0"
-                  />
-                </div>
-
-                {tier.bonuses.length === 0 ? (
-                  <Text variant="body-small-secondary" className="italic">
-                    Grants nothing.
-                  </Text>
-                ) : (
-                  <StatModifierBadges modifiers={tier.bonuses} stats={stats} />
-                )}
-              </div>
-            ))
+            <InlayTierTable
+              inlayId={inlay.id}
+              inlayName={inlay.name}
+              rows={orderedTiers}
+              stats={stats}
+              onEditTier={onEditTier}
+              onDeleteTier={onDeleteTier}
+            />
           )}
         </div>
       )}

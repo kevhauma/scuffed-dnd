@@ -27,12 +27,12 @@ import type { Configuration } from '#shared/types/config';
 import type { FormulaErrorKind, FormulaResult } from '#shared/types/formula';
 import { Card } from '../../ui/Card/Card';
 import { Text } from '../../ui/Text/Text';
+import { tableStyles } from './configTable.style';
 import {
-  captionStyles,
-  headerCellStyles,
+  ladderCaptionStyles,
+  ladderHeaderCellStyles,
   levelCellStyles,
   resultCellStyles,
-  tableStyles,
 } from './FormulaPreview.style';
 import { previewInputs, useFormulaSamples } from './formulaSamples';
 import { SampleInputs } from './SampleInputs';
@@ -167,15 +167,15 @@ export function FormulaPreview({ formula, owner, config, className = '' }: Formu
           {ladder.length > 0 && (
             <div className="mt-3">
               <table className={tableStyles}>
-                <caption className={captionStyles}>
+                <caption className={ladderCaptionStyles}>
                   <Text variant="body-small-secondary">With every input at the same level</Text>
                 </caption>
                 <thead>
                   <tr>
-                    <th className={headerCellStyles} scope="col">
+                    <th className={ladderHeaderCellStyles} scope="col">
                       <Text variant="body-small-secondary">Level</Text>
                     </th>
-                    <th className={headerCellStyles} scope="col">
+                    <th className={ladderHeaderCellStyles} scope="col">
                       <Text variant="body-small-secondary">Value</Text>
                     </th>
                   </tr>

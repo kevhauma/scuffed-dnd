@@ -1,8 +1,9 @@
 # Test Status
 
-_Last verified: 2026-09-04 (`npx vitest run`) at **TICKET-POL-05 — a search box on every
-configuration page**, the current count-setter at **4550** across 276 files. The
+_Last verified: 2026-09-05 (`npx vitest run`) at **TICKET-MAT-04 — material levels and inlay tiers
+as tables**, the current count-setter at **4558** across 276 files. The
 checkpoints before it were
+**TICKET-POL-05 — a search box on every configuration page** at 4550,
 **TICKET-UI-03 — every dropdown is searchable** at 4481,
 **TICKET-CHAR-06 — My Characters, and the game each one is in** at 4433,
 **TICKET-NAV-04 — the account badge becomes an avatar with a menu** at 4408,
@@ -68,8 +69,8 @@ CR-08, CR-20) at 1674._
 
 ## Summary
 
-- **Total tests**: 4550
-- **Passing**: 4550 (100%)
+- **Total tests**: 4558
+- **Passing**: 4558 (100%)
 - **Skipped**: 0
 - **Failing**: 0
 
@@ -320,6 +321,65 @@ Split across **276 files**: `server` in node, everything else in happy-dom.
 > gap is not a regression — nothing was failing at either number — it is a checkpoint that was
 > written from a partial run. PLY-01's delta is stated against the measured 2827, and the rule this
 > corrects is worth writing down: **re-measure the baseline, don't quote the last row.**
+
+## TICKET-MAT-04 — +8 tests, +0 files (4550 → 4558), and four assertions checked by breaking the code
+
+**No new test file, which is the honest shape of this one.** Two new components
+(`MaterialLevelTable.tsx`, `InlayTierTable.tsx`) were carved out of two cards whose panel suites
+already drive the real store with storage mocked, so the cases belong where the rendering is asserted
+rather than in two new files that would each mount a card in isolation. **+7** in
+`MaterialsConfigPanel.test.tsx` (a new *the level ladder as a table* block) and **+1** in
+`InlaysConfigPanel.test.tsx` (the empty-grants cell); two existing inlay cases were **rewritten**
+rather than added to — in a table headed *Tier* a row's cell reads `1`, so `getByText('Tier 1')` was
+asking for the bordered box the ticket deleted, and both now read `getAllByRole('rowheader')`.
+
+**Four of the seven were proved by mutation, which is the part worth recording.** POL-05 shipped a
+property test that passed against a deliberately broken implementation, and the lesson was applied
+here: a test whose whole point is to catch one mistake gets shown failing against that mistake.
+Each break was made in turn, the suite run, and the break reverted — and each failed **exactly one**
+test and no other:
+
+| Break | Failure | Test |
+| --- | --- | --- |
+| Drop `MaterialCard`'s display sort | `expected [ '7', '2', '10', '5', '1', '9', …(4) ] to deeply equal [ '1', '2', '3', …]` | *…in level order however the ladder is stored* |
+| Pass the drawn position where the stored index belongs | `expected [ 7, 2, 5, 1, 9, 3, 8, 4, 6 ] to not include 3` (rung **10** deleted instead) | *…not the position it is drawn at* |
+| Drop `normalizeCurrency` | `expected '1000 Copper' to contain '10 Gold'` | *…the tier it reads best in* |
+| Render `{bonuses.length}` in the empty cell | `expected '0' to be ''` | *…an empty cell, never a zero* |
+
+The fixture that makes all four possible is one ladder: ten rungs stored `[7, 2, 10, 5, 1, 9, 3, 8,
+4, 6]`, rung 4 granting nothing, rung 6 priced at zero, everything else priced in copper so rung 10
+normalises two tiers up to `10 Gold` while the store keeps `{ tierId: 'copper', amount: 1000 }`. A
+ladder stored **in order** would have let the sort and the index mistakes both pass.
+
+**`fallow` reported three *introduced* `duplicate-export` findings and they were paid in the same
+change.** The new `config/shared/configTable.style.ts` exported `headerCellStyles`, `cellStyles` and
+`captionStyles`, which `CurveGrid.style.ts` and `FormulaPreview.style.ts` already spelled. The
+baseline was **measured, not assumed** — `git stash` the change, re-run `fallow dead-code
+--duplicate-exports`, **zero** — so three is a regression rather than an inherited condition.
+`CurveGrid`'s two were byte-identical to the shared ones and now come from the shared module;
+`FormulaPreview`'s genuinely deviate (a `p-1` ladder inside a preview card, and a caption that is
+*visible* where the shared one is `sr-only`) and were renamed `ladderHeaderCellStyles` /
+`ladderCaptionStyles`. Back to **zero duplicate exports**, and `tableStyles` — which the two had
+spelled identically since FORM-08 — has one home.
+
+**`fallow dupes` calls the two `<thead>` blocks a clone and it is right, and it is deliberately left
+standing.** `<th className={headerCellStyles} scope="col"><Text …>Label</Text></th>` appears eight
+times across the pair, differing only in the label; two overlapping clone groups, 15 lines each.
+Not extracted, for two reasons stated in `configTable.style.ts` rather than left to be re-argued:
+it is **two tables**, where the rule is to abstract on the third; and what the copies differ in is
+the column names, which is the one thing the idiom says must stay literal JSX. ITEM-03 and RACE-05
+make it four tables, and that is the ticket that should pay it.
+
+`fallow audit --base main` otherwise: `dead_code_introduced` **0**, `complexity_introduced` **0**
+(the single complexity finding on the changed set is inherited, max cyclomatic 6 — both new
+components are a `map` over rows with no branching beyond `bonuses.length > 0` and the
+tier-moved check). `npx tsc --noEmit` at the documented 2-error baseline; `yarn run check` clean
+(907 modules, 4746 dependencies cruised).
+
+**Three hotspot rows are owed** — `FormulaPreview.tsx` (7.1 ▲), `InlayCard.tsx` (5.8 ▲) and
+`MaterialCard.tsx` (5.2 ▲) — and all three are recorded below. Worth reading the two cards' rows
+together with what this change did to them: both **shrank**, the ladder moving out to a table, so
+the direction of travel their rows record starts from a file that got smaller rather than larger.
 
 ## TICKET-POL-05 — +69 tests, +4 files (4481 → 4550), and one contract that had to be measured twice
 
@@ -3859,6 +3919,8 @@ cools off keeps its row with the ticket that cooled it, so the direction of trav
 
 | File | Hotspot score | First flagged by | Latest | Status |
 | --- | --- | --- | --- | --- |
+| `src/client/components/config/materials/MaterialCard.tsx` · `inlays/InlayCard.tsx` | 5.2 · 5.8 | TICKET-MAT-04's run | 3 commits each, 196/40 and 176/38 added/deleted, 0.10 · 0.11 density, 3 fan-in each | ▲ **Accelerating — TICKET-MAT-04**. **One line for two files because they are one finding**: the two cards are the same job one entity apart, they have been visited by the same three tickets (MAT-01/INL-01 for the shape, UI-02 for the row menu, POL-05 for the search mark), and MAT-04 did the identical thing to both. What makes these rows unusual is the direction: **both files got *smaller***, the ladder moving out to `MaterialLevelTable` / `InlayTierTable`, so the churn recorded here is a card being emptied rather than filled. `MaterialCard` also gained the display sort it never had — `InlayCard` has sorted by rung since INL-01, and the material card drew `Material.levels` in stored order while `handleAddLevel` offers `levels.length + 1`, which draws out of sequence the moment a rung is deleted and another added. **What would earn a real tag**: a fourth visit that puts logic *back* into either card. Both are now a header, a disclosure, a sort and a table; if a ticket needs one of them to decide something, that decision belongs in the domain's `useXManager` |
+| `src/client/components/config/shared/FormulaPreview.tsx` | 7.1 | TICKET-MAT-04's run | 3 commits, 385 added / 165 deleted, 0.14 density, 5 fan-in | ▲ **Accelerating — TICKET-MAT-04**, and this ticket's visit was **two import lines and two renames** (`captionStyles`/`headerCellStyles` → `ladderCaptionStyles`/`ladderHeaderCellStyles`, to clear the duplicate exports the shared table module introduced). The score is FORM-08 → FORM-09 → SPL-03 catching up, not this. Worth a row anyway, because the file is genuinely the busiest thing in `config/shared/` with 5 fan-in and it is the one place a formula's meaning is rendered twice — once as a sample, once as a ladder. **What would earn a real tag**: a third reading added beside those two. `FormulaPreview` is already close to the size where `SampleInputs`'s split (TICKET-FORM-08) should be repeated for the ladder |
 | `src/client/components/config/curves/useCurveManager.ts` · `items/useItemManager.ts` · `stats/useStatManager.ts` | 11.2 · 9.5 · 8.6 | TICKET-POL-05's run | 3 commits each, 0.22 · 0.19 · 0.17 density | ▲ **Accelerating — TICKET-POL-05**. **Three rows on one line because they are one finding**, in the shape UI-02's four-suite row records: a search box went into *fifteen* managers, and these three were already the densest of them, so the shared visit tipped them over. The visit itself is four lines each — `useSearch()`, a `filter`, two keys on the return — and **two of the three are the ones where it was not four lines**, which is the part worth watching: `useItemManager` gained `itemsEmptyMessage` (the Items page is the only section with *two* narrowings, so "empty" has four causes) and `useStatManager` gained the `(stat, index)` pairing that keeps reordering honest under a filter. `useCurveManager` is the plain case and is here on density alone — it was 0.22 before this ticket touched it. **What would earn a real tag**: MAT-04, ITEM-03 and RACE-05 all reshape a list these managers feed, so if any of them has to change *how* one filters rather than *what* it filters, the predicate wants extracting from the hook before the fourth caller, not after. Nothing to do now; the predicate is four lines and deliberately unshared, because a skill matches on its name and a constant on its value |
 | `src/client/components/config/races/RacesConfigPanel.test.tsx` · `archetypes/ArchetypesConfigPanel.test.tsx` · `rolls/RollsConfigPanel.test.tsx` · `items/ItemsConfigPanel.test.tsx` | 7.0 · 7.0 · 6.6 · 5.5 | TICKET-UI-02's run | 3 commits each, 218–326 added / 1–4 deleted, 0.11–0.14 density, 0 fan-in | ▲ **Accelerating — TICKET-UI-02**. **Four rows on one line because they are one finding**, not four: each got the *same* two-line visit — a `clickAction` helper and the call sites routed through it — because the actions they click moved behind a ⋮. The reading is the one `CharacterList.test.tsx` records one ticket earlier, generalised: **a panel suite picks up churn whenever a control it merely reaches through changes shape**, and there were fourteen such suites this time. That is the cost of a base-component adoption and it is the right cost; what would earn a real tag is a ticket that has to reshape their `createConfig` fixtures rather than re-point a click. Two of the four came out *better* than they went in — the reach is now by row name (`Actions for level 1 of Fur`) rather than by position (`edits[edits.length - 1]`), so a fixture reorder can no longer silently retarget an assertion. **The duplicated helper was paid off in the same ticket, at the review's insistence**: the first cut left each of fourteen suites owning a private copy of the same four-line `clickAction`, deferred against a trigger (*"if UI-03's combobox adoption visits these same four again"*). That was the third-caller rule applied to `rowActionItems.ts` in production code and waived for the test half of the identical change, so `config/shared/rowActions.fixtures.ts` now holds the one copy and the fourteen import it |
 | `src/client/components/config/items/ItemCard.tsx` | 5.0 | TICKET-UI-02's run | 3 commits, 155 added / 51 deleted, 0.10 density, 3 fan-in | ▲ **Accelerating — TICKET-UI-02**. The only *source* file of the eighteen touched to come back tagged, and it is here because ITEM-01 and INV-05 both reshaped it recently — this ticket's own visit **deleted more than it added** (a nine-line button pair became a seven-line menu, and the `Button` import went with it). A row recording a file getting smaller is worth keeping precisely because the tag does not distinguish: **churn is churn, and the direction is the reader's job to check.** Nothing to do; if it appears again with lines *added*, that is the signal |

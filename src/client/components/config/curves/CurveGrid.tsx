@@ -25,13 +25,12 @@ import { ErrorChip } from '../../ui/ErrorChip/ErrorChip';
 import { Input } from '../../ui/Input/Input';
 import { Text } from '../../ui/Text/Text';
 import {
-  cellInputStyles,
   cellStyles,
   headerCellStyles,
-  keyCellStyles,
-  overriddenCellInputStyles,
+  scrollContainerStyles,
   tableStyles,
-} from './CurveGrid.style';
+} from '../shared/configTable.style';
+import { cellInputStyles, keyCellStyles, overriddenCellInputStyles } from './CurveGrid.style';
 
 interface CurveGridProps {
   curve: Curve;
@@ -54,7 +53,7 @@ export function CurveGrid({
   onDeleteColumn,
 }: CurveGridProps) {
   return (
-    <div className="overflow-x-auto">
+    <div className={scrollContainerStyles}>
       <table className={tableStyles}>
         <thead>
           <tr>
