@@ -10,6 +10,10 @@
  * pulling something out — and `fallow`'s clone detector missed all six because each copy is shorter
  * than its window, which is why the rule is a rule rather than a thing a tool catches.
  *
+ * **Five since TICKET-ROLL-09.** `RollsSection` stopped needing a notice when it stopped having a
+ * control for anybody to be refused: nothing is missing from that card, so saying so would be an
+ * apology for a card that is complete.
+ *
  * **Why it says anything at all.** An absent control is the right answer (v3 Req 42.7, 49.10) and a
  * silent gap is not: *there is no control here* has to read as a rule of the table rather than as
  * something that failed to render. `PurseSection` set that precedent at TICKET-DM-02, one card over.

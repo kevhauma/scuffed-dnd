@@ -1,9 +1,12 @@
 /**
  * Everything the session roster reads and does (TICKET-DM-04, v3 Req 49.8, 49.9)
  *
- * `useSessionsManager`'s counterpart one level down: it composes rather than does. Four reads keyed on
- * the open row — the Members, the characters, the Snapshot and the table's rolls — plus the live feed
- * that keeps the first two current, and the pure `toRosterView` that turns them into rows.
+ * `useSessionsManager`'s counterpart one level down: it composes rather than does. Three reads keyed on
+ * the open row — the Members, the characters and the Snapshot — plus the live feed that keeps the
+ * first two current, and the pure `toRosterView` that turns them into rows.
+ *
+ * **The fourth read was the table's roll log, and TICKET-ROLL-09 took it away with the resolver.**
+ * Dice are thrown on the table now, so there is no roll for a roster to list.
  *
  * **This hook replaced two.** `useSessionMembers` and `useSessionCharacters` are still the reads, but
  * a surface that answers *who is here* and *what are their numbers* in one list needs them together,
@@ -29,7 +32,7 @@
  */
 
 import { useCallback, useMemo } from 'react';
-import type { CharacterAdjustment, SessionMemberSummary, SessionRoll } from '#shared/types/api';
+import type { CharacterAdjustment, SessionMemberSummary } from '#shared/types/api';
 import { MEMBER_ROLE } from '#shared/types/api';
 import { useAuth } from '../../auth/useAuth';
 import type { AdjustmentVocabulary } from '../../play/dm/adjustmentVocabulary';
@@ -40,8 +43,6 @@ import type { RosterGroup } from './rosterView';
 import { toRosterView } from './rosterView';
 import type { RosterReads } from './useCoalescedReads';
 import { adjustmentsFor, useRosterFeed } from './useRosterFeed';
-import type { RollNames } from './useSessionRollLog';
-import { useSessionRollLog } from './useSessionRollLog';
 import { useSessionSnapshot } from './useSessionSnapshot';
 
 /** What the roster surface needs */
@@ -54,17 +55,6 @@ export interface SessionRosterState {
   isDm: boolean;
   /** How this ruleset spells what an adjustment names — the rows' quick actions read it */
   words: AdjustmentVocabulary;
-  /** Every roll at this table, newest first (v3 Req 41.6) */
-  rolls: SessionRoll[];
-  /**
-   * True while the **roll log's own** first read is in flight
-   *
-   * Separate from {@link SessionRosterState.isPending} because the other three reads settle
-   * independently of this one, and in the window where they are done and this is not, the log would
-   * otherwise render *"No rolls at this table yet"* — a confident wrong answer on the one surface
-   * whose whole discipline is never to give one.
-   */
-  areRollsPending: boolean;
   /** True while any of the roster's reads is still on its first pass */
   isPending: boolean;
   /** True while a membership write is on the wire */
@@ -139,7 +129,7 @@ export function useSessionRoster(sessionId: string | null): SessionRosterState {
   const memberRows = members.members;
   const snapshot = rules.snapshot;
 
-  /** How this table spells an Account, for a live adjustment's `by` and a live roll's `rolledBy` */
+  /** How this table spells an Account, for a live adjustment's `by` */
   const nameOfAccount = useCallback(
     (id: string | null) => {
       if (id === null) return null;
@@ -187,19 +177,6 @@ export function useSessionRoster(sessionId: string | null): SessionRosterState {
    */
   const seated = feed.members;
 
-  /** …and a character, which only the listing can answer once a roll's own sheet is not open */
-  const rollNames: RollNames = {
-    character: (characterId: string) => {
-      const document = held.find((one) => one.id === characterId);
-
-      // The wording `listRolls` uses for the same case, so a fetched row and a live one read alike
-      return document?.character.name ?? 'A departed character';
-    },
-    account: nameOfAccount,
-  };
-
-  const log = useSessionRollLog(sessionId, rollNames);
-
   const groups = useMemo(
     () => toRosterView(seated, held, snapshot, accountId),
     [seated, held, snapshot, accountId]
@@ -217,8 +194,6 @@ export function useSessionRoster(sessionId: string | null): SessionRosterState {
     accountId,
     isDm,
     words,
-    rolls: log.rolls,
-    areRollsPending: log.isPending,
     // Any first read still running: a roster missing its rules would draw names with blank columns,
     // which reads as *these characters have no points* rather than as *still loading*
     isPending: members.isPending || characters.isPending || rules.isPending,

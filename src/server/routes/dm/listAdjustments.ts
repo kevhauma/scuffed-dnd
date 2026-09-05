@@ -7,10 +7,10 @@
  *
  * **`requireCharacterWriter`, not the DM guard**: the owner is the person this exists for, and the
  * DM reads the same list on the sheet they are adjusting. It is deliberately *not* readable by every
- * Member — the roll log is the table's shared record (TICKET-ROLL-07), and someone else's experience
- * is not.
+ * Member: what a table shares out loud is one thing and somebody else's experience is another.
  *
- * **A projection of the Event log, like `listRolls`.** Nothing is stored twice; `DM_ACTION`'s values
+ * **A projection of the Event log rather than a table of its own.** Nothing is stored twice;
+ * `DM_ACTION`'s values
  * are the `type` column's, so the query is *these kinds of event, about this character*. The
  * Account's name is resolved at read time so a rename does not leave the history calling somebody by
  * a name they no longer have.
@@ -38,9 +38,9 @@ import { characterIdFrom } from '../characters/characterPayloads';
 /**
  * How much of the history one read answers
  *
- * `listRolls`' ceiling and its reasoning: a sheet's history is unbounded and a panel of it is not,
- * and LIVE-03 is the ticket that gives a client a cursor. Narrowed to this character **in the
- * query**, so the cap cannot silently drop somebody's own adjustments on a busy table.
+ * A sheet's history is unbounded and a panel of it is not, and LIVE-03 is the ticket that gives a
+ * client a cursor. Narrowed to this character **in the query**, so the cap cannot silently drop
+ * somebody's own adjustments on a busy table.
  */
 const LOG_LIMIT = 50;
 

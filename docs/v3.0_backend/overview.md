@@ -123,8 +123,19 @@ are the server's own model, and they are what the server joins on.
 are the **Kernel**, and both sides import them. A rule is written once.
 
 The server re-derives everything it needs and trusts no derived value in a request body. The client
-keeps calculating for display, and treats its own answer as a prediction. Dice are rolled on the
-server. This is v3 Req 45, and it is the reason D1 chose one repo.
+keeps calculating for display, and treats its own answer as a prediction. This is v3 Req 45, and it
+is the reason D1 chose one repo.
+
+> **Amended by TICKET-ROLL-09 (2026-09-05).** This paragraph ended *"Dice are rolled on the server"*,
+> which was v3 Req 45.2 and is now struck. It was a good rule for a good reason: a client-rolled die
+> is a die the table cannot verify, so the one participant nobody has to trust should throw it.
+> **What changed is the die, not the argument.** Nobody rolls in the app at all now
+> ([v4.1 D2](../v4.1_feedback/overview.md#d2--dice-are-physical-and-the-roll-resolution-stack-leaves-the-app)):
+> the sheet derives *which dice and how many* and a Player picks up real ones, which everybody at the
+> table can see land. Verification moved out of the software and into the room.
+>
+> The rest of D5 is untouched and is the half that mattered: the server still re-derives every number
+> and still refuses a derived value in a request body.
 
 See **D14** for the tree this lands in and the boundary that enforces it.
 

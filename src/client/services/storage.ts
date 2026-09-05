@@ -25,7 +25,7 @@ import { type Configuration, SUPPORTED_SCHEMA_VERSION } from '#shared/types/conf
 
 // LocalStorage keys. There is no UI-state key (CR-39): `dnd_builder_ui_state` was defined and
 // cleared here while nothing ever wrote it — `useUIStore` is entirely in-memory. Persisting any of
-// it (surviving roll history, say) is a ticket that adds the key back beside the code that writes
+// it (a remembered sheet tab, say) is a ticket that adds the key back beside the code that writes
 // it, not a reservation left lying here for the next reader to chase.
 const STORAGE_KEYS = {
   CONFIG: 'dnd_builder_config',

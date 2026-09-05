@@ -6,7 +6,6 @@
 
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ValidationReport } from '#shared/engine/validator';
-import type { RollResult } from './uiStore';
 import { useUIStore } from './uiStore';
 
 describe('UIStore', () => {
@@ -16,7 +15,6 @@ describe('UIStore', () => {
       mode: 'config',
       dialogs: {},
       validationReport: null,
-      rollHistory: [],
     });
   });
 
@@ -152,112 +150,6 @@ describe('UIStore', () => {
       useUIStore.getState().clearValidationReport();
 
       expect(useUIStore.getState().validationReport).toBeNull();
-    });
-  });
-
-  describe('Roll History', () => {
-    const createRollResult = (overrides?: Partial<RollResult>): RollResult => ({
-      id: 'roll-1',
-      characterId: 'char-1',
-      characterName: 'Test Character',
-      rollId: 'mel-id',
-      rollName: 'Melee',
-      // The reshaped result (TICKET-ROLL-06): a die is identified by **size**, and the character's
-      // number went into the pool as `input` rather than being added after it as a bonus
-      input: 27,
-      dice: [
-        { size: 20, rolls: [15], total: 15 },
-        { size: 12, rolls: [], total: 0 },
-        { size: 6, rolls: [3], total: 3 },
-      ],
-      diceTotal: 18,
-      flat: 1,
-      total: 19,
-      notation: '1D20 + 0D12 + 1D6 + 1',
-      timestamp: '2024-01-01T00:00:00.000Z',
-      ...overrides,
-    });
-
-    it('should initialize with empty roll history', () => {
-      expect(useUIStore.getState().rollHistory).toEqual([]);
-    });
-
-    describe('addRollResult', () => {
-      it('should add roll result to history', () => {
-        const roll = createRollResult();
-        useUIStore.getState().addRollResult(roll);
-
-        expect(useUIStore.getState().rollHistory).toHaveLength(1);
-        expect(useUIStore.getState().rollHistory[0]).toEqual(roll);
-      });
-
-      it('should add new rolls to the beginning of history', () => {
-        const roll1 = createRollResult({ id: 'roll-1' });
-        const roll2 = createRollResult({ id: 'roll-2' });
-
-        useUIStore.getState().addRollResult(roll1);
-        useUIStore.getState().addRollResult(roll2);
-
-        expect(useUIStore.getState().rollHistory[0]).toEqual(roll2);
-        expect(useUIStore.getState().rollHistory[1]).toEqual(roll1);
-      });
-    });
-
-    describe('clearRollHistory', () => {
-      it('should clear all roll history when no character ID is given', () => {
-        const roll = createRollResult();
-        useUIStore.getState().addRollResult(roll);
-        useUIStore.getState().clearRollHistory();
-
-        expect(useUIStore.getState().rollHistory).toEqual([]);
-      });
-
-      it('should clear only that character when one is named (CR-06)', () => {
-        const mine = createRollResult({ id: 'roll-1', characterId: 'char-1' });
-        const theirs = createRollResult({ id: 'roll-2', characterId: 'char-2' });
-        useUIStore.getState().addRollResult(mine);
-        useUIStore.getState().addRollResult(theirs);
-
-        useUIStore.getState().clearRollHistory('char-1');
-
-        expect(useUIStore.getState().rollHistory).toEqual([theirs]);
-      });
-    });
-
-    describe('getRollHistory', () => {
-      it('should return all rolls when no character ID provided', () => {
-        const roll1 = createRollResult({ id: 'roll-1', characterId: 'char-1' });
-        const roll2 = createRollResult({ id: 'roll-2', characterId: 'char-2' });
-
-        useUIStore.getState().addRollResult(roll1);
-        useUIStore.getState().addRollResult(roll2);
-
-        const history = useUIStore.getState().getRollHistory();
-        expect(history).toHaveLength(2);
-      });
-
-      it('should filter rolls by character ID', () => {
-        const roll1 = createRollResult({ id: 'roll-1', characterId: 'char-1' });
-        const roll2 = createRollResult({ id: 'roll-2', characterId: 'char-2' });
-        const roll3 = createRollResult({ id: 'roll-3', characterId: 'char-1' });
-
-        useUIStore.getState().addRollResult(roll1);
-        useUIStore.getState().addRollResult(roll2);
-        useUIStore.getState().addRollResult(roll3);
-
-        const history = useUIStore.getState().getRollHistory('char-1');
-        expect(history).toHaveLength(2);
-        expect(history[0].id).toBe('roll-3');
-        expect(history[1].id).toBe('roll-1');
-      });
-
-      it('should return empty array for character with no rolls', () => {
-        const roll = createRollResult({ characterId: 'char-1' });
-        useUIStore.getState().addRollResult(roll);
-
-        const history = useUIStore.getState().getRollHistory('char-2');
-        expect(history).toEqual([]);
-      });
     });
   });
 });

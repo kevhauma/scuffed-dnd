@@ -71,8 +71,14 @@ function publish(row: EventRow, rooms: SocketRooms): void {
 /**
  * Append one Event and tell its table about it
  *
- * The **only** path from `src/server/` to a row in `event`. A caller with something else to write
- * passes the repository call that writes both; a caller with nothing else passes {@link eventAlone}.
+ * The **only** path from `src/server/` to a row in `event`. Every caller passes the repository call
+ * that writes the Event beside whatever else the act changed.
+ *
+ * **There used to be a caller with nothing else to write**, and `eventAlone` existed for it: a roll
+ * changed no stored state, so it appended an Event and only an Event. TICKET-ROLL-09 deleted that
+ * route and the helper with it, rather than leaving an export whose one consumer had gone. If a
+ * second Event-only act ever appears, `(append) => { const row = append(); return { event: row,
+ * written: row }; }` is the whole of what it needs.
  *
  * @param input The Event to append — `seq` is the log's to assign, not the caller's
  * @param write What actually writes it, inside whatever transaction the rest of the fact needs
@@ -107,20 +113,3 @@ export function recordEvent<T>(
 
   return recorded;
 }
-
-/**
- * The write for a caller with nothing else to record — a roll, which changes no stored state
- *
- * Calling the appender **bare** is what takes `appendEvent`'s own `immediate` transaction, since
- * there is no caller's to join. One line, but it is a named one so that a route reads
- * `recordEvent(input, eventAlone)` — *this Event and nothing else* — rather than an inline closure
- * whose shape a reader has to work out.
- *
- * @param append The bound appender
- * @returns The Event row, as both halves of the answer
- */
-export const eventAlone: EventfulWrite<EventRow> = (append) => {
-  const row = append();
-
-  return { event: row, written: row };
-};

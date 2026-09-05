@@ -153,74 +153,21 @@ export function appendEventWithin(tx: EventWriter, input: NewEvent): EventRow {
 }
 
 /**
- * The events of one kind in a session, newest first (TICKET-ROLL-07)
- *
- * **The first read of this table, and it is deliberately keyed the way LIVE-03's replay will be**:
- * `(session_id, seq)` is the unique index the schema already carries, so filtering by session and
- * ordering by `seq` costs nothing extra and adds no schema to that ticket. `type` narrows it in
- * memory-cheap fashion after that — a session has one kind of event in quantity and the index is
- * doing the work that matters.
- *
- * **Newest first and capped**, unlike {@link eventsSince}: this answers *what has been happening*
- * for a person reading a log, where the top of the list is what they want; that one answers *what
- * have I missed*, where the order has to be forward and nothing may be dropped.
- *
- * **The actor narrows it *before* the cap**, which the review found mattering: capping at the
- * table's hundred most recent and letting the caller filter afterwards is how one Player's events
- * fall out of their own view on a busy session, with nothing saying they were dropped. `null` asks
- * for the table's.
- *
- * It is `actor_account_id` rather than anything inside the payload because the column is queryable
- * and the JSON is not (D4).
- *
- * @param sessionId Which session
- * @param type Which kind of event
- * @param actorAccountId Whose, or `null` for everybody's
- * @param limit How many at most
- * @param database The connection; defaults to the process's
- * @returns The events, newest first
- */
-export function latestEventsOfType(
-  sessionId: string,
-  type: string,
-  actorAccountId: string | null,
-  limit: number,
-  database: Database = getDatabase()
-): EventRow[] {
-  return database.db
-    .select()
-    .from(event)
-    .where(
-      and(
-        eq(event.sessionId, sessionId),
-        eq(event.type, type),
-        // One function rather than two that differ by a line: `fallow` measured the pair as an
-        // eleven-line clone, and they differ in *data* rather than in behaviour — the case the
-        // conventions say to share
-        ...(actorAccountId === null ? [] : [eq(event.actorAccountId, actorAccountId)])
-      )
-    )
-    .orderBy(desc(event.seq))
-    .limit(limit)
-    .all();
-}
-
-/**
  * The events of any of several kinds that name one character, newest first (TICKET-DM-01)
  *
  * What a Player's own adjustment history is read from (v3 Req 42.7), and the DM's view of the same
  * sheet.
  *
- * ## Why this narrows on the payload, when `latestEventsOfType` deliberately does not
+ * ## Why this narrows on the payload rather than on a column
  *
- * That function's docblock states the rule — *`actor_account_id` rather than anything inside the
- * payload, because the column is queryable and the JSON is not* — and this is the case that rule
- * cannot serve. There is no `character_id` column: an Event belongs to a **session**, and which
- * character it moved is a field of `PlayerActionEvent`. The alternative was to cap at the table's
- * hundred most recent adjustments and filter in the handler, which is precisely the bug the
- * `listRolls` review found — on a busy table one character's history falls out of their own view
- * with nothing saying it was dropped. So the narrowing happens **before** the cap, and the only
- * place it can happen before the cap is in the query.
+ * A column is queryable and the JSON is not (D4), so a log read narrows on one wherever it can —
+ * and this is the case that cannot. There is no `character_id` column: an Event belongs to a
+ * **session**, and which character it moved is a field of `PlayerActionEvent`. The alternative was
+ * to cap at the table's hundred most recent adjustments and filter in the handler, which is
+ * precisely the bug TICKET-ROLL-07's review found in the roll log this pattern replaced — on a busy
+ * table one character's history falls out of their own view with nothing saying it was dropped. So
+ * the narrowing happens **before** the cap, and the only place it can happen before the cap is in
+ * the query.
  *
  * `json_extract` is SQLite's own, compiled into `better-sqlite3`, and it reads the same JSON text
  * `JSON.parse` does at the other end. This is not the start of a normalised event schema — nothing

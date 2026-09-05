@@ -241,8 +241,8 @@ describe('the connection', () => {
     connection.subscribe('session-1');
     connection.unsubscribe('session-1');
 
-    // The character feed and the roll log are both on one sheet: the second unmounting must not
-    // take the first one's feed with it
+    // Two readers of one room — a sheet's character feed and the roster's member list are the pair
+    // today: the second unmounting must not take the first one's feed with it
     const whileHeld = framesOf(socket);
 
     expect(whileHeld).toHaveLength(1);

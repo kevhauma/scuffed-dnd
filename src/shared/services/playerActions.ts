@@ -935,6 +935,15 @@ function spendsFor(
 
     if (typeof pool === 'string') return pool;
 
+    // A price, never a signed adjustment. The gate refuses a negative on import and the form drops
+    // one on save, but neither covers a document that reached storage another way — and with the
+    // clamp gone (this ticket) a `-50` would *raise* the pool past its maximum with nothing left to
+    // cap it, against Requirement 14.3. Refused here so the rule holds wherever the document came
+    // from, rather than only at the doors (SPL-04 review, which reproduced the overshoot).
+    if (cost.amount < 0) {
+      return `${pool.name} is priced at ${cost.amount}, which would raise the pool rather than spend it.`;
+    }
+
     const running = byPool.get(resourceStatId);
 
     if (running) {

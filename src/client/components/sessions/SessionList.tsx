@@ -23,7 +23,6 @@ import { Card } from '../ui/Card/Card';
 import { Text } from '../ui/Text/Text';
 import { AddressedInvitePanel } from './AddressedInvitePanel';
 import { InviteCodePanel } from './InviteCodePanel';
-import { RosterRollLog } from './roster/RosterRollLog';
 import { SessionRoster } from './roster/SessionRoster';
 import type { SessionRosterState } from './roster/useSessionRoster';
 import {
@@ -131,11 +130,6 @@ function SessionRow({
             onRemove={onRemoveMember}
             onTransfer={onTransferDm}
           />
-
-          {/* Below the roster and above the invitations: *who is here* is what a table is, *what
-              they have been throwing* is what they are doing, and the invitations are for people
-              who are not here yet */}
-          <RosterRollLog rolls={roster.rolls} isPending={roster.areRollsPending} />
 
           {isDm && (
             <>

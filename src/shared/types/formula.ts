@@ -205,48 +205,13 @@ export interface FormulaValidationResult {
   namespacedReferences: NamespacedReference[]; // Dotted references (`stats.speed`) referenced in formula
 }
 
-/**
- * What one rung of a dice ladder rolled (Concept 07)
+/*
+ * `DieRollResult` and `RollOutcome` stood here until TICKET-ROLL-09.
  *
- * Keyed by `size` rather than by a die-type name, which is the ladder's whole point: a d100 is
- * data. It replaced a six-name union (`'d4' | … | 'd20'`) in TICKET-ROLL-06, with `DiceConfig`.
- *
- * Lives here rather than beside `decomposeValue` because `RollOutcome` carries it and `types/`
- * cannot import from `engine/`.
+ * They described what a die *did*, which is a question the app stopped asking when rolling became a
+ * physical act at the table
+ * ([D2](../../../docs/v4.1_feedback/overview.md#d2--dice-are-physical-and-the-roll-resolution-stack-leaves-the-app)).
+ * What a roll *asks for* is still derived and still typed — `LadderDecomposition` and `DieCount` in
+ * `engine/dice/diceLadder.ts`, which live beside the walk that produces them because nothing
+ * persists or transmits them.
  */
-export interface DieRollResult {
-  size: number;
-  /** Every individual die, so a Player can see the roll rather than only its sum */
-  rolls: number[];
-  total: number;
-}
-
-/**
- * One roll of a roll definition, spelled out (Concept 08, TICKET-ROLL-06)
- *
- * **The only dice-result shape in the app** — `useUIStore`'s `RollResult` extends it and adds who
- * rolled it. Don't reintroduce a second one.
- *
- * It carries the whole chain, because the point of the ladder is that the chain is visible: the
- * number the input evaluated to, the pool that number decomposed into, what each rung actually
- * rolled, and the flat the ladder could not fill a die with. `total` is `diceTotal + flat`, and
- * `notation` is the same string the button showed — kept on the result rather than re-derived, so
- * a history entry cannot drift from the roll it records.
- */
-export interface RollOutcome {
-  rollId: string;
-  rollName: string;
-  /** What the definition's input evaluated to — the number fed to the ladder */
-  input: number;
-  /** One entry per rung, in ladder order; a rung with no dice is still here */
-  dice: DieRollResult[];
-  /** Sum of every die */
-  diceTotal: number;
-  /** What no die could take (Concept 07's remainder) */
-  flat: number;
-  /** `diceTotal + flat` */
-  total: number;
-  /** The pool as the sheet showed it — `1D20 + 1D12 + 1D6 + 1` */
-  notation: string;
-  timestamp: string;
-}

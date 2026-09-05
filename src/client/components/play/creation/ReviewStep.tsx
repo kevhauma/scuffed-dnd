@@ -128,7 +128,7 @@ export function ReviewStep({
               Roll Inputs
             </Text>
             {/* The number each roll feeds its ladder (TICKET-ROLL-06) — the pool itself belongs on
-                the sheet, where the Player can actually roll it */}
+                the sheet, where the Player reads which dice to pick up */}
             {(config.rollDefinitions ?? []).map((roll) => (
               <SummaryRow
                 key={roll.id}

@@ -1212,8 +1212,8 @@ describe('what a DM adjustment records', () => {
 
       await adjust(DM_ACTION.AWARD_EXPERIENCE, row.id, { amount: 10 }, dm);
 
-      // A Member of the table, and still not this sheet's reader — the roll log is the table's
-      // shared record, somebody's experience is not
+      // A Member of the table, and still not this sheet's reader: what a table shares out loud is
+      // one thing and somebody's experience is another
       expect((await history(row.id, other)).status).toBe(404);
     }));
 

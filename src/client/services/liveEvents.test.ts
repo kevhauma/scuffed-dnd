@@ -32,7 +32,7 @@ import {
   setResourceValue,
 } from '#shared/services/playerActions';
 import type { PlayerActionEvent, SheetAction } from '#shared/types/api';
-import { DM_ACTION, PLAYER_ACTION, ROLL_EVENT, SESSION_EVENT } from '#shared/types/api';
+import { DM_ACTION, PLAYER_ACTION, SESSION_EVENT } from '#shared/types/api';
 import type { Character } from '#shared/types/character';
 import type { Configuration } from '#shared/types/config';
 import type { LiveEvent } from '#shared/types/liveSocket';
@@ -393,14 +393,18 @@ describe('an Event about something else', () => {
     expect(outcome.effect).toBe(EVENT_EFFECT.ELSEWHERE);
   });
 
-  it('leaves the sheet alone for a roll, which stores nothing', () => {
-    const event = anEvent(ROLL_EVENT, { characterId: 'character-1', outcome: {} });
+  it('leaves the sheet alone for a retired Event type an old log still holds (TICKET-ROLL-09)', () => {
+    // `roll` is a type this build can no longer write and can still be *handed*: TICKET-LIVE-03
+    // replays what a reconnecting client missed, so a database that ever held roll history will
+    // deliver these. Falling through to `stale` would cost a coalesced re-read per historical roll
+    // — which is why the branch survived the resolver rather than going with it
+    const event = anEvent('roll', { characterId: 'character-1', outcome: {} });
 
     const character = aCharacter();
     const outcome = applyEventToCharacter(character, event);
 
-    // Its own character, and still `elsewhere` — the roll log listens for these, and a refetch per
-    // roll would be a request every time anybody at the table throws dice
+    // Its own character, and still `elsewhere`: the roll stored nothing when it was written and
+    // stores nothing now
     expect(outcome.effect).toBe(EVENT_EFFECT.ELSEWHERE);
   });
 

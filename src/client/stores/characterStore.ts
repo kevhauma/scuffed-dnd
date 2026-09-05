@@ -150,8 +150,12 @@ export interface CharacterState {
    * Which table {@link CharacterState.tableCharacter} plays at (TICKET-ROLL-07)
    *
    * **Deleted in PLY-01 and back with a reader**, which is the honest order: it was written and read
-   * by nothing, so it went; the roll log is session-scoped — `GET /api/sessions/:id/rolls` — and the
-   * sheet has no other way to know which session to ask.
+   * by nothing, so it went. The reader that brought it back was the session-scoped roll log, which
+   * TICKET-ROLL-09 deleted — but the field stayed, because by then it had others:
+   * `LiveStatusNotice` needs the session to say whether this table's feed is live, and
+   * `useTableCharacterFeed` needs it to know which room's Events are this sheet's. **Check those
+   * before concluding it is orphaned again**; the original justification is gone and this is the
+   * one that replaced it.
    */
   tableSessionId: string | null;
   /**

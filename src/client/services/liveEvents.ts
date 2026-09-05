@@ -39,6 +39,10 @@
  * every open roster at the table on every join and every leave. Nobody would see a bug; the table
  * would just get slower the more people arrived.
  *
+ * That named type was `roll`, and TICKET-ROLL-09 deleted the resolver that wrote it — but **not** its
+ * answer here: see {@link RETIRED_EVENT_TYPES} for why a build that can no longer write a kind of
+ * Event still has to be able to read one.
+ *
  * So {@link SESSION_EVENT_EFFECT} is exhaustive over `SessionEvent`, for the reason {@link PATCH_FOR}
  * is exhaustive over `SheetAction`: a fifth thing that can happen to a table is a compile error
  * naming it here, asked of its author while they are writing it. The four membership values are
@@ -59,7 +63,7 @@
  */
 
 import type { PlayerActionEvent, SessionEvent, SheetAction } from '#shared/types/api';
-import { DM_ACTION, PLAYER_ACTION, ROLL_EVENT, SESSION_EVENT } from '#shared/types/api';
+import { DM_ACTION, PLAYER_ACTION, SESSION_EVENT } from '#shared/types/api';
 import type { Character } from '#shared/types/character';
 import type { LiveEvent } from '#shared/types/liveSocket';
 
@@ -124,7 +128,7 @@ const PATCH_FOR: Record<SheetAction, EventPatch | null> = {
 export const EVENT_EFFECT = {
   /** It was about this sheet, and the sheet now holds what it says */
   APPLIED: 'applied',
-  /** It was not about this sheet — somebody else's character, or a roll, which stores nothing */
+  /** It was not about this sheet — somebody else's character, or a type nothing stores any more */
   ELSEWHERE: 'elsewhere',
   /** It was about this sheet and only a re-read can say what the sheet now is */
   STALE: 'stale',
@@ -204,6 +208,27 @@ const SESSION_EVENT_EFFECT: Record<SessionEvent, LiveEventEffect> = {
   [SESSION_EVENT.DM_TRANSFERRED]: EVENT_EFFECT.ELSEWHERE,
 };
 
+/**
+ * Event types this build no longer writes, kept answerable because old logs still hold them
+ *
+ * `roll` is the whole list, and TICKET-ROLL-09 is why it exists. Deleting the branch that named it
+ * would have looked like removing dead code and would instead have been a permanent tax: an
+ * `event.type` the tables below do not know falls through to `stale`, and TICKET-LIVE-03 **replays
+ * missed Events on reconnect**, so every reconnect against a database that ever held roll history
+ * would answer *ask again* once per historical roll and spend a coalesced re-read on each. That is
+ * exactly the cost LIVE-04's exhaustive table exists to prevent, arriving through the back door.
+ *
+ * **The exhaustive `Record<SheetAction, …>` does not cover this**, which is the reason a named
+ * constant is needed rather than a comment: `ROLL_EVENT` was never in {@link PATCH_FOR} — it was a
+ * hand-written branch beside it — so removing it is a compile error nowhere and no test would have
+ * caught the regression.
+ *
+ * `event.type` is free `TEXT` in the database (D4), not a shape, so the stored rows need no
+ * migration: they simply stop being written and stay readable. A future retirement joins this list
+ * rather than deleting its branch.
+ */
+const RETIRED_EVENT_TYPES = ['roll'] as const;
+
 /** A payload that looks like the sheet action it claims to be */
 function actionPayloadOf(event: LiveEvent): PlayerActionEvent | null {
   const payload = event.payload as Partial<PlayerActionEvent> | null;
@@ -223,12 +248,14 @@ function actionPayloadOf(event: LiveEvent): PlayerActionEvent | null {
 export function applyEventToCharacter(character: Character, event: LiveEvent): LiveEventOutcome {
   const isSheetAction = Object.hasOwn(PATCH_FOR, event.type);
 
-  // A roll stores nothing, and the five things that happen to a *table* are answered by name. Only
-  // a Snapshot refresh among them is about this sheet; the rest cost a reader nothing, which is what
-  // keeps the feed from refetching a character every time somebody throws dice or joins the game.
+  // A retired type stored nothing, and the five things that happen to a *table* are answered by
+  // name. Only a Snapshot refresh among them is about this sheet; the rest cost a reader nothing,
+  // which is what keeps the feed from refetching a character every time somebody joins the game.
   // Anything left is a type this build does not know how to read, and asking is the honest answer.
   if (!isSheetAction) {
-    if (event.type === ROLL_EVENT) return elsewhere;
+    const isRetired = RETIRED_EVENT_TYPES.some((retired) => retired === event.type);
+
+    if (isRetired) return elsewhere;
 
     const known = SESSION_EVENT_EFFECT[event.type as SessionEvent];
 

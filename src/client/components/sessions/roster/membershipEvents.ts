@@ -141,7 +141,9 @@ export function applyEventToMembers(
   members: SessionMemberSummary[],
   event: LiveEvent
 ): MemberListOutcome {
-  // Everything a Player or a DM does to a sheet, and every roll — none of it changes who is here.
+  // Everything a Player or a DM does to a sheet, and every retired type an old log still holds —
+  // none of it changes who is here. An allow-list rather than a deny-list, which is why a replayed
+  // `roll` from before TICKET-ROLL-09 still answers `elsewhere` without naming it.
   // Answered first and cheaply, because it is almost every Event a busy table produces.
   if (!MEMBERSHIP_EVENTS.has(event.type)) return elsewhere;
 

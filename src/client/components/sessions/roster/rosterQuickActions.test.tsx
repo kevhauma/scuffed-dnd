@@ -109,8 +109,6 @@ function rosterState(
     accountId: DM_ACCOUNT,
     isDm: true,
     words,
-    rolls: [],
-    areRollsPending: false,
     isPending: false,
     isBusy: false,
     error: null,

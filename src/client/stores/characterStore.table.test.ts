@@ -157,9 +157,10 @@ describe('opening a character that lives at a table', () => {
 
     expect(sessionId).toBe('session-1');
     expect(useCharacterStore.getState().tableCharacter?.id).toBe('character-1');
-    // Held, not just returned: the roll log is session-scoped, and the sheet has no other way to
-    // know which table to ask (TICKET-ROLL-07). It was deleted as dead in PLY-01 and came back with
-    // this reader — an assertion here is what stops it going a second time.
+    // Held, not just returned: the live feed is session-scoped, so `LiveStatusNotice` and
+    // `useTableCharacterFeed` both need to know which room this sheet's Events come from. It was
+    // deleted as dead in PLY-01, came back for the roll log, and outlived it (TICKET-ROLL-09) —
+    // an assertion here is what stops it going a third time.
     expect(useCharacterStore.getState().tableSessionId).toBe('session-1');
     // The browser's own roster is untouched, which is what makes the two homes two homes (D6)
     expect(useCharacterStore.getState().characters).toEqual([]);

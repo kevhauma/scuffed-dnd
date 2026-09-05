@@ -19,7 +19,9 @@ It serves two personas, and the whole app is split along that line:
   define the ruleset: which skills exist, how stats like health are calculated, what items and
   materials there are, which races give which bonuses, how the currency works.
 - **The Player** works in **Play mode**. They create a character *on* that ruleset, allocate
-  skill points, equip items, track their current health/mana, and roll dice for combat skills.
+  skill points, equip items, track their current health/mana, and read off which dice each of their
+  rolls asks for. **The app never throws a die** (TICKET-ROLL-09): it derives the pool — `Melee 1D20
+  + 1D12 + 1D6 + 1` — and the Player picks up real dice at the table.
 
 ### The problem it solves
 
@@ -71,7 +73,7 @@ code, docs, and tickets. Capitalised **User** and **Player** always mean the per
 | **Main Skill** | A foundational skill with a unique **3-letter code** (`STR`, `WIS`, …), a level, and a max level. The building block everything else references. |
 | **Stat** | A derived value (health, mana, speed) computed from main skills via a User-written **formula**, e.g. `10 + CON * 2`. Max is derived; the Player tracks the *current* value separately. |
 | **Speciality Skill** | A skill with a Player-allocated base level **plus** a formula bonus derived from main skills. Also keyed by a 3-letter code. |
-| **Combat Skill** | A rollable skill: a dice pool (`2d6 + 1d20`) plus a formula bonus. Also keyed by a 3-letter code. |
+| **Roll Definition** | A named line on the sheet with an `input` formula and a **dice ladder**. The number the formula produces is walked down the ladder — largest die first — into a pool the sheet shows as dice and a count (`1D20 + 1D12 + 1D6 + 1`). Raise a stat and the pool changes. It replaced the old **Combat Skill**, which hand-typed a dice pool and bolted a formula on as a flat bonus (TICKET-ROLL-06). Nothing in the app rolls it (TICKET-ROLL-09). |
 | **Formula** | A User-authored arithmetic expression referencing skill codes. Parsed and evaluated by our own formula engine — never `eval`. |
 | **Material / Material Level** | A substance (iron, mithril) with tiers; each tier carries skill bonuses/penalties and a monetary value. |
 | **Item / Equipment Slot** | An `Item` is a **template** — a shape, a slot type (helmet, main hand), a **per-skill bonus vector** and the free-text `shop` that sells it (TICKET-ITEM-01). It is no longer made of anything: TICKET-INV-05 retired its fused `materialId` / `materialLevel`. |
@@ -181,7 +183,8 @@ engine code never imports a store, a store never imports a component:
 ```
 shared/types/       Pure TypeScript type definitions. No runtime code. This is the "schema".
 shared/engine/      Pure functions: the formula parser/evaluator/validator, the derived-value
-                    calculators, dice rolling, config validation. No React, no storage.
+                    calculators, the dice ladder, config validation. No React, no storage —
+                    and no randomness, since nothing here rolls a die (TICKET-ROLL-09).
 shared/services/    Shape validation, import semantics, serialisation (importExport.ts).
                     No browser APIs — the server reuses this half verbatim.
 client/services/    LocalStorage persistence (storage.ts), Blob/File download and upload
@@ -454,10 +457,13 @@ carrying a user story, the as-is / to-be, and acceptance criteria.
 - **A missing control on a character sheet is usually a decision, not a bug.** Since TICKET-DM-05 the
   sheet's write handlers are **optional props**, and a hook on `useIsDungeonMaster` decides whether
   the reader gets them: a Player gets all of them on a local sheet and at a table, and the table's
-  **DM** gets none of the Player's own — their spend, pool, focus, Spellbook and roll requests all
+  **DM** gets none of the Player's own — their spend, pool, focus and Spellbook writes all
   meet a 404, because `requireCharacterPlayer` is the writer guard minus the DM. So *the Cast button
-  is missing* on a DM's view is the feature. The rule is **absent, not disabled**, and the number the
-  control sat beside is always still shown. Before hunting a render bug, check who the test or the
+  is missing* on a DM's view is the feature. (The Rolls section was a sixth such surface and is not
+  one any more: TICKET-ROLL-09 removed its button for **everybody**, so a Player and a DM see the
+  identical card — an absent control that is not a permission question.) The rule is **absent, not
+  disabled**, and the number the control sat beside is always still shown. Before hunting a render
+  bug, check who the test or the
   browser session is signed in as and who owns the open character.
 - **A route handler that so much as writes the word `sessionId` must call a resource guard.**
   `src/server/routes/routeGuards.test.ts` is a text scan over every module containing
@@ -546,13 +552,14 @@ carrying a user story, the as-is / to-be, and acceptance criteria.
 
 1. Set up per [section 3](#3-setting-up) and confirm the three checks pass.
 2. **Use the app as the User**: `yarn dev`, open Configuration mode, and build a tiny ruleset —
-   two main skills, one stat with a formula (`10 + STR * 2`), one combat skill with a dice pool,
-   an item template, a material with a tier bonus, a race.
+   two stats, one derived stat with a formula (`10 + STR * 2`), one dice ladder and a roll
+   definition that feeds it, an item template, a material with a tier bonus, a race.
 3. **Use the app as the Player**: switch to Play mode, run the character creation wizard, open
    the character sheet, **build** the template into something — pick an item, a material and its
    tier, optionally a gem and its tier — equip what came out of the Backpack, watch the numbers move,
-   roll the combat skill. (The Backpack is not a stored list: it is every build you are not wearing,
-   derived each render, so equipping takes a row out of it and unequipping puts it back.)
+   and watch the Rolls section's dice change with them. (The Backpack is not a stored list: it is
+   every build you are not wearing, derived each render, so equipping takes a row out of it and
+   unequipping puts it back.)
 4. Skim [requirements.md](docs/v1.0_foundation/requirements.md)'s glossary and headings — you
    now recognise everything in it from step 2–3.
 5. Read the three skill docs in `.claude/skills/` (conventions, data model, project map).

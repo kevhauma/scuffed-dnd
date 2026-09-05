@@ -1,18 +1,23 @@
 /**
  * The DM's view of a player's sheet is read-only (TICKET-DM-05)
  *
- * **A second file rather than more cases in `CharacterSheet.test.tsx`**, for `useRoller.table`'s
- * reason: that file mocks `useAuth` as signed out for every case in it, deliberately, because local
- * mode is what it is about. A DM only exists signed in and at a table, so the identity has to be the
- * file's rather than one case's.
+ * **A second file rather than more cases in `CharacterSheet.test.tsx`**: that file mocks `useAuth`
+ * as signed out for every case in it, deliberately, because local mode is what it is about. A DM
+ * only exists signed in and at a table, so the identity has to be the file's rather than one
+ * case's.
  *
  * The claim is one sentence: **a DM opening somebody else's sheet sees no control whose write the
  * server would refuse, and every number those controls used to sit beside.** `requireCharacterPlayer`
  * is `requireCharacterWriter` minus the DM, and until this ticket the sheet drew the Player's own
  * controls to a reader whose every press met a 404.
  *
- * The six surfaces are **enumerated** rather than spot-checked, which is criterion 1's own wording: a
- * seventh Player-only control added to the sheet without a row here is the way this regresses.
+ * The surfaces are **enumerated** rather than spot-checked, which is criterion 1's own wording: a
+ * further Player-only control added to the sheet without a row here is the way this regresses.
+ *
+ * **There were six, and TICKET-ROLL-09 leaves five.** The roll button is not a Player-only control
+ * any more; it is no control at all, for anybody. The block at the foot of this file asserts what
+ * replaced that row — that the two readers see the **same** section — because *neither has a button*
+ * would also be true of two sections that had lost the pool.
  *
  * **Validates: v3 Req 41.1, 42.7, 49.10; Requirements 21.1-21.5**
  */
@@ -54,9 +59,9 @@ import { CharacterSheet } from './CharacterSheet';
 /**
  * A ruleset with one of everything the six surfaces need
  *
- * A spendable stat, a resource pool, a skill to focus and spend on, a roll to throw and a spell to
- * cast — so every surface has something to draw and the absence of a control is a decision rather
- * than an empty list.
+ * A spendable stat, a resource pool, a skill to focus and spend on, a roll to show a pool for and a
+ * spell to cast — so every surface has something to draw and the absence of a control is a decision
+ * rather than an empty list.
  */
 function createConfig(): Configuration {
   return {
@@ -247,11 +252,6 @@ const SURFACES = [
     control: () => screen.queryByRole('button', { name: 'Cast' }),
     reading: () => screen.queryByText('Firebolt'),
   },
-  {
-    surface: 'a roll button',
-    control: () => screen.queryByRole('button', { name: /^Roll/ }),
-    reading: () => screen.queryByText('1D20 + 1D12 + 1D6 + 1'),
-  },
 ] as const;
 
 describe('the DM’s view of a player’s sheet', () => {
@@ -264,12 +264,11 @@ describe('the DM’s view of a player’s sheet', () => {
     const rules = createConfig();
     useConfigStore.setState({ config: rules, isLoaded: true });
 
-    // The adjustment log and the roll log both read the server as soon as a sheet is at a table;
-    // stubbed rather than left to reach `localhost` from a unit test
-    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      const body = url.includes('/rolls') ? { rolls: [] } : { adjustments: [] };
-      const payload = JSON.stringify(body);
+    // The adjustment log reads the server as soon as a sheet is at a table; stubbed rather than
+    // left to reach `localhost` from a unit test. It used to branch on a `/rolls` path too — that
+    // route is a 404 since TICKET-ROLL-09 and nothing on the sheet asks for it.
+    globalThis.fetch = vi.fn(async () => {
+      const payload = JSON.stringify({ adjustments: [] });
       const headers = { 'Content-Type': 'application/json' };
 
       return new Response(payload, { status: 200, headers });
@@ -314,18 +313,6 @@ describe('the DM’s view of a player’s sheet', () => {
       expect(refund).toBeNull();
     });
 
-    it('should draw no roll button, because the server refuses a DM’s roll', () => {
-      // `rollDice.ts` is `requireCharacterPlayer` too, so a live-looking roll button is the most
-      // misleading control on the page — it would produce a number somebody acts on
-      render(<CharacterSheet characterId="char1" />);
-
-      const button = screen.queryByRole('button', { name: /^Roll/ });
-      const notice = screen.getByText(/Only the Player rolls their own dice/);
-
-      expect(button).toBeNull();
-      expect(notice).toBeDefined();
-    });
-
     it('should keep the controls that are genuinely the DM’s', () => {
       // The point of the ticket is *which* controls go: the DM's own panel and the purse they hand
       // out stay, or this would be read-only in the unhelpful sense
@@ -367,6 +354,55 @@ describe('the DM’s view of a player’s sheet', () => {
 
       const found = control();
       expect(found).not.toBeNull();
+    });
+  });
+
+  /**
+   * The Rolls section, which stopped being one of the six surfaces (TICKET-ROLL-09)
+   *
+   * It was `a roll button` in {@link SURFACES} until the dice became physical, and the reasoning
+   * that put it there — *the server refuses a DM's roll, so drawing the button would offer a control
+   * that cannot work* — now applies to every reader, because there is no roll to make. So the claim
+   * inverts: rather than *the DM sees no button*, it is **the two readers see the same section**.
+   *
+   * Asserted as markup equality rather than as two absences. *Neither has a button* would still pass
+   * if one of them had lost the pool as well, and the pool is the thing the section exists for.
+   */
+  describe('the Rolls section, which is now the same for everybody', () => {
+    /** The Rolls card as it was rendered, markup and all */
+    function rollsSectionMarkup(): string {
+      const heading = screen.getByRole('heading', { name: 'Rolls' });
+      const card = heading.parentElement;
+
+      return card?.innerHTML ?? '';
+    }
+
+    it('should render identically for a Player and a DM', () => {
+      account.current = 'account-dm';
+      openAtTable('account-player');
+      const asDm = render(<CharacterSheet characterId="char1" />);
+      const dmMarkup = rollsSectionMarkup();
+      asDm.unmount();
+
+      account.current = 'account-player';
+      openAtTable('account-player');
+      render(<CharacterSheet characterId="char1" />);
+      const playerMarkup = rollsSectionMarkup();
+
+      expect(playerMarkup).toBe(dmMarkup);
+      // …and what they both see is the pool, so the equality is not two empty sections agreeing
+      expect(playerMarkup).toContain('1D20 + 1D12 + 1D6 + 1');
+    });
+
+    it('should offer neither of them a control', () => {
+      account.current = 'account-dm';
+      openAtTable('account-player');
+      render(<CharacterSheet characterId="char1" />);
+
+      const heading = screen.getByRole('heading', { name: 'Rolls' });
+      const buttons = heading.parentElement?.querySelectorAll('button');
+
+      expect(buttons).toHaveLength(0);
     });
   });
 });

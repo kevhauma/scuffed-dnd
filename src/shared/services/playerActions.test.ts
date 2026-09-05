@@ -876,6 +876,15 @@ describe('casting (TICKET-SPL-02, TICKET-SPL-04)', () => {
         effectTemplate: '',
         costs: [{ resourceStatId: 'stat-str', amount: 5 }],
       },
+      {
+        id: 'spell-inverted',
+        name: 'Siphon',
+        rangeTime: 'self',
+        effectTemplate: '',
+        // A shape the import gate and the form both refuse, kept here because a document can reach
+        // storage another way and the spend must hold wherever it came from
+        costs: [{ resourceStatId: 'stat-health', amount: -50 }],
+      },
     ],
   };
 
@@ -1041,6 +1050,19 @@ describe('casting (TICKET-SPL-02, TICKET-SPL-04)', () => {
 
     const refused = refusal(cast);
     expect(refused).toBe('This ruleset has no such spell.');
+  });
+
+  it('refuses a negative cost rather than raising the pool past its maximum', () => {
+    // Reproduced at the SPL-04 review before it was closed: with the per-pool clamp gone, a `-50`
+    // on a pool at 30 wrote **80** against a derived maximum of 30, and the Event log recorded a
+    // cast that raised a resource past its ceiling. The gate and the form each refuse one now; this
+    // is the third layer, because neither covers a document already in storage.
+    const cast = spendSpellCost(aCaster(), CASTING_RULES, 'spell-inverted');
+
+    const refused = refusal(cast);
+    expect(refused).toBe(
+      'Health is priced at -50, which would raise the pool rather than spend it.'
+    );
   });
 
   it('refuses a cost priced in a stat that is not a pool, in every resource action’s words', () => {

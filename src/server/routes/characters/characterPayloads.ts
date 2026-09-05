@@ -64,6 +64,12 @@ export function characterIdFrom(url: URL): string {
  * client copying a sheet back would send. `experience` is here even though it *is* stored player
  * state: a **fresh** character has none by definition (TICKET-RES-01), so a creation carrying it is
  * asking to start levelled up.
+ *
+ * **`rollResults` names something the engine no longer derives** and stays on the list anyway
+ * (TICKET-ROLL-09). This is a deny-list, so a retired name costs nothing to keep and refusing a
+ * stale client **by name** is a better answer than ignoring a field it believes is being honoured —
+ * which is the whole argument the paragraph below makes. Retiring a name from here means deleting a
+ * refusal, not deleting a computation.
  */
 const DERIVED_FIELDS = [
   'statValues',

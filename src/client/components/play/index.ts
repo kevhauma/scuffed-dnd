@@ -1,7 +1,10 @@
 /**
  * Play Mode Components
  *
- * Character list, creation wizard, character sheet, inventory, and combat rolling.
+ * Character list, creation wizard, character sheet, and inventory.
+ *
+ * **No rolling** since TICKET-ROLL-09: the sheet shows the dice a roll asks for and the table
+ * throws them. `sheet/RollsSection` displays that pool; nothing here resolves one.
  */
 
 export * from './characters/CharacterCard';
@@ -39,10 +42,6 @@ export * from './passives/PassiveRow';
 export * from './passives/PassivesPanel';
 export * from './passives/usePassiveHandout';
 export * from './passives/usePassives';
-export * from './rolls/RollBreakdown';
-export * from './rolls/RollHistoryPanel';
-export * from './rolls/useRoller';
-export * from './rolls/useTableRollLog';
 export * from './shared/AdjustmentField';
 export * from './shared/CharacterSummaryLine';
 export * from './shared/CountRow';
@@ -56,6 +55,7 @@ export * from './shared/SkillBreakdownRow';
 export * from './shared/useLiveSession';
 export * from './shared/useNumericDraft';
 export * from './sheet/CharacterSheet';
+export * from './sheet/DicePool';
 export * from './sheet/ExperienceControl';
 export * from './sheet/FocusSkillsSection';
 export * from './sheet/PurseSection';

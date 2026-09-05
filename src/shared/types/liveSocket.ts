@@ -201,18 +201,24 @@ export interface LiveEvent {
   id: string;
   /** Where this sits in its session's order */
   seq: number;
-  /** A `SheetAction`, `ROLL_EVENT`, or `SESSION_EVENT` value — a string, because the column is */
+  /**
+   * A `SheetAction` or `SESSION_EVENT` value — a string, because the column is
+   *
+   * A **retired** type is also possible on an old log: `event.type` is free `TEXT` (D4), so rows
+   * written by a build that could still resolve dice are readable and inert. `liveEvents.ts`'s
+   * `RETIRED_EVENT_TYPES` is where a reader answers for one.
+   */
   type: string;
   /** Who did it, or `null` when the server itself acted */
   actorAccountId: string | null;
   /** When, in epoch milliseconds */
   at: number;
   /**
-   * The Event's own shape — a `PlayerActionEvent`, a `RollLogPayload`, a snapshot note
+   * The Event's own shape — a `PlayerActionEvent`, a `MembershipEventPayload`, a snapshot note
    *
-   * `unknown` rather than a union of all three: the reader narrows on {@link LiveEvent.type}, which
-   * is the same discrimination the log's own readers already perform, and a union here would have
-   * to grow every time a *route* invents a payload.
+   * `unknown` rather than a union of them: the reader narrows on {@link LiveEvent.type}, which is
+   * the same discrimination the log's own readers already perform, and a union here would have to
+   * grow every time a *route* invents a payload.
    */
   payload: unknown;
 }
@@ -233,8 +239,8 @@ export interface PresenceMessage {
    *
    * **Ids and nothing else.** Every reader of this frame is a Member of the session and already has
    * the names from `GET /api/sessions/:id/members`, so a name here would be a second copy of
-   * something a rename can make wrong — the reasoning `useTableRollLog` gives for resolving a
-   * character's name at read time rather than storing it in a payload.
+   * something a rename can make wrong — the same reasoning `MembershipEventPayload` gives for
+   * carrying an id and letting the roster spell it at the moment it draws it.
    */
   accountIds: string[];
 }

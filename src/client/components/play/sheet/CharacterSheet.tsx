@@ -22,8 +22,6 @@ import { useCharacterAdjustments } from '../dm/useCharacterAdjustments';
 import { useDmControls } from '../dm/useDmControls';
 import { InventoryPanel } from '../inventory/InventoryPanel';
 import { PassivesPanel } from '../passives/PassivesPanel';
-import { RollHistoryPanel } from '../rolls/RollHistoryPanel';
-import { useRoller } from '../rolls/useRoller';
 import { SpellbookPanel } from '../spells/SpellbookPanel';
 import { FocusSkillsSection } from './FocusSkillsSection';
 import { PurseSection } from './PurseSection';
@@ -58,7 +56,6 @@ export function CharacterSheet({ characterId }: CharacterSheetProps) {
   const {
     status,
     character,
-    calculated,
     formulaError,
     raceNames,
     archetypeName,
@@ -93,16 +90,6 @@ export function CharacterSheet({ characterId }: CharacterSheetProps) {
     handleSetDreamLevel,
     handleBack,
   } = useCharacterSheet(characterId);
-
-  const {
-    results: rollResults,
-    errors: rollErrors,
-    history: rollHistory,
-    canRoll,
-    handleRoll,
-    handleClearHistory,
-    historyNotice,
-  } = useRoller(characterId, calculated);
 
   // The DM's half (TICKET-DM-01). `isDungeonMaster` is false on every local sheet and on the
   // Player's own, so signed out this is a hook that answers *no* and renders nothing (D6).
@@ -218,18 +205,12 @@ export function CharacterSheet({ characterId }: CharacterSheetProps) {
             onChangeInvestedPoints={handleChangeInvestedPoints}
           />
 
-          <RollsSection
-            rollGroups={rollGroups}
-            results={rollResults}
-            errors={rollErrors}
-            canRoll={canRoll}
-            onRoll={handleRoll}
-          />
+          <RollsSection rollGroups={rollGroups} />
 
           <RaceStatBlockSection raceNames={raceNames} raceContributions={raceContributions} />
         </div>
 
-        {/* Not sticky, though a rail invites it: the rack plus the pack plus the roll history is
+        {/* Not sticky, though a rail invites it: the rack plus the pack plus the spellbook is
             taller than a laptop viewport, and a pinned column taller than the screen makes its own
             bottom unreachable. */}
         <div className="space-y-4">
@@ -276,16 +257,6 @@ export function CharacterSheet({ characterId }: CharacterSheetProps) {
             purse={purse}
             onSet={purseControls?.set}
             onAdjust={purseControls?.adjust}
-          />
-
-          {/* No *Clear* at a table: that log is the session's Event log, which is append-only
-              (TICKET-ROLL-07). `historyNotice` is `undefined` for everybody but the table's DM,
-              whose empty log means *these are not your rolls* rather than *nobody has rolled*
-              (TICKET-DM-04) — the hook decides, so nothing branches here. */}
-          <RollHistoryPanel
-            history={rollHistory}
-            onClear={atTable ? undefined : handleClearHistory}
-            notice={historyNotice}
           />
 
           {/* v3 Req 42.7's second half: a Player reads the Events that changed their own sheet.

@@ -268,8 +268,8 @@ interface RoomBook {
  * At module scope, with the behaviour as module-scope functions taking it, rather than as one large
  * closure. The reason is measurable rather than stylistic: `openLiveConnection` would otherwise
  * carry every branch of the reconnect, the reconciliation and the six-way message dispatch inside
- * its own body, which is exactly the shape `fallow` charges for — and the shape TICKET-LIVE-02 had
- * to split `useRoller` out of. Each function below is small enough to read on its own.
+ * its own body, which is exactly the shape `fallow` charges for. Each function below is small
+ * enough to read on its own.
  */
 interface ConnectionState {
   readonly url: string;

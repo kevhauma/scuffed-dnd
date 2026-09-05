@@ -241,17 +241,30 @@ The original criteria, for the record:
 4. THE Application SHALL allow current Stat values to be negative if gameplay requires it
 5. THE Application SHALL persist current Stat values with the Character
 
-### Requirement 15: Combat Skill Rolling
+### Requirement 15: Combat Skill Rolling — **RETIRED (TICKET-ROLL-09, 2026-09-05)**
 
-**User Story:** As a Player, I want to roll combat skills with visual feedback, so that I can resolve combat actions.
+**Superseded by [v4.1 D2 · Dice are physical](../v4.1_feedback/overview.md#d2--dice-are-physical-and-the-roll-resolution-stack-leaves-the-app).**
+Nothing in `src/` resolves a roll any more, and the citations that claimed this requirement were
+removed with the code. The User's own words are the reason: *"Don't have the ability to roll in game,
+that's a physical action."* The app derives **which dice and how many** — that half is Concept 07's
+dice ladder and it is untouched — and the sheet shows them so a Player picks them up off the table.
 
-#### Acceptance Criteria
+The trust argument that justified resolving a roll on the server (TICKET-ROLL-07) was a good one — a
+client-rolled die is a die the table cannot verify — and it evaporates when the die is plastic and
+everybody at the table can see it land.
 
-1. THE Application SHALL provide a roll interface for each Combat_Skill
-2. WHEN a Player initiates a roll, THE Application SHALL simulate all configured dice
-3. THE Application SHALL calculate and add the bonus from the Combat_Skill formula
-4. THE Application SHALL display individual die results, bonus value, and total result
-5. THE Application SHALL maintain a roll history for the current session
+Kept here rather than deleted so the numbering of the surrounding requirements stays stable and a
+reader who finds a stale citation can see why. **Do not re-implement.** A *roll log* — announcing
+*"Alice rolled Melee"* at the table without a result — is a different feature and would be a new
+requirement, not a revival of this one.
+
+The original criteria, for the record:
+
+1. ~~THE Application SHALL provide a roll interface for each Combat_Skill~~
+2. ~~WHEN a Player initiates a roll, THE Application SHALL simulate all configured dice~~
+3. ~~THE Application SHALL calculate and add the bonus from the Combat_Skill formula~~
+4. ~~THE Application SHALL display individual die results, bonus value, and total result~~
+5. ~~THE Application SHALL maintain a roll history for the current session~~
 
 ### Requirement 16: Formula Engine
 

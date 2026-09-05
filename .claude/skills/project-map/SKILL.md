@@ -167,10 +167,10 @@ change also exists (v3 Req 33.8).
 |---|---|---|
 | `useConfigStore` | the single `Configuration` — stats (the unified invested/resource/derived axis), skills, roll definitions, dice ladders, materials + categories, **inlays** (TICKET-INL-01 — gem families, whose tiers are written through `updateInlay` with the whole ladder, like a material's levels), **spells** (TICKET-SPL-01 — the compendium; `updateSpell` clears the optional `description` and `costs` through `mergeClearingAbsent`, so emptying the cost rows leaves no `[]` behind), **passives** (TICKET-PAS-01 — the catalog; `updatePassive` is a plain spread rather than `mergeClearingAbsent`, because a passive has no optional field for a save to be clearing), items, equipment slots, races, archetypes, currency tiers, constants, curves. CRUD action per entity (`addX`/`updateX`/`deleteX`), `reorderStats(orderedIds)` (TICKET-STAT-02 — rewrites the array *and* `order` from one sequence), plus the curve grid actions (`addCurveColumn`/`deleteCurveColumn`/`addCurveRow`/`deleteCurveRow`/`setCurveCell`/`clearCurveOverride`/`regenerateCurve`) | `saveConfiguration()` on every mutation |
 | `useConfigStore` (cont.) | `discardStoredData()` — the **only** action that calls `clearAllData()`; the confirmed start-fresh behind `IncompatibleDataNotice` (TICKET-IO-03) | clears both keys, writes nothing |
-| `useCharacterStore` (cont.) | `tableCharacter` + `tableSessionId` + `tableCharacterOwnerId` + `isActing` + `actionError`, and `openTableCharacter` / `closeTableCharacter` / `dismissActionError` (TICKET-PLY-01; `tableSessionId` is ROLL-07's, read by the session-scoped roll log; `tableCharacterOwnerId` is DM-01's, and is how the sheet tells the DM's view from the Player's without a second request) — **the one character open at a game session**, held apart from `characters` because that list is LocalStorage's and a session character must never land in it (v3 Req 36.2). Every existing write action keeps its signature and gains one line: `toTable(...)` sends the named intent to the server when the id is this one's, otherwise the Kernel rule runs locally. `selectCharacter(state, id)` is the exported reader both the sheet and the inventory panel use. **`applyTableEvent(event)`** (TICKET-LIVE-02) is the one way a *broadcast* reaches this state: `services/liveEvents.ts` decides what an Event does and this writes it, answering `applied` / `elsewhere` / `stale` so a caller can re-read rather than guess — the same split as every other action, where the rule is somebody else's and the state is the store's | server, via `services/characterSync.ts` |
+| `useCharacterStore` (cont.) | `tableCharacter` + `tableSessionId` + `tableCharacterOwnerId` + `isActing` + `actionError`, and `openTableCharacter` / `closeTableCharacter` / `dismissActionError` (TICKET-PLY-01; `tableSessionId` is ROLL-07's, and outlived that ticket's roll log — `LiveStatusNotice` and `useTableCharacterFeed` read it; `tableCharacterOwnerId` is DM-01's, and is how the sheet tells the DM's view from the Player's without a second request) — **the one character open at a game session**, held apart from `characters` because that list is LocalStorage's and a session character must never land in it (v3 Req 36.2). Every existing write action keeps its signature and gains one line: `toTable(...)` sends the named intent to the server when the id is this one's, otherwise the Kernel rule runs locally. `selectCharacter(state, id)` is the exported reader both the sheet and the inventory panel use. **`applyTableEvent(event)`** (TICKET-LIVE-02) is the one way a *broadcast* reaches this state: `services/liveEvents.ts` decides what an Event does and this writes it, answering `applied` / `elsewhere` / `stale` so a caller can re-read rather than guess — the same split as every other action, where the rule is somebody else's and the state is the store's | server, via `services/characterSync.ts` |
 | `useCharacterStore` | `Character[]`, plus inventory actions (`equipItem`, `unequipItem`, `buildItem`, `discardItem` — four since TICKET-INV-06, where the derived Backpack collapsed `addMiscItem`/`removeMiscItem`/`moveItemToMisc`/`moveItemToEquipment` into them), `updateCurrentStatValue(s)`, `adjustCurrentStatValue` / `resetCurrentStatValueToMax` (Concept 20's quick entry and "regain to full", TICKET-RES-03), `awardExperience`/`deductExperience` (the rule is the Kernel's `dmActions.ts` since TICKET-DM-01, not this store's), `setInvestedStatPoints(characterId, statId, points, config)` — the level-up spend, which **refuses** anything the derived budget cannot pay for rather than clamping (TICKET-RES-02) — `setFocusSkills(characterId, focusSkillIds, config)` (TICKET-SKL-05 — the whole list of picks at once, refusing more than three or a skill the ruleset has not got, and *reporting* the refusal because the picker has nothing standing in front of it) — `learnSpell(characterId, spellId, config)` / `unlearnSpell(characterId, spellId)` / `castSpell(characterId, spellId, statId, config)` (TICKET-SPL-02 — all three *report* their refusals, `unlearnSpell` takes no ruleset so a force-deleted spell stays clearable, and a cast is a mana spend that ends in the ordinary resource action) — `grantPassive(characterId, passiveId, config)` / `revokePassive(characterId, passiveId)` (TICKET-PAS-01 — the **local** half of the passive handout, refused at a table because there is no player route to the field; `revokePassive` takes no ruleset, so a force-deleted passive stays clearable) — and the DM's fifteen, `dmAwardExperience` / `dmDeductExperience` / `dmSetLevel` / `dmSetGrantedPoints` / `dmSetResource` / `dmSetDreamLevel` / `dmGrantPassive` / `dmRevokePassive` (TICKET-DM-01, TICKET-RES-04, TICKET-PAS-01) plus `dmSetPurse` / `dmAdjustPurse` / `dmBuildItem` / `dmDiscardItem` / `dmEquipItem` / `dmUnequipItem` (TICKET-DM-02 — none of them takes a `Configuration`, because the server runs the rule against the Snapshot), plus `dmAdjustResource` (TICKET-DM-03 — `dmSetResource`'s delta counterpart, so a quick action takes seven off what is **stored** rather than off a reading a surface had), which are **table-only** and named apart from the Player's own so no call site has to decide which act it is — the *client* decides, once, in `usePurseControls`, `useInventoryActs` and `useQuickActions` — `updateDreamLevel` and `grantPassive`/`revokePassive` are the local halves, refused at a table exactly as `awardExperience` and `setPurse` are. `createCharacter` applies the same affordability refusal | `saveCharacters()` on every mutation |
 | `useConfigStore` (cont.) | `source` + `openAccountRuleset(id)` / `openLocalRuleset()` (TICKET-RUL-02) — which home is open, and the two ways to change it. Opening one home reads nothing from the other | via `services/rulesetSync.ts` |
-| `useUIStore` | app mode (`config`/`play`), dialog registry, last validation report, session roll history, `storageFailure` and `saveConflict` (TICKET-RUL-02 — a *server* refusal, with the edit still on screen) | not persisted |
+| `useUIStore` | app mode (`config`/`play`), dialog registry, last validation report, `storageFailure` and `saveConflict` (TICKET-RUL-02 — a *server* refusal, with the edit still on screen). It also held a **session roll history** until TICKET-ROLL-09 took the resolver away | not persisted |
 
 Read the store's own type block (`ConfigState`, `CharacterState`, `UIState`) for the exact action
 list — it changes more often than this table.
@@ -511,28 +511,23 @@ Pure functions, no React, no storage. Every user-authored number in the app reso
   after it, so `5.6` is a flat `6` rather than a D6. `flat + Σ(size × count)` is therefore the input
   for a whole value and the **rounded** input for a fractional one. Every
   rung is an entry even at zero — `showZeroTerms` is a *display* choice, so the walk never makes it.
-  Also `rollDecomposition(decomposition, rng?)` and `formatLadderNotation(decomposition, ladder)`
-  (TICKET-ROLL-04). The roller takes a **decomposition**, not a value and a ladder, so a roll cannot
-  disagree with what the sheet displayed, and it reuses `rollDie`/`RandomSource` from
-  `diceSimulator.ts` rather than redefining them. The formatter is the single notation definition
-  for ladder pools — `0D20 + 0D12 + 1D6 + 4`, descending, uppercase `D`, flat always rendered —
-  which is the opposite of `formatDiceNotation` on every count; both live until ROLL-06 deletes the
-  older one. It never sorts: a misordered ladder is the validator's error to report.
-- `dice/diceSimulator.ts` — `rollDie(sides, rng?)` and the `RandomSource` type, and **nothing
-  else**. `rollDice`, `DIE_SIDES`, `DIE_TYPES` and `formatDiceNotation` all keyed off `DiceConfig`'s
-  fixed six-die record and went with it in TICKET-ROLL-06.
-- `dice/rollDefinition.ts` — `rollRollDefinition(roll, calculatedCharacter, config, rng?,
-  timestamp?)` → `RollOutcome | FormulaError` (TICKET-ROLL-06). Runs one roll end to end: read the
-  input, decompose down its ladder, roll the pool. **It reads `character.rollInputs` rather than
-  re-evaluating the formula** — that is what makes "a roll can never disagree with the sheet"
-  structural, since the button label comes from the same map. Injectable `RandomSource` defaulting
-  to `Math.random`; production callers pass nothing. Barrelled by `dice/index.ts`.
+  Also `formatLadderNotation(decomposition, ladder)` (TICKET-ROLL-04) — the single notation
+  definition for ladder pools: `0D20 + 0D12 + 1D6 + 4`, descending, uppercase `D`, flat always
+  rendered. It never sorts: a misordered ladder is the validator's error to report.
+- `dice/rollDefinition.ts` — `rollPool(roll, input, config)` → `{ decomposition, notation } |
+  FormulaError`. **The one place a pool is derived**, and the sheet reads *both* halves of the answer
+  — the counts become the row's dice icons and the string becomes its notation — so the two cannot
+  disagree. A definition whose ladder is gone comes back as a `FormulaError` naming the roll rather
+  than as an empty pool. Barrelled by `dice/index.ts`.
 
-`RollOutcome` (`types/formula.ts`) is the **only** dice-result shape — `useUIStore`'s `RollResult`
-extends it and adds `id`/`characterId`/`characterName`. It carries the whole chain (input, pool,
-per-die results, flat, total, notation) because the point of the ladder is that the chain is
-visible. `DieRollResult` lives there too, keyed by **size**: `types/` cannot import from `engine/`,
-and a d100 is data. Don't reintroduce a second one.
+**Nothing in `src/` rolls a die** (TICKET-ROLL-09,
+[v4.1 D2](../../../docs/v4.1_feedback/overview.md#d2--dice-are-physical-and-the-roll-resolution-stack-leaves-the-app)).
+`dice/diceSimulator.ts` (`rollDie`, `RandomSource`), `rollDecomposition`, `LadderRollResult`,
+`rollRollDefinition`, `RollOutcome` and `DieRollResult` were all deleted with the resolver: the dice
+are thrown on the table, and the app's job ends at *which dice, and how many*. `dice/` is therefore
+pure **and deterministic** — there is no randomness in it to be a parameter of. What a pool is made
+of is `DieCount` / `LadderDecomposition` in `diceLadder.ts`, which live beside the walk that produces
+them because nothing persists or transmits them.
 
 ### The parity gate (TICKET-DX-04), across two roots since DX-07
 
@@ -713,7 +708,9 @@ between the roots is exactly *"does this touch a browser API"*.
   server accepting and immediately closing cannot peg every client at the base delay together.
 - `liveEvents.ts` — **what a broadcast Event does to the sheet a browser is holding**
   (TICKET-LIVE-02). Pure. `applyEventToCharacter(character, event)` answers `applied` (with the
-  patched character), `elsewhere` (another character, or a roll, which stores nothing) or `stale`
+  patched character), `elsewhere` (another character, or a **retired** Event type — see
+  `RETIRED_EVENT_TYPES`, which keeps a stored `roll` answerable so LIVE-03's replay does not cost a
+  re-read per historical row) or `stale`
   (only a re-read can say). **An Event is applicable exactly when its `after` is one of CLAUDE.md's
   five sanctioned stored fields** — pools, experience, purse, granted points, dream level — which is
   a principle rather than a list: everything else an action changes is *structure*. The table is an
@@ -887,16 +884,13 @@ each later ticket adds.
   **PLY-01 added `readCharacter`** — `GET /api/characters/:id`, which is what makes a session
   character's sheet a page rather than a moment: the document carries its `sessionId`, so a reload or
   a pasted link can open the right Snapshot before calculating anything.
-- `routes/rolls/` (TICKET-ROLL-07) — **the dice move to the server**: `POST /api/characters/:id/roll`
-  recomputes the character against the Snapshot, calls the Kernel's own `rollRollDefinition` with the
-  server's RNG, appends the whole `RollOutcome` as an Event and answers with it — and
-  `GET /api/sessions/:id/rolls` reads the table's log back, every Member's to see. A body carrying
-  `total`, `dice` or `input` is refused **by name**: a stat value a client invents is a claim anybody
-  can redo, and a die a client invents is a claim nobody can check. The RNG seam is a **factory**
-  (`rollDiceHandler(rng)`), so no test spies on `Math.random`. **Beside `routes/play/` rather than
-  inside it**, because a roll's rule is the dice engine and that folder's scan forbids reaching one.
-  The log is the first read of the `event` table, keyed `(session, seq)` — the index LIVE-03 replays
-  from, so that ticket adds no schema.
+- `routes/rolls/` — **gone** (TICKET-ROLL-09). TICKET-ROLL-07 moved the dice to the server on a
+  trust argument that stopped having a subject when the dice became physical
+  ([D2](../../../docs/v4.1_feedback/overview.md#d2--dice-are-physical-and-the-roll-resolution-stack-leaves-the-app)):
+  `POST /api/characters/:id/roll` and `GET /api/sessions/:id/rolls` both answer 404 now, and
+  `apiRouter.test.ts` asserts that so a table entry cannot outlive its handler. The `event` table's
+  first *read* was that log; `routes/dm/listAdjustments.ts` is the surviving example of the same
+  shape — a projection of the log, narrowed in the query rather than after the cap.
 - `routes/play/` (TICKET-PLY-01) — **the writes a Player makes at a table**, thirteen of them since
   TICKET-SPL-02's `learn-spell` / `unlearn-spell` / `cast-spell`,
   one module each, all `POST /api/characters/:id/<action>` where `<action>` **is** the `PLAYER_ACTION`
@@ -1101,14 +1095,16 @@ each later ticket adds.
   `eventFanOut.test.ts` asserts as an equality. It cannot own the transaction
   (`queries-belong-to-repositories` keeps it away from Drizzle) and does not need to: the repository
   returns both rows and the publish happens after commit, wrapped, because a fan-out that threw
-  would report a committed change as a failed one. `eventAlone` is the writer for a caller with
-  nothing else to record — a roll. Seven production callers: `routes/play/playPayloads.ts` (which is
-  all 28 sheet actions), `routes/rolls/rollDice.ts`, `routes/sessions/refreshSnapshot.ts`, and
-  LIVE-04's four membership routes — `routes/sessions/removeMember.ts`,
+  would report a committed change as a failed one. **Six production callers**:
+  `routes/play/playPayloads.ts` (which is all 28 sheet actions), `routes/sessions/refreshSnapshot.ts`,
+  and LIVE-04's four membership routes — `routes/sessions/removeMember.ts`,
   `routes/sessions/transferDm.ts`, `routes/invites/redeemInvite.ts` and
   `routes/invitations/acceptInvitation.ts`. `eventFanOut.test.ts`'s count is derived from a
-  `NON_SHEET_WRITERS` list naming each of the six that are not sheet actions, so a seventh has to be
-  named there rather than absorbed into a number.
+  `NON_SHEET_WRITERS` list naming each of the five that are not sheet actions, so a sixth has to be
+  named there rather than absorbed into a number — and TICKET-ROLL-09 is the proof that was worth
+  doing, since deleting the roll route shortened the list and the assertion re-derived itself.
+  `eventAlone`, the writer for a caller with nothing else to record, went with that route: it had one
+  consumer and no second.
   - `liveEventFrame.ts` (TICKET-LIVE-03) — the row → frame projection, hoisted out of `recordEvent`
     when replay became a second way an Event reaches a client. **The only module in `src/server/`
     that composes a `SERVER_MESSAGE_TYPE.EVENT` frame**, asserted by `eventFanOut.test.ts` as an
@@ -1450,8 +1446,10 @@ goes through it — reach for it rather than re-rolling a draft `useState`.
 surface joins a table's room: it subscribes while mounted, hands over the Events of *its own* room
 and no other, and asks for no socket at all while nobody is signed in (D6). The listener is held in
 a **ref** rather than depended on — every caller passes a fresh closure, so a dependency on it would
-leave and rejoin the room on each render. Two callers today (`useTableCharacterFeed`,
-`useTableRollLog`), which is exactly why the connection beneath it counts its rooms.
+leave and rejoin the room on each render. The connection beneath it **counts its rooms** because the
+sheet and the roster both join, and one surface unmounting must not take the other's feed with it —
+a property worth keeping whatever the current caller count is (it was two on the sheet alone until
+TICKET-ROLL-09 removed the roll log).
 
 **`components/live/`** (TICKET-LIVE-03) is the cross-feature folder for *is this still live* — the
 lobby renders it today and TICKET-DM-04's roster renders the same modules rather than copying their
@@ -1529,15 +1527,16 @@ only. A hook feeding one surface should still answer `null`. Each surface then t
 optional and draws a **display** when it has none: `ResourcesSection` and `StatsSection` and
 `SkillsSection` keep every value *and what is invested in it* (`CountRow` draws the points with no
 buttons when `invested !== 0`), `StatEditor` draws where a pool stands through its module-level
-`PoolReading`, `FocusSkillsSection` reads the three picks as text, and `RollsSection` moves the dice
-pool off the button label into text —
-`rollDice.ts` refuses a DM, so a live-looking roll button would be the most misleading control on the
-page. **Each also says who acts instead, through `play/shared/NoControlsNotice`** — that one line
-stated once, with six callers on the day it landed; `POINTS_ARE_THE_PLAYERS` is the sentence
+`PoolReading`, and `FocusSkillsSection` reads the three picks as text. (`RollsSection` was the sixth
+and is not any more: TICKET-ROLL-09 took its button away from **every** reader, so a Player and a DM
+see the identical card and it has no branch to be on either side of.)
+**Each also says who acts instead, through `play/shared/NoControlsNotice`** — that one line
+stated once, with six callers on the day it landed and five since ROLL-09;
+`POINTS_ARE_THE_PLAYERS` is the sentence
 `StatsSection` and `SkillsSection` share, because since TICKET-RES-05 they spend one pool and a reader
 told two different things about one budget is being told something false about one of them. The
-predicate reaches the last two surfaces through their own hooks rather than a wrapper:
-**`useRoller`** answers `handleRoll: undefined` for a DM, and **`useSpellbook`** answers all three of
+predicate reaches the last surface through its own hook rather than a wrapper:
+**`useSpellbook`** answers all three of
 learn/unlearn/cast that way **plus an explicit `isReadOnly`** — the panel must not infer *not yours*
 from an absent handler, because an absent handler there also means *no character or ruleset resolved
 yet*, and a Player would be told their own book is somebody else's. In `usePlayerControls` absence
@@ -1580,10 +1579,21 @@ terms still sum to the number the level rounds up from; omitted entirely for a r
 dials), **`FocusSkillsSection`** (TICKET-SKL-05 — the sheet's half of the workbook's Setup form:
 three `Select`s, each showing the multiplier its skill comes to, so two slots naming one skill both
 read `× 3.3` and the stacking is visible rather than stated. Every write goes through
-`characterStore.setFocusSkills`) and `RollsSection` as pure props. **`RollsSection`** (TICKET-ROLL-06) groups
-by `category` and labels each button with the **pool** rather than a bonus — `Roll 1D20 + 1D12 +
-1D6 + 1` — which is the whole ticket in one line: raise a stat and the label changes, because the
-dice are derived from the character.
+`characterStore.setFocusSkills`) and `RollsSection` as pure props. **`RollsSection`** (TICKET-ROLL-06,
+TICKET-ROLL-09) groups by `category` and shows each roll's **pool** rather than a bonus —
+`1D20 + 1D12 + 1D6 + 1` — which is the whole of ROLL-06 in one line: raise a stat and the row
+changes, because the dice are derived from the character. **There is no roll button, for anybody**
+(ROLL-09): the row draws `sheet/DicePool` — a die glyph and a count per rung that earned any, plus
+the flat — beside the notation string, and stops. `useCharacterSheet.RollPool` carries `dice` and
+`flat` straight off `rollPool`'s decomposition, so the icons and the phrase are one walk and the row
+does no arithmetic. A rung with `count: 0` drops from the icons while `showZeroTerms` still governs
+the string, which is why both are shown.
+**`sheet/DicePool`** is a *feature* component with a sibling `DicePool.style.ts`, not a
+`components/ui` primitive — one caller, and the house rule waits for the third. Its glyph is an
+inline `<svg>` and deliberately **not** a `GlyphName`: that list is persisted inside
+`EquipmentSlotPlacement`, so a `d20` in it would put sheet decoration into stored data. One drawing
+serves every rung, because a ladder's sizes are ruleset data and a drawing per size is a set that
+cannot be complete.
 **`PurseSection`** (TICKET-CUR-02) sits in the same rail as the inventory, as the source sheet's
 `Q18:S23` does. One box editing **one** stored amount in the base tier, with `formatPurse`'s reading
 above it — so retuning the ruleset's rates relabels it and rewrites nothing. It replaced a per-tier
@@ -1607,9 +1617,10 @@ the Player's own `ExperienceControl`, which is the same act with a different sto
 **`useIsDungeonMaster`** answers *is this reader the DM* with a **comparison, not a request**: the
 server opens a character only to its owner or to its table's DM, so *at a table and not mine* has
 exactly one meaning, and `characterStore.tableCharacterOwnerId` is what it reads. **It is the one
-piece seven surfaces share** — `useDmControls`, `usePurseControls`, `useInventoryActs`,
-TICKET-DM-03's `useQuickActions` and TICKET-DM-05's `usePlayerControls`, `useRoller` and
-`useSpellbook` — which is why it is a hook of its own rather than a field on any of them. **It says no
+piece six surfaces share** — `useDmControls`, `usePurseControls`, `useInventoryActs`,
+TICKET-DM-03's `useQuickActions` and TICKET-DM-05's `usePlayerControls` and
+`useSpellbook` (seven until TICKET-ROLL-09 deleted `useRoller`) — which is why it is a hook of its
+own rather than a field on any of them. **It says no
 while the cookie is unresolved**, which decides the safe direction in both readings: a half-resolved
 browser draws the Player's own controls and never flashes the DM's.
 
@@ -1736,42 +1747,16 @@ Player at a table gets the list and no controls. It returns `null` rather than a
 because an absent control says *not yours* where a disabled one says *not now*. The panel composes
 both hooks and takes only `characterId` and `atTable`; the sheet threads no handlers at all, which is
 what kept `CharacterSheet` under the complexity threshold when `fallow` measured it.
-`rolls/` holds `useRoller`, `useTableRollLog`, `rollLog.ts`, `RollBreakdown` and `RollHistoryPanel`.
-The roll button and the last result live in `RollsSection`; the history is its own panel.
-**`useRoller` branches on where the character lives** (TICKET-ROLL-07). A **local** character rolls
-in the browser through `rollRollDefinition`, with randomness injectable via
-`useRoller(id, calculated, { rng })` — never spy on `Math.random` — and its history in `useUIStore`,
-in memory, gone on reload by design (D6: solo play needs no account and no server). A character **at
-a table** does not roll at all: it posts `{ rollId }` and adopts the server's `RollOutcome`, with no
-preview, because a previewed roll that differed from the recorded one is the exact failure v3 Req
-45.2 prevents. Its history is a projection of the session's Event log, so it survives a reload — and
-`RollHistoryPanel`'s `onClear` is **withheld** there, because an Event log is append-only and a
-*Clear* button would be one that lies. That same absence is what picks the empty state's wording.
-**And the table's DM does not roll either** (TICKET-DM-05): `rollDice.ts` uses
-`requireCharacterPlayer`, so the hook answers `handleRoll: undefined` for a DM and `RollsSection`
-draws the pool as text with no button. Two things follow. `canRoll` and an absent `handleRoll` mean
-**different** things and are kept apart — *this roll cannot be resolved right now* disables a button
-that still means something, where *this is not your roll* draws none. And the log is narrowed with
-`?rolledBy=<the reader's own accountId>`, so **a DM's view of one character's roll history is empty**,
-which TICKET-LIVE-02 left deliberately and kept honest by having a DM **join no room for the log at
-all** (`listeningTo` is `atTable && !isDungeonMaster`): a live feed on an empty panel would fill it
-from socket-open and omit everything before that in silence.
-**TICKET-DM-04 settled that, and it settled it by *deferring* rather than widening.** Narrowing this
-log by *character* would need a second `json_extract` or a `character_id` column — the schema decision
-`eventRepository`'s docblock flags — and none of it is necessary, because `listRolls` already answers
-the **table's whole log** when nothing narrows it. So the roster reads it unnarrowed
-(`sessions/roster/useSessionRollLog.ts`), which is complete from the table's first roll, and this hook
-answers a **`historyNotice`** sentence pointing there; `RollHistoryPanel` renders it in place of the
-empty state through a general `notice` prop rather than a flag named after this one reader.
-`logRoomFor` and its mutation-verified test are unchanged. **The DM's *character* feed is unaffected**
-— that is `useTableCharacterFeed`'s subscription, and the connection beneath both counts its rooms.
-**`useTableRollLog`** is the log itself, split out of `useRoller` by TICKET-LIVE-02 when the log
-gained a second source: it reads `GET /api/sessions/:id/rolls` once, follows the table's room
-thereafter, and hands back `adopt` for the third source — the Player's own `POST` answer. All three
-go through **`rolls/rollLog.ts`'s `withRoll`** — hoisted out at DM-04's second caller — so a row
-cannot appear twice (deduplicated by the **Event's id**, which the route minted and the response
-carries) and cannot be out of order (sorted by **`seq`**, the log's own order rather than the
-network's).
+`rolls/` — **the folder is gone** (TICKET-ROLL-09). It held `useRoller`, `useTableRollLog`,
+`rollLog.ts`, `RollBreakdown` and `RollHistoryPanel`, all of which existed to resolve a roll, show
+its result and keep a history of it; the dice are physical now
+([D2](../../../docs/v4.1_feedback/overview.md#d2--dice-are-physical-and-the-roll-resolution-stack-leaves-the-app)),
+so all three jobs went. `useUIStore`'s roll history, `characterSync`'s `sendRoll`/`fetchSessionRolls`
+and the roster's *"Rolls at this table"* card (`useSessionRollLog`, `RosterRollLog`, `rollRowStyles`)
+went with them, along with `styles.css`'s `@keyframes roll-settle`. **Everything a Player needs from a
+roll is now one card**, `sheet/RollsSection` above, which shows the derived pool and offers nothing to
+press. A *roll log* — announcing *"Alice rolled Melee"* without a result — would be a new feature and
+a new ticket, not a revival of this folder.
 
 **`shared/`** — cross-mode components and hooks, barrelled by `shared/index.ts`:
 `AppShell.tsx` (the medieval frame + mode switcher + per-mode nav), `appNav.ts` (**what** that nav
@@ -1920,8 +1905,9 @@ presence is a fact about a *person*.
   on chips (`failure`) rather than emptying the roster.
 - `useSessionRoster.ts` — the composer, and the hook that **replaced two**: `useSessionMembers` and
   `useSessionCharacters` are still the reads, but a surface answering both questions in one list needs
-  them together. Adds `useSessionSnapshot` (the **fifth** surface over `useSessionResource`) and
-  `useSessionRollLog`. **`useIsDungeonMaster` cannot serve here** — it compares against *the* character
+  them together. Adds `useSessionSnapshot` (the **fifth** surface over `useSessionResource`). It had a
+  fourth read, `useSessionRollLog`, until TICKET-ROLL-09.
+  **`useIsDungeonMaster` cannot serve here** — it compares against *the* character
   open in `characterStore`, and a roster has none open and twenty on screen — so the same rule is read
   from the member listing: hold the `dm` seat **and not own the character**, the second clause being
   what `requireCharacterDM` adds.
@@ -1947,17 +1933,17 @@ presence is a fact about a *person*.
   is the one that asks**: its payload carries an id and no name (v3 Req 44.3) and a member list is a
   list of names, so it schedules a re-read of the **member list alone** — never the characters, never
   the Snapshot. `useSessionMembers.reload` is exposed for exactly that one read.
-- `SessionRoster.tsx` / `MemberGroup.tsx` / `CharacterRosterRow.tsx` / `RosterQuickActions.tsx` /
-  `RosterRollLog.tsx`, with `rosterActions.ts` (the three confirmations, wording carried over from
+- `SessionRoster.tsx` / `MemberGroup.tsx` / `CharacterRosterRow.tsx` / `RosterQuickActions.tsx`,
+  with `rosterActions.ts` (the three confirmations, wording carried over from
   GAM-04 intact) and `roster.style.ts`. The row's actions are the **sidebar's own**
   `play/dm/QuickActionRow` behind a disclosure — reused across the feature-folder line on
   `rulesets/`-composing-`FormDialogActions`' precedent, because v3 Req 49.7 asks that the two
   placements cannot apply an action differently and one set of controls is the cheapest way to make
   that true.
-- **`useSessionRollLog.ts` closes the gap DM-05 and LIVE-02 both recorded**: it reads
-  `GET /api/sessions/:id/rolls` with **no `rolledBy`**, so the table's log is complete from its first
-  roll. The sheet's panel now *defers* here rather than widening — `useRoller.historyNotice` — and
-  `logRoomFor`'s DM branch is untouched.
+- **`RosterRollLog.tsx` and `useSessionRollLog.ts` are gone** (TICKET-ROLL-09). TICKET-DM-04's *"Rolls
+  at this table"* card read the table's whole log to close a gap DM-05 and LIVE-02 had both recorded;
+  there are no rolls to read now, so the card, the hook and `roster.style.ts`'s `rollRowStyles` went
+  with the resolver. `useSessionRoster` is back to **three** reads — Members, characters, Snapshot.
 - **`oneMemberList.test.ts` is what makes *exactly one* enforcement rather than prose**: it walks the
   client tree and fails on any module outside `roster/` naming `SessionMemberListing` or
   `SessionMemberSummary` (`useSessionMembers.ts`, the read itself, excluded by name). Verified by

@@ -64,7 +64,6 @@ import {
   unequipItem,
   unlearnSpell,
 } from '../routes/play';
-import { listRolls, rollDice } from '../routes/rolls';
 import {
   copyRuleset,
   createRuleset,
@@ -190,10 +189,6 @@ export const PATTERN_ROUTES: Record<string, (request: Request) => Promise<Respon
   'POST /api/characters/:id/learn-spell': learnSpell,
   'POST /api/characters/:id/unlearn-spell': unlearnSpell,
   'POST /api/characters/:id/cast-spell': castSpell,
-  // The dice are the server's (TICKET-ROLL-07). Beside the ten above because it is the same kind
-  // of request — a Player acting on their own character — even though it writes an Event and not
-  // the sheet. The path names the **character**, not the session, so a request cannot disagree with
-  // itself about which table it is at; the row already says.
   // The DM's writes to somebody else's sheet (TICKET-DM-01). Same collection as the ten above,
   // and the `dm-` prefix is not decoration: the Event log holds both kinds in one `type` column, so
   // a DM's *set-resource* and a Player's have to be tellable apart by a reader six months later —
@@ -232,9 +227,6 @@ export const PATTERN_ROUTES: Record<string, (request: Request) => Promise<Respon
   // …and what a Player reads back about their own sheet (v3 Req 42.7). A *read* rather than an
   // action, so it is a `GET` and its noun is what happened rather than what to do
   'GET /api/characters/:id/adjustments': listAdjustments,
-  'POST /api/characters/:id/roll': rollDice,
-  // …and the log is the table's, so that half is session-scoped and every Member reads it
-  'GET /api/sessions/:id/rolls': listRolls,
   // …and the invitee's half, addressed by the invitation's own id
   'POST /api/invitations/:id/accept': acceptInvitation,
   'POST /api/invitations/:id/decline': declineInvitation,

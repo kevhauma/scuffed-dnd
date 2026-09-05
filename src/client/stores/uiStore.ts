@@ -2,14 +2,17 @@
  * UI Store
  *
  * Zustand store for managing application UI state.
- * Handles mode switching, dialog states, validation results, and roll history.
+ * Handles mode switching, dialog states, validation results, and the two things the app has to
+ * apologise for — a LocalStorage write that failed and a ruleset the server refused.
  *
- * **Validates: Requirements 19.3, 15.5**
+ * **The roll history left with the resolver** (TICKET-ROLL-09): the dice are thrown on the table, so
+ * there is no result for a browser to keep.
+ *
+ * **Validates: Requirement 19.3**
  */
 
 import { create } from 'zustand';
 import type { ValidationReport } from '#shared/engine/validator';
-import type { RollOutcome } from '#shared/types/formula';
 
 /**
  * Application mode
@@ -25,18 +28,6 @@ interface DialogState {
   isOpen: boolean;
   type?: string;
   data?: unknown;
-}
-
-/**
- * Dice roll result for history tracking
- *
- * A `RollOutcome` straight from `engine/dice`, tagged with who rolled it. The roll's own shape is
- * not restated here — one dice-result shape exists in the codebase, not two.
- */
-export interface RollResult extends RollOutcome {
-  id: string;
-  characterId: string;
-  characterName: string;
 }
 
 /**
@@ -142,19 +133,6 @@ interface UIState {
   rulesetAlert: RulesetAlert | null;
   reportRulesetAlert: (alert: RulesetAlert) => void;
   dismissRulesetAlert: () => void;
-
-  // Roll history
-  rollHistory: RollResult[];
-  addRollResult: (result: RollResult) => void;
-  /**
-   * Forget rolls — one character's, or every character's when no id is given
-   *
-   * Scoped since CR-06: the sheet's "Clear History" button sits beside a list filtered to one
-   * character, and clearing more than the panel shows is a lie about what the button does. The
-   * unscoped call is kept for a genuine "clear everything" and for `resetUI`.
-   */
-  clearRollHistory: (characterId?: string) => void;
-  getRollHistory: (characterId?: string) => RollResult[];
 }
 
 /**
@@ -253,30 +231,5 @@ export const useUIStore = create<UIState>((set, get) => ({
 
   dismissRulesetAlert: () => {
     set({ rulesetAlert: null });
-  },
-
-  // Roll history
-  rollHistory: [],
-
-  addRollResult: (result: RollResult) => {
-    set((state) => ({
-      rollHistory: [result, ...state.rollHistory],
-    }));
-  },
-
-  clearRollHistory: (characterId?: string) => {
-    set((state) =>
-      characterId === undefined
-        ? { rollHistory: [] }
-        : { rollHistory: state.rollHistory.filter((roll) => roll.characterId !== characterId) }
-    );
-  },
-
-  getRollHistory: (characterId?: string) => {
-    const { rollHistory } = get();
-    if (!characterId) {
-      return rollHistory;
-    }
-    return rollHistory.filter((roll) => roll.characterId === characterId);
   },
 }));

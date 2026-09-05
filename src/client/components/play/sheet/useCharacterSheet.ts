@@ -22,6 +22,7 @@ import {
 } from '#shared/engine/calculators/pointBuy';
 import { calculateRaceStatBases } from '#shared/engine/calculators/statCalculator';
 import { calculateCharacterLevel } from '#shared/engine/characterSummary';
+import type { DieCount } from '#shared/engine/dice/diceLadder';
 import { rollPool } from '#shared/engine/dice/rollDefinition';
 import { DEFAULT_DREAM_LEVEL, dreamLevelOf } from '#shared/engine/dreamLevel';
 import { focusDials, focusPicksOf, toFocusSlots } from '#shared/engine/focusSkills';
@@ -29,7 +30,7 @@ import { describeFormulaError, isFormulaError } from '#shared/engine/formula/err
 import { resolveRaces } from '#shared/engine/races';
 import { validateStatAllocation } from '#shared/engine/skillAllocation';
 import type { CalculatedCharacter, Character } from '#shared/types/character';
-import type { Configuration } from '#shared/types/config';
+import type { Configuration, RollDefinition } from '#shared/types/config';
 import { selectCharacter, useCharacterStore } from '../../../stores/characterStore';
 import { useConfigStore } from '../../../stores/configStore';
 import { adjustmentVocabularyFrom } from '../dm/adjustmentVocabulary';
@@ -189,11 +190,16 @@ export interface RaceContribution {
 }
 
 /**
- * A roll's derived pool, ready for its button (Concept 08, TICKET-ROLL-06)
+ * A roll's derived pool, ready to be shown as dice (Concept 08, TICKET-ROLL-06, TICKET-ROLL-09)
  *
  * `input` is the number the definition's expression produced; `notation` is the pool that number
  * decomposes into, carrying the same `text`/`error` pair every other derived display value uses so
  * a broken input chips rather than rendering a confident empty pool.
+ *
+ * **`dice` and `flat` are the same decomposition `notation` was printed from**, carried through
+ * rather than parsed back out of the string (TICKET-ROLL-09): `rollPool` already produced both
+ * halves and this used to throw the counts away, which is why showing the dice costs no arithmetic
+ * anywhere. A roll whose pool failed has an empty `dice` and a zero `flat` — the row chips instead.
  */
 export interface RollPool {
   id: string;
@@ -202,6 +208,10 @@ export interface RollPool {
   input: DerivedValue;
   /** The pool as `1D20 + 1D12 + 1D6 + 1`, or the reason there isn't one */
   notation: DerivedNotation;
+  /** One entry per rung of the ladder, in its order — a rung with `count: 0` included */
+  dice: DieCount[];
+  /** What no die could take, as the ladder rounded it */
+  flat: number;
 }
 
 /** A rendered pool string, or the error that stopped it being one */
@@ -255,11 +265,54 @@ const EMPTY_VIEW: CharacterSheetView = {
 const UNCATEGORISED_ROLLS = 'other';
 
 /**
- * Every roll's pool, grouped by category and ordered by `order`
+ * One roll definition, as its row reads it
  *
- * The notation comes from the **engine** — `decomposeValue` then `formatLadderNotation`, the same
- * pair `rollRollDefinition` uses — so the label on the button and the dice that actually get rolled
- * are the same computation, not two that agree by inspection.
+ * The notation comes from the **engine** — `decomposeValue` then `formatLadderNotation`, run once by
+ * `rollPool`, the one place a pool is derived. **The counts come from that same call**
+ * (TICKET-ROLL-09): the row draws a die per rung from `decomposition.counts` rather than re-walking
+ * the ladder or parsing the string back apart, so the icons and the phrase are one computation.
+ *
+ * There are two ways to have no pool and they carry **different** sentences: an input that never
+ * evaluated (the formula is broken upstream) and a ladder that is gone (the ruleset is). Both end as
+ * `notation.error`, and which one is reported is why the two are read apart here.
+ *
+ * Split out of `buildRollGroups` at TICKET-ROLL-09, which `fallow` had measured at 14 cyclomatic /
+ * 19 cognitive once the dice joined the notation. Grouping and deriving are two jobs.
+ */
+function toRollPool(
+  roll: RollDefinition,
+  config: Configuration,
+  calculated: CalculatedCharacter
+): RollPool {
+  const input = toDerivedValue(calculated.rollInputs[roll.id]);
+  const walked = input.error !== null ? null : rollPool(roll, input.value as number, config);
+  const named = { id: roll.id, name: roll.name, input };
+
+  if (walked === null) {
+    // The input never evaluated, so the ladder was never asked — the row chips with the formula's
+    // own reason rather than with a second one invented here
+    return { ...named, notation: { text: null, error: input.error }, dice: [], flat: 0 };
+  }
+
+  if (isFormulaError(walked)) {
+    // The number was fine and the ladder is gone: a ruleset problem, said in the ruleset's words
+    const reason = describeFormulaError(walked);
+
+    return { ...named, notation: { text: null, error: reason }, dice: [], flat: 0 };
+  }
+
+  const notation: DerivedNotation = { text: walked.notation, error: null };
+
+  return {
+    ...named,
+    notation,
+    dice: walked.decomposition.counts,
+    flat: walked.decomposition.flat,
+  };
+}
+
+/**
+ * Every roll's pool, grouped by category and ordered by `order`
  *
  * A group is built in first-appearance order rather than against a fixed category list, so a
  * ruleset that uses only `utility` does not render two empty headings.
@@ -270,22 +323,9 @@ function buildRollGroups(config: Configuration, calculated: CalculatedCharacter)
   const ordered = [...(config.rollDefinitions ?? [])].sort((a, b) => a.order - b.order);
 
   for (const roll of ordered) {
-    const input = toDerivedValue(calculated.rollInputs[roll.id]);
-
-    // `rollPool` is the same call `rollRollDefinition` makes, so the label on the button and the
-    // dice that get thrown are one derivation rather than two that agree by inspection
-    const pool = input.error !== null ? null : rollPool(roll, input.value as number, config);
-
-    const notation: DerivedNotation =
-      pool === null
-        ? { text: null, error: input.error }
-        : isFormulaError(pool)
-          ? { text: null, error: describeFormulaError(pool) }
-          : { text: pool.notation, error: null };
-
     const label = roll.category ?? UNCATEGORISED_ROLLS;
     const group = groups.get(label);
-    const entry: RollPool = { id: roll.id, name: roll.name, input, notation };
+    const entry = toRollPool(roll, config, calculated);
 
     if (group) {
       group.push(entry);

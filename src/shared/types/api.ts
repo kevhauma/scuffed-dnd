@@ -17,7 +17,6 @@
 
 import type { Character } from './character';
 import type { Configuration } from './config';
-import type { RollOutcome } from './formula';
 import type { ValidationReport } from './validation';
 
 /**
@@ -211,7 +210,7 @@ export interface RulesetDocument extends RulesetSummary {
  * merged, and the User meets a question rather than a disappearance (v3 Req 33.8).
  *
  * Nothing derived crosses the wire: a `Configuration` is entirely authored data. Stat values,
- * levels, point budgets and roll results are re-derived server-side from it and are refused as
+ * levels, point budgets and dice pools are re-derived server-side from it and are refused as
  * input everywhere they appear (the milestone's third Definition-of-Done rule).
  */
 export interface RulesetSaveRequest {
@@ -536,8 +535,8 @@ export interface TransferDmRequest {
  * What a client sends to create a character (v3 Req 40.1, 40.5, TICKET-CHAR-04)
  *
  * **Exactly the Player's choices, and nothing derived.** A stat value, a level, a point budget and
- * a roll result are all computed from these five fields against the session's Snapshot, so a body
- * carrying one is either confused or lying — and either way the server rejects it **by name**
+ * a roll's dice pool are all computed from these five fields against the session's Snapshot, so a
+ * body carrying one is either confused or lying — and either way the server rejects it **by name**
  * rather than stripping it silently (the milestone's third Definition-of-Done rule). Silently
  * ignoring a field is how a client comes to believe it is being honoured.
  *
@@ -703,8 +702,8 @@ export const PLAYER_ACTION = {
    * The mana comes off the pool the request names, because nothing in a ruleset says which of its
    * resources casting draws on (the User's ruling, 2026-08-31: the Player picks at cast time). The
    * spend itself is `adjustResourceValue`'s, so a cast and a hand-typed deduction move the pool by
-   * the same arithmetic. Whatever the effect text says about dice stays a Player-driven roll on the
-   * existing roll surface — server-resolved rolls are untouched by this action.
+   * the same arithmetic. Whatever the effect text says about dice is thrown on the table by hand
+   * (TICKET-ROLL-09) — this action moves a number and nothing else.
    */
   CAST_SPELL: 'cast-spell',
 } as const;
@@ -1021,8 +1020,8 @@ export interface PurseDeltaRequest {
 /**
  * One DM adjustment as a Player reads it back (v3 Req 42.6, 42.7)
  *
- * A projection of the Event log, like {@link SessionRoll} — the same shape of answer for the same
- * reason: the log is the record, and a second store of what changed would be a second truth.
+ * A projection of the Event log rather than a table of its own, for the reason the log exists: the
+ * log is the record, and a second store of what changed would be a second truth.
  *
  * `target` is whichever entity the adjustment named — a stat for a resource, a passive for a handout,
  * an item **template** for a build, an equipment **slot type** for a placement — and empty for the
@@ -1053,16 +1052,6 @@ export interface CharacterAdjustmentListing {
 }
 
 /**
- * The Event a resolved roll appends (v3 Req 41.6, TICKET-ROLL-07)
- *
- * **Not a `PLAYER_ACTION`**, and the distinction is real rather than filing: every value there is a
- * write to the character's own sheet, with a before and an after. A roll changes nothing — it
- * *happened*, and what it produced is the whole `RollOutcome`. Sharing the constant would have meant
- * an `ActionValue` before/after pair that a roll has nothing to put in.
- */
-export const ROLL_EVENT = 'roll';
-
-/**
  * The Events a **session** writes about itself, rather than about a character (v3 Req 37.3)
  *
  * **Here rather than in `routes/sessions/refreshSnapshot.ts`, since TICKET-LIVE-02.** It lived
@@ -1072,10 +1061,9 @@ export const ROLL_EVENT = 'roll';
  * second spelling of `'session.snapshot_refreshed'` in `client/` is exactly the drift the wire
  * contract exists to prevent.
  *
- * Dotted where {@link ROLL_EVENT} and the `SheetAction` values are hyphenated, deliberately: those
- * name an act somebody performed on a sheet, and this names a thing that happened to the table.
- * Both share the log's one `type` column, so being tellable apart six months later is the whole
- * requirement.
+ * Dotted where the `SheetAction` values are hyphenated, deliberately: those name an act somebody
+ * performed on a sheet, and this names a thing that happened to the table. Both share the log's one
+ * `type` column, so being tellable apart six months later is the whole requirement.
  *
  * **The four membership values are TICKET-LIVE-04's**, and they are here rather than in
  * {@link PLAYER_ACTION} or {@link DM_ACTION} for the reason the dotting records: seating somebody,
@@ -1109,10 +1097,10 @@ export type SessionEvent = (typeof SESSION_EVENT)[keyof typeof SESSION_EVENT];
 /**
  * What a membership Event stores (TICKET-LIVE-04, v3 Req 44.3)
  *
- * **One Account id, and no name at all** — the rule {@link RollLogPayload} and `PresenceMessage`
- * both keep. A name written in here would be a copy taken at the moment of the act, and a rename
- * afterwards would leave the log calling somebody by a name they no longer have; the roster spells
- * an id from its own member listing instead, at the moment it draws it.
+ * **One Account id, and no name at all** — the rule `PresenceMessage` keeps too. A name written in
+ * here would be a copy taken at the moment of the act, and a rename afterwards would leave the log
+ * calling somebody by a name they no longer have; the roster spells an id from its own member
+ * listing instead, at the moment it draws it.
  *
  * It is also why a **join** cannot be applied to a member list and asks for one instead: the list
  * needs a name that this payload deliberately does not carry. A removal and a transfer need nothing
@@ -1134,58 +1122,6 @@ export interface MembershipEventPayload {
 export interface DmTransferEventPayload extends MembershipEventPayload {
   /** The DM who handed it over, and who stays at the table as a player */
   previousAccountId: string;
-}
-
-/**
- * What a roll Event stores
- *
- * The **outcome whole**, rather than a total: the point of the ladder is that the chain is visible,
- * and a log that kept only the sum would be a log nobody can argue with. The character's *name* is
- * deliberately not in here — it is looked up when the log is read, so a rename does not leave the
- * history calling somebody by a name they no longer have.
- *
- * **Moved here from `routes/rolls/rollPayloads.ts` by TICKET-LIVE-02**, which made it a wire shape
- * in the literal sense: the same object now rides the socket to every Member of the table, so the
- * browser reads it as well as the server. `useRoller` turns one into a log row without asking for
- * the log again.
- */
-export interface RollLogPayload {
-  characterId: string;
-  outcome: RollOutcome;
-}
-
-/**
- * What a client sends to roll (v3 Req 41.6, 45.2)
- *
- * **Which roll, and nothing else.** The dice are the server's — a body carrying `total`, `results`
- * or `pool` is refused by name, because a client that could report its own result is a client that
- * could report any result, and that is the whole of what this ticket moves.
- */
-export interface RollRequest {
-  rollId: string;
-}
-
-/**
- * One roll as the table reads it (v3 Req 41.6)
- *
- * The `RollOutcome` the engine produced, plus the three things a *shared* log needs that a private
- * one did not: which character rolled, who was driving them, and where the roll sits in the
- * session's order. `seq` is the Event's own — the same `(session, seq)` key LIVE-03 replays from,
- * which is why the log is read that way here rather than by timestamp.
- */
-export interface SessionRoll extends RollOutcome {
-  /** The Event's id, so a list can key on something the server minted */
-  id: string;
-  seq: number;
-  characterId: string;
-  characterName: string;
-  /** The Account that rolled, by the name it signed up with — `null` if that profile has gone */
-  rolledBy: string | null;
-}
-
-/** What `GET /api/sessions/:id/rolls` answers — the table's log, newest first */
-export interface SessionRollListing {
-  rolls: SessionRoll[];
 }
 
 /**

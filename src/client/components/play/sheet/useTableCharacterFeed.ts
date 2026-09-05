@@ -9,8 +9,8 @@
  *
  * Every Event goes to `characterStore.applyTableEvent`, which answers one of three things. **applied**
  * — the sheet now holds the value, and everything derived from it re-renders through the Kernel as
- * it always has. **elsewhere** — somebody else's character, or a roll, which stores nothing; the
- * roll log has its own listener and this must not refetch a sheet every time dice are thrown.
+ * it always has. **elsewhere** — somebody else's character, or a retired Event type an old log still
+ * holds (`liveEvents.ts`'s `RETIRED_EVENT_TYPES`), which stores nothing.
  * **stale** — it was about this sheet and only a re-read can say what the sheet now is: a built
  * item, a learned spell, a Snapshot refresh that moved the rules underneath it.
  *
@@ -36,9 +36,9 @@
  * used to be that only a `stale` did. The failure is specific and it defeats the resync above: a
  * re-read is composed on the server *before* the Event lands, the Event arrives and is applied to
  * the sheet, and then the older answer arrives and overwrites it — leaving a sheet that is a step
- * behind with nothing left to correct it. The read that follows is the fix, and it is the same fold
- * `useTableRollLog` performs for the same reason: a live feed and a fetch race, and the fetch is the
- * one that is out of date.
+ * behind with nothing left to correct it. The read that follows is the fix, and the reason is
+ * general rather than particular to a sheet: a live feed and a fetch race, and the fetch is the one
+ * that is out of date.
  *
  * **Validates: v3 Req 44.6, 44.7**
  */

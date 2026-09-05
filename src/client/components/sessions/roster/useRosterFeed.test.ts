@@ -2,14 +2,15 @@
  * The roster moves when the table does (TICKET-DM-04, v3 Req 49.9)
  *
  * The ticket's fourth criterion: *a player spending points in their own browser moves that row in the
- * DM's roster with no refresh; so does another Member's roll and the DM's own adjustment*. Each of
- * those three is a different path through this hook, and the difference is the point:
+ * DM's roster with no refresh; so does the DM's own adjustment*. Each is a different path through
+ * this hook, and the difference is the point:
  *
  * - **A DM's adjustment applies**, patching the cached character in place — no request at all.
  * - **A player's point spend is structural**, so it cannot be applied and earns **one** coalesced
  *   re-read, however many arrive together.
- * - **A roll stores nothing**, so it must provoke neither. A roster that refetched the party every
- *   time somebody threw dice would be the most expensive surface in the app.
+ * - **A retired Event type stores nothing**, so it must provoke neither. TICKET-ROLL-09's `roll` is
+ *   the one such type, still deliverable by LIVE-03's replay, and a roster that refetched the party
+ *   over each replayed one would be the most expensive surface in the app.
  *
  * Plus the two the whole roster rests on: a **Snapshot refresh** re-reads the *rules*, because every
  * number here is priced against them; and the **adjustments come off the feed**, which is what makes
@@ -27,13 +28,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CharacterDocument } from '#shared/types/api';
-import {
-  DM_ACTION,
-  MEMBER_ROLE,
-  PLAYER_ACTION,
-  ROLL_EVENT,
-  SESSION_EVENT,
-} from '#shared/types/api';
+import { DM_ACTION, MEMBER_ROLE, PLAYER_ACTION, SESSION_EVENT } from '#shared/types/api';
 import type { LiveEvent, LiveEventMessage } from '#shared/types/liveSocket';
 import type { LiveRoomView } from '../../../services/liveSocket';
 
@@ -188,13 +183,15 @@ describe('useRosterFeed', () => {
     expect(reads.characters).toHaveBeenCalledTimes(1);
   });
 
-  it('does nothing at all for a roll, which stores nothing', () => {
+  it('does nothing at all for a retired Event type an old log still holds', () => {
+    // A `roll` this build cannot write and TICKET-LIVE-03's replay can still deliver — see
+    // `liveEvents.ts`'s `RETIRED_EVENT_TYPES` for why answering `elsewhere` is load-bearing here
     const { result, reads } = mountFeed();
 
     const before = result.current.characters;
 
     arrive({
-      type: ROLL_EVENT,
+      type: 'roll',
       payload: { characterId: 'character-1', outcome: { total: 17 } },
     });
 

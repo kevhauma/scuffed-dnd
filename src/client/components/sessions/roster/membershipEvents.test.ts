@@ -7,9 +7,9 @@
  * The three things worth proving here, each of which the hook above can only demonstrate and not
  * pin down:
  *
- * 1. **Only membership Events touch the list.** Everything a table does in quantity — actions,
- *    adjustments, rolls — has to leave it alone, and *leave alone* has to be `elsewhere` rather than
- *    `stale`, or the roster asks the server about every roll.
+ * 1. **Only membership Events touch the list.** Everything a table does in quantity — actions and
+ *    adjustments — has to leave it alone, and *leave alone* has to be `elsewhere` rather than
+ *    `stale`, or the roster asks the server who is here every time anybody spends a point.
  * 2. **A join is the one that cannot be applied**, and it says so honestly rather than dropping the
  *    Event or inventing a row out of an id.
  * 3. **An unreadable payload asks rather than guesses.** A membership Event whose shape this build
@@ -20,13 +20,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { SessionMemberSummary } from '#shared/types/api';
-import {
-  DM_ACTION,
-  MEMBER_ROLE,
-  PLAYER_ACTION,
-  ROLL_EVENT,
-  SESSION_EVENT,
-} from '#shared/types/api';
+import { DM_ACTION, MEMBER_ROLE, PLAYER_ACTION, SESSION_EVENT } from '#shared/types/api';
 import type { LiveEvent } from '#shared/types/liveSocket';
 import { EVENT_EFFECT } from '../../../services/liveEvents';
 import { applyEventToMembers } from './membershipEvents';
@@ -161,9 +155,8 @@ describe('applyEventToMembers', () => {
 
   it('leaves the list alone for everything that is not about a seat', () => {
     // `elsewhere` rather than `stale` for all of these, which is what stops a roster asking the
-    // server who is at the table every time somebody throws dice
+    // server who is at the table every time a Player spends a point
     const notAboutSeats = [
-      anEvent(ROLL_EVENT, { characterId: 'character-1' }),
       anEvent(DM_ACTION.AWARD_EXPERIENCE, { characterId: 'character-1', after: 300 }),
       anEvent(PLAYER_ACTION.INVEST_STAT_POINTS, { characterId: 'character-1' }),
       anEvent(SESSION_EVENT.SNAPSHOT_REFRESHED, { rulesetId: 'ruleset-1' }),

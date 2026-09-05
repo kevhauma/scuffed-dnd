@@ -1,23 +1,23 @@
 /**
  * Rolls Section Tests
  *
- * What a Player actually sees when they roll. `CombatRoller.test.tsx` covered this before
- * TICKET-ROLL-06 reshaped the result; without these, the new `RollOutcome` shape — per-die `size`,
- * `input → notation`, no bonus — would be rendered by three components and asserted by none.
+ * What a Player sees when they want to know which dice to pick up. The section draws a derived pool
+ * and nothing else — TICKET-ROLL-09 took the button, the result and the breakdown with the resolver,
+ * so what is asserted here is a *display*: the dice, the phrase that names them, the input behind it,
+ * and a chip when the pool cannot be derived at all.
  *
- * **And the pool survives the button** (TICKET-DM-05): with no handler — the table's DM, whose roll
- * `rollDice.ts` refuses outright — the ladder moves off the button label into text, so the row still
- * says what would be thrown.
+ * **There is no reader branch left.** TICKET-DM-05's read-only variant, which existed because the
+ * server refused a DM's roll, is now the only shape there is — the *renders identically for a Player
+ * and a DM* case lives in `CharacterSheet.dmView.test.tsx`, where both readers can be arranged.
  *
- * Pure props, so no store and no mock: the section is given a group list and a result exactly as
- * `useCharacterSheet` and `useRoller` produce them.
+ * Pure props, so no store and no mock: the section is given a group list exactly as
+ * `useCharacterSheet` produces one.
  *
- * **Validates: Concept 08; Requirements 15.1, 15.4, 16.6, 21.1-21.5; v3 Req 42.7, 49.10**
+ * **Validates: Concept 08; Requirements 13.4, 16.6, 21.1-21.5; v3 Req 42.7, 49.10**
  */
 
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
-import type { RollOutcome } from '#shared/types/formula';
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
 import { RollsSection } from './RollsSection';
 import type { RollGroup } from './useCharacterSheet';
 
@@ -30,237 +30,121 @@ const melee: RollGroup = {
       name: 'Melee',
       input: { value: 39, error: null },
       notation: { text: '1D20 + 1D12 + 1D6 + 1', error: null },
+      dice: [
+        { size: 20, count: 1 },
+        { size: 12, count: 1 },
+        { size: 6, count: 1 },
+      ],
+      flat: 1,
     },
   ],
 };
 
-const result: RollOutcome = {
-  rollId: 'mel-id',
-  rollName: 'Melee',
-  input: 39,
-  dice: [
-    { size: 20, rolls: [14], total: 14 },
-    { size: 12, rolls: [9], total: 9 },
-    { size: 6, rolls: [2], total: 2 },
+/** Melee priced at 12 instead: one D12, and two rungs that earned nothing */
+const sparse: RollGroup = {
+  label: 'offence',
+  rolls: [
+    {
+      id: 'mel-id',
+      name: 'Melee',
+      input: { value: 12, error: null },
+      notation: { text: '0D20 + 1D12 + 0D6 + 0', error: null },
+      dice: [
+        { size: 20, count: 0 },
+        { size: 12, count: 1 },
+        { size: 6, count: 0 },
+      ],
+      flat: 0,
+    },
   ],
-  diceTotal: 25,
-  flat: 1,
-  total: 26,
-  notation: '1D20 + 1D12 + 1D6 + 1',
-  timestamp: '2024-01-01T00:00:00.000Z',
 };
 
-/** The section with one offence roll and nothing rolled yet */
-function renderSection(overrides: Partial<Parameters<typeof RollsSection>[0]> = {}) {
-  const onRoll = vi.fn();
-  render(
-    <RollsSection
-      rollGroups={[melee]}
-      results={{}}
-      errors={{}}
-      canRoll
-      onRoll={onRoll}
-      {...overrides}
-    />
-  );
-  return { onRoll };
-}
+/** A roll whose input never evaluated, so there is no pool to show */
+const broken: RollGroup = {
+  label: 'offence',
+  rolls: [
+    {
+      id: 'mel-id',
+      name: 'Melee',
+      input: { value: null, error: 'Undefined variable: STR' },
+      notation: { text: null, error: 'Undefined variable: STR' },
+      dice: [],
+      flat: 0,
+    },
+  ],
+};
 
 describe('RollsSection', () => {
-  it('should label the button with the pool rather than a bonus', () => {
-    renderSection();
+  it('should show the pool as dice, one entry per rung that has any', () => {
+    render(<RollsSection rollGroups={[melee]} />);
 
-    // The whole ticket in one assertion: the dice are derived from the character's number
-    expect(screen.getByRole('button', { name: 'Roll 1D20 + 1D12 + 1D6 + 1' })).toBeDefined();
+    // The whole ticket in three assertions: the dice are derived from the character's number
+    expect(screen.getByText('1D20')).toBeDefined();
+    expect(screen.getByText('1D12')).toBeDefined();
+    expect(screen.getByText('1D6')).toBeDefined();
+  });
+
+  it('should show the flat the ladder could not fill a die with', () => {
+    render(<RollsSection rollGroups={[melee]} />);
+
+    expect(screen.getByText('+ 1')).toBeDefined();
+  });
+
+  it('should keep the notation beside the dice, since the ladder governs that string', () => {
+    render(<RollsSection rollGroups={[melee]} />);
+
+    expect(screen.getByText('1D20 + 1D12 + 1D6 + 1')).toBeDefined();
     expect(screen.getByText('input 39')).toBeDefined();
   });
 
-  it('should ask the hook to roll the definition by id', () => {
-    const { onRoll } = renderSection();
+  it('should draw no die for a rung that earned none, while the notation still writes it', () => {
+    // `showZeroTerms` is the ladder's decision about the *phrase*; there is nothing to pick up for
+    // a `0D20`, so the icons and the string legitimately disagree on that one rung
+    render(<RollsSection rollGroups={[sparse]} />);
 
-    fireEvent.click(screen.getByRole('button', { name: /^Roll/ }));
-
-    expect(onRoll).toHaveBeenCalledWith('mel-id');
+    expect(screen.getByText('0D20 + 1D12 + 0D6 + 0')).toBeDefined();
+    expect(screen.getByText('1D12')).toBeDefined();
+    expect(screen.queryByText('0D20')).toBeNull();
+    expect(screen.queryByText('0D6')).toBeNull();
   });
 
-  it('should spell out the whole chain of a rolled result', () => {
-    renderSection({ results: { 'mel-id': result } });
+  it('should draw no flat term for a pool that carries none', () => {
+    render(<RollsSection rollGroups={[sparse]} />);
 
-    // Input → pool, every die by **size**, then the dice total, the flat and the total
-    expect(screen.getByText('input 39 → 1D20 + 1D12 + 1D6 + 1')).toBeDefined();
-    expect(screen.getByText('D20: 14')).toBeDefined();
-    expect(screen.getByText('D12: 9')).toBeDefined();
-    expect(screen.getByText('D6: 2')).toBeDefined();
-    expect(screen.getByText('dice 25 · flat 1')).toBeDefined();
-    expect(screen.getByText('26')).toBeDefined();
+    expect(screen.queryByText('+ 0')).toBeNull();
   });
 
-  it('should drop a rung that rolled no dice from the per-die list', () => {
-    // `showZeroTerms` keeps `0D20` in the *notation*; there is nothing to print for it here
-    renderSection({
-      results: {
-        'mel-id': { ...result, dice: [{ size: 20, rolls: [], total: 0 }, ...result.dice.slice(1)] },
-      },
-    });
-
-    expect(screen.queryByText(/^D20:/)).toBeNull();
-    expect(screen.getByText('D12: 9')).toBeDefined();
-  });
-
-  it('should chip a roll whose pool could not be derived, and refuse to roll it', () => {
-    renderSection({
-      rollGroups: [
-        {
-          label: 'offence',
-          rolls: [
-            {
-              id: 'mel-id',
-              name: 'Melee',
-              input: { value: null, error: 'Undefined variable: STR' },
-              notation: { text: null, error: 'Undefined variable: STR' },
-            },
-          ],
-        },
-      ],
-    });
+  it('should chip a roll whose pool could not be derived, and show no dice for it', () => {
+    render(<RollsSection rollGroups={[broken]} />);
 
     expect(screen.getByRole('img', { name: /Undefined variable: STR/ })).toBeDefined();
-    // No pool for the label, so the button falls back to the roll's name — and is disabled
-    const button = screen.getByRole('button', { name: 'Roll Melee' }) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
+    expect(screen.queryByText(/D\d/)).toBeNull();
+    // The chip is the whole explanation — the input it could not evaluate is not repeated beside it
+    expect(screen.queryByText(/^input /)).toBeNull();
   });
 
-  it('should report a failed roll beside that roll rather than fatally', () => {
-    renderSection({ errors: { 'mel-id': 'Undefined variable: STR' } });
+  it('should offer no control of any kind, the dice being thrown on the table', () => {
+    render(<RollsSection rollGroups={[melee]} />);
 
-    expect(screen.getByText('Undefined variable: STR')).toBeDefined();
-    // The rest of the section is still there
-    expect(screen.getByRole('heading', { name: 'Rolls' })).toBeDefined();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('should head each category only when there is more than one to tell apart', () => {
-    renderSection();
+    render(<RollsSection rollGroups={[melee]} />);
+
     expect(screen.queryByRole('heading', { name: 'offence' })).toBeNull();
+    // Sanity: the section itself is headed
+    expect(screen.getByRole('heading', { name: 'Rolls' })).toBeDefined();
 
-    screen.getByRole('heading', { name: 'Rolls' }); // sanity: the section itself is headed
-
-    render(
-      <RollsSection
-        rollGroups={[melee, { label: 'defence', rolls: [] }]}
-        results={{}}
-        errors={{}}
-        canRoll
-        onRoll={vi.fn()}
-      />
-    );
+    render(<RollsSection rollGroups={[melee, { label: 'defence', rolls: [] }]} />);
 
     expect(screen.getByRole('heading', { name: 'offence' })).toBeDefined();
     expect(screen.getByRole('heading', { name: 'defence' })).toBeDefined();
   });
 
   it('should say so for a ruleset that defines no rolls', () => {
-    renderSection({ rollGroups: [] });
+    render(<RollsSection rollGroups={[]} />);
 
     expect(screen.getByText('This ruleset defines no rolls.')).toBeDefined();
-  });
-
-  it('should disable every roll when the character cannot be calculated', () => {
-    renderSection({ canRoll: false });
-
-    const button = screen.getByRole('button', { name: /^Roll/ }) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
-  });
-
-  describe('with no roll handler, which is the table’s DM (TICKET-DM-05)', () => {
-    /** The section as a reader who may not roll sees it */
-    function renderReadOnly(results: Record<string, RollOutcome> = {}) {
-      render(<RollsSection rollGroups={[melee]} results={results} errors={{}} canRoll />);
-    }
-
-    it('should draw no roll button at all — absent, not disabled', () => {
-      // `canRoll` stays true: the roll is perfectly resolvable, it is just not this reader's to make,
-      // and a disabled button would say *not now* where the truth is *not ever, by you*
-      renderReadOnly();
-
-      const button = screen.queryByRole('button', { name: /^Roll/ });
-
-      expect(button).toBeNull();
-    });
-
-    it('should still show the pool that would have been thrown', () => {
-      // The label was the only place the ladder appeared, so hiding the button with it would lose
-      // information to remove an affordance
-      renderReadOnly();
-
-      const pool = screen.getByText('1D20 + 1D12 + 1D6 + 1');
-      const input = screen.getByText('input 39');
-
-      expect(pool).toBeDefined();
-      expect(input).toBeDefined();
-    });
-
-    it('should say whose roll it is, and that the table refuses one made for them', () => {
-      renderReadOnly();
-
-      const notice = screen.getByText(/Only the Player rolls their own dice/);
-
-      expect(notice).toBeDefined();
-    });
-
-    it('should still show what was last rolled, the log being the point of reading it', () => {
-      renderReadOnly({ 'mel-id': result });
-
-      const chain = screen.getByText('input 39 → 1D20 + 1D12 + 1D6 + 1');
-      const total = screen.getByText('26');
-
-      expect(chain).toBeDefined();
-      expect(total).toBeDefined();
-    });
-
-    it('should not repeat a chip for a roll whose pool could not be derived', () => {
-      // The chip above already says why there is no pool; printing nothing beside it is the honest
-      // count of explanations
-      render(
-        <RollsSection
-          rollGroups={[
-            {
-              label: 'offence',
-              rolls: [
-                {
-                  id: 'mel-id',
-                  name: 'Melee',
-                  input: { value: null, error: 'Undefined variable: STR' },
-                  notation: { text: null, error: 'Undefined variable: STR' },
-                },
-              ],
-            },
-          ]}
-          results={{}}
-          errors={{}}
-          canRoll
-        />
-      );
-
-      const chips = screen.getAllByRole('img', { name: /Undefined variable: STR/ });
-      const button = screen.queryByRole('button', { name: /^Roll/ });
-
-      expect(chips).toHaveLength(1);
-      expect(button).toBeNull();
-    });
-  });
-
-  it('should replay the settle animation on each new roll', () => {
-    // Keyed on the timestamp, so a repeat roll remounts the breakdown rather than needing a timer
-    const { container } = render(
-      <RollsSection
-        rollGroups={[melee]}
-        results={{ 'mel-id': result }}
-        errors={{}}
-        canRoll
-        onRoll={vi.fn()}
-      />
-    );
-
-    expect(container.querySelector('.animate-roll-settle')).not.toBeNull();
   });
 });

@@ -1,28 +1,31 @@
 /**
- * Roll Definition Aggregator Tests
+ * Roll Definition Pool Tests
  *
- * The successor to `combatRoll.test.ts`, which went with `rollCombatSkill`. The contract it tested
- * is kept and strengthened: **the roll reads the calculated input rather than re-evaluating the
- * formula**, which is what makes "a roll can never disagree with the sheet" structural rather than
- * a promise — the sheet labels its button from the same map.
+ * **Direct cover for `rollPool`, which had none** (TICKET-ROLL-09). Every case in this file used to
+ * exercise `rollRollDefinition`, and `rollPool` was reached only through it — so deleting the
+ * resolver would have left the surviving crown jewel of the dice engine tested by nothing but its
+ * callers. These are that cover, written against the function itself.
  *
- * **Validates: Concepts 07, 08; Requirements 15.1, 15.2**
+ * What it has to answer: the pool a number decomposes to, the phrase that names it, that the two
+ * come from **one** walk, and that a definition whose ladder is gone is refused by name rather than
+ * silently producing an empty pool.
+ *
+ * **Validates: Concepts 07, 08**
  */
 
 import { describe, expect, it } from 'vitest';
-import type { CalculatedCharacter } from '../../types/character';
-import type { Configuration, RollDefinition } from '../../types/config';
-import type { FormulaResult } from '../../types/formula';
-import { formulaError, isFormulaError } from '../formula/errors';
-import { rollRollDefinition } from './rollDefinition';
+import type { Configuration, DiceLadder, RollDefinition } from '../../types/config';
+import { isFormulaError } from '../formula/errors';
+import { decomposeValue, formatLadderNotation } from './diceLadder';
+import { rollPool } from './rollDefinition';
 
-const ladder = {
+const ladder: DiceLadder = {
   id: 'ladder',
   name: 'Standard',
   description: '',
   dieSizes: [20, 12, 6],
   showZeroTerms: true,
-  remainder: 'flat' as const,
+  remainder: 'flat',
 };
 
 const melee: RollDefinition = {
@@ -56,126 +59,103 @@ function createConfig(overrides: Partial<Configuration> = {}): Configuration {
   };
 }
 
-/** A calculated character carrying just the one map this function reads */
-function createCharacter(rollInputs: Record<string, FormulaResult>): CalculatedCharacter {
-  return {
-    id: 'char1',
-    name: 'Aria',
-    configurationId: 'config1',
-    raceIds: [],
-    investedStatPoints: {},
-    investedSkillPoints: {},
-    currentResourceValues: {},
-    experience: 0,
-    inventory: { equippedItems: {}, composedItems: [] },
-    createdAt: '2024-01-01',
-    updatedAt: '2024-01-01',
-    statValues: {},
-    statTotal: 0,
-    skillLevels: {},
-    skillBonuses: {},
-    skillContributions: {},
-    skillFocus: {},
-    rollInputs,
-    equipmentBonuses: [],
-  };
-}
-
-/** A deterministic stand-in for Math.random, cycling through the given values */
-function sequenceRng(values: number[]): () => number {
-  let index = 0;
-  return () => values[index++ % values.length];
-}
-
-describe('rollRollDefinition', () => {
-  it('should decompose the calculated input and roll the resulting pool', () => {
+describe('rollPool', () => {
+  it('should decompose the input down the definition’s ladder and name the pool', () => {
     // 39 is Concept 07's headline row: 1D20 + 1D12 + 1D6 + 1
-    const result = rollRollDefinition(
-      melee,
-      createCharacter({ 'mel-id': 39 }),
-      createConfig(),
-      sequenceRng([0, 0.5, 0.999]),
-      '2024-01-01T00:00:00.000Z'
-    );
+    const config = createConfig();
+    const pool = rollPool(melee, 39, config);
 
-    if (isFormulaError(result)) throw new Error('expected a roll, got an error');
+    if (isFormulaError(pool)) throw new Error('expected a pool, got an error');
 
-    expect(result.input).toBe(39);
-    expect(result.notation).toBe('1D20 + 1D12 + 1D6 + 1');
-    expect(result.dice).toEqual([
-      { size: 20, rolls: [1], total: 1 },
-      { size: 12, rolls: [7], total: 7 },
-      { size: 6, rolls: [6], total: 6 },
+    expect(pool.decomposition.counts).toEqual([
+      { size: 20, count: 1 },
+      { size: 12, count: 1 },
+      { size: 6, count: 1 },
     ]);
-    expect(result.diceTotal).toBe(14);
-    expect(result.flat).toBe(1);
-    expect(result.total).toBe(15);
-    expect(result.rollName).toBe('Melee');
-    expect(result.timestamp).toBe('2024-01-01T00:00:00.000Z');
+    expect(pool.decomposition.flat).toBe(1);
+    expect(pool.notation).toBe('1D20 + 1D12 + 1D6 + 1');
   });
 
-  it('should read the calculated input rather than re-evaluating the formula', () => {
-    // The definition's own `input` string says `STR`, and there is no STR in this ruleset at all.
-    // The roll still works, because the *number* is what it reads — which is exactly the guarantee:
-    // the sheet's button and this function cannot disagree, since they read the same map.
-    const result = rollRollDefinition(
-      melee,
-      createCharacter({ 'mel-id': 12 }),
-      createConfig({ stats: [] }),
-      () => 0
-    );
+  it('should keep a rung that earned no dice, so the caller decides whether to show it', () => {
+    // The sheet draws no `0D20` icon and the notation still writes one — both readings of the same
+    // entry, which is only possible because the walk keeps it
+    const config = createConfig();
+    const pool = rollPool(melee, 12, config);
 
-    if (isFormulaError(result)) throw new Error('expected a roll, got an error');
-    expect(result.notation).toBe('0D20 + 1D12 + 0D6 + 0');
+    if (isFormulaError(pool)) throw new Error('expected a pool, got an error');
+
+    expect(pool.decomposition.counts).toEqual([
+      { size: 20, count: 0 },
+      { size: 12, count: 1 },
+      { size: 6, count: 0 },
+    ]);
+    expect(pool.notation).toBe('0D20 + 1D12 + 0D6 + 0');
   });
 
-  it('should return the input error rather than rolling zero', () => {
-    const broken = formulaError('undefined-variable', 'Undefined variable: STR');
+  it('should derive the counts and the phrase from one walk rather than two', () => {
+    // The guarantee the sheet leans on: its dice icons come from `decomposition` and its label from
+    // `notation`, so they cannot disagree. Asserted as an equality against the pair run separately
+    const config = createConfig();
+    const pool = rollPool(melee, 26, config);
 
-    const result = rollRollDefinition(melee, createCharacter({ 'mel-id': broken }), createConfig());
+    if (isFormulaError(pool)) throw new Error('expected a pool, got an error');
 
-    expect(result).toBe(broken);
+    const walked = decomposeValue(26, ladder);
+    const printed = formatLadderNotation(walked, ladder);
+
+    expect(pool.decomposition).toEqual(walked);
+    expect(pool.notation).toBe(printed);
+  });
+
+  it('should honour the ladder’s own showZeroTerms rather than a setting of its own', () => {
+    const quiet: DiceLadder = { ...ladder, showZeroTerms: false };
+    const config = createConfig({ diceLadders: [quiet] });
+    const pool = rollPool(melee, 12, config);
+
+    if (isFormulaError(pool)) throw new Error('expected a pool, got an error');
+
+    expect(pool.notation).toBe('1D12 + 0');
+  });
+
+  it('should read the ladder the definition names rather than the first one listed', () => {
+    const other: DiceLadder = { ...ladder, id: 'other', dieSizes: [100] };
+    const config = createConfig({ diceLadders: [other, ladder] });
+    const pool = rollPool(melee, 39, config);
+
+    if (isFormulaError(pool)) throw new Error('expected a pool, got an error');
+
+    expect(pool.notation).toBe('1D20 + 1D12 + 1D6 + 1');
+  });
+
+  it('should carry a fractional input into the flat, as TICKET-ROLL-08 settled', () => {
+    // Endurance's 22.4 — the workbook's own sample, and the reason the flat is `ROUND`ed
+    const config = createConfig();
+    const pool = rollPool(melee, 22.4, config);
+
+    if (isFormulaError(pool)) throw new Error('expected a pool, got an error');
+
+    expect(pool.notation).toBe('1D20 + 0D12 + 0D6 + 2');
   });
 
   it('should refuse a roll whose ladder is gone, naming the roll', () => {
-    const result = rollRollDefinition(
-      melee,
-      createCharacter({ 'mel-id': 12 }),
-      createConfig({ diceLadders: [] })
-    );
+    // Reachable from an imported file that arrived already broken — the validator reports it too,
+    // and a pool with no dice would be a confident wrong answer (Concept 00 §7)
+    const config = createConfig({ diceLadders: [] });
+    const pool = rollPool(melee, 12, config);
 
-    expect(result).toMatchObject({
+    expect(pool).toMatchObject({
       kind: 'not-evaluable',
       source: { kind: 'roll', id: 'mel-id', name: 'Melee' },
     });
   });
 
-  it('should refuse a roll the calculation never saw', () => {
-    // Reachable when a definition is added to the ruleset after the character was calculated
-    const result = rollRollDefinition(melee, createCharacter({}), createConfig());
+  it('should refuse a roll on a ruleset that lists no ladders at all', () => {
+    // `diceLadders` is optional on a `Configuration`, so absent and empty are two different shapes
+    // and both have to reach the same refusal
+    const config = createConfig({ diceLadders: undefined });
+    const pool = rollPool(melee, 12, config);
 
-    expect(result).toMatchObject({
-      kind: 'not-evaluable',
-      source: { kind: 'roll', name: 'Melee' },
-    });
-  });
-
-  it('should take its randomness from the injected source, never from Math.random', () => {
-    const first = rollRollDefinition(
-      melee,
-      createCharacter({ 'mel-id': 39 }),
-      createConfig(),
-      () => 0
-    );
-    const second = rollRollDefinition(
-      melee,
-      createCharacter({ 'mel-id': 39 }),
-      createConfig(),
-      () => 0.999
-    );
-
-    if (isFormulaError(first) || isFormulaError(second)) throw new Error('expected rolls');
-    expect(first.total).toBe(1 + 1 + 1 + 1); // every die at its minimum, plus the flat
-    expect(second.total).toBe(20 + 12 + 6 + 1); // every die at its maximum
+    const refused = isFormulaError(pool);
+    expect(refused).toBe(true);
   });
 });

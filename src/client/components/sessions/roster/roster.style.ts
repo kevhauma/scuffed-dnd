@@ -62,9 +62,3 @@ export const overMaxStyles = 'text-amber';
 
 /** The characters nobody at the table owns any more — a state, said quietly */
 export const departedStyles = `${groupStyles} border-dashed`;
-
-/** One roll in the table's log */
-export const rollRowStyles = [
-  'flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1',
-  'border-stone-200 border-b py-2 last:border-b-0',
-].join(' ');

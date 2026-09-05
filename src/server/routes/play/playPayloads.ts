@@ -66,15 +66,16 @@ import { requireActive, snapshotOf } from '../sessions/sessionPayloads';
 /**
  * The rules one character is played by, and the table they are played at
  *
- * **Exported for TICKET-ROLL-07**, which is a second kind of act at the same table — the two states
- * a sheet takes no writes in are the same two a roll cannot happen in, and answering that question
- * twice is how they would come to differ.
+ * **Module-local again since TICKET-ROLL-09** (the CR-39 rule). It was exported for TICKET-ROLL-07,
+ * which was a second kind of act at the same table and asked the same *can this sheet be written to*
+ * question; that route is gone, and an export with no consumer outside its own file is supported API
+ * nobody consumes.
  *
  * @param row The character being written to
  * @returns Its table's id and the Snapshot that table plays against
  * @throws {AppError} 409 when the character sits at no table or its table has been archived
  */
-export function playedAt(row: CharacterRow): { sessionId: string; rules: Configuration } {
+function playedAt(row: CharacterRow): { sessionId: string; rules: Configuration } {
   if (row.sessionId === null) {
     throw conflict(
       'This character is not at a table, so it cannot be played. Characters uploaded from a ' +
@@ -98,8 +99,12 @@ export function playedAt(row: CharacterRow): { sessionId: string; rules: Configu
  * A row this server wrote is a row this server can parse, so the assertion is a statement about our
  * own storage rather than a claim about untrusted input — `toCharacterDocument`'s reasoning, at the
  * other end of the same boundary.
+ *
+ * **Module-local again since TICKET-ROLL-09**, with `playedAt` above it and for the same reason: the
+ * roll route was the one caller outside this file, and an export nothing imports is supported API
+ * nobody consumes (the CR-39 rule).
  */
-export function playerStateOf(row: CharacterRow): Character {
+function playerStateOf(row: CharacterRow): Character {
   return JSON.parse(row.data) as Character;
 }
 

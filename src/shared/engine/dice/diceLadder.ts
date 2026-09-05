@@ -2,11 +2,18 @@
  * Dice Ladder
  *
  * Turns a single number into a dice pool by walking a configured ladder of die sizes greedily,
- * largest first, with whatever will not fill another die left as a flat bonus (Concept 07) — then
- * rolls that pool and prints it the way the sheet prints it (TICKET-ROLL-04).
+ * largest first, with whatever will not fill another die left as a flat bonus (Concept 07) — and
+ * prints that pool the way the sheet prints it (TICKET-ROLL-04).
  *
- * The decomposition is pure and total: every input produces one, including the inputs a ladder
- * cannot really express. Only the roll is non-deterministic, and its randomness is a parameter.
+ * **Deriving the pool is all this module does, and since TICKET-ROLL-09 it is all it can do.**
+ * `rollDecomposition` and `LadderRollResult` threw the pool and reported what came up; the dice are
+ * plastic now
+ * ([D2](../../../../docs/v4.1_feedback/overview.md#d2--dice-are-physical-and-the-roll-resolution-stack-leaves-the-app)),
+ * so the sheet shows what to pick up and the table does the rest. What is left is pure and
+ * deterministic throughout — there is no randomness in this file to be a parameter of.
+ *
+ * The decomposition is total as well as pure: every input produces one, including the inputs a
+ * ladder cannot really express.
  *
  * ## The flat term is `ROUND`ed, because the sheet rounds it (TICKET-ROLL-08)
  *
@@ -21,9 +28,7 @@
  */
 
 import type { DiceLadder } from '../../types/config';
-import type { DieRollResult } from '../../types/formula';
 import { roundHalfAwayFromZero } from '../formula/functions';
-import { type RandomSource, rollDie } from './diceSimulator';
 
 /**
  * How many dice of one size a decomposition asks for
@@ -118,57 +123,6 @@ export function decomposeValue(value: number, ladder: DiceLadder): LadderDecompo
 function roundFlat(remainder: number): number {
   const rounded = roundHalfAwayFromZero(remainder);
   return rounded === 0 ? 0 : rounded;
-}
-
-/**
- * A rolled pool: what each rung produced, the flat it carries, and the number that matters
- *
- * `DieRollResult` lives in `types/formula.ts` since TICKET-ROLL-06, because `RollOutcome` carries
- * it and `types/` cannot import from `engine/`. It replaced the old six-name `DiceRollResult`
- * union outright — there is one dice-result shape.
- */
-export interface LadderRollResult {
-  /** One entry per rung of the decomposition, in ladder order — a rung with no dice included */
-  dice: DieRollResult[];
-  flat: number;
-  /** Σ every die, plus the flat */
-  total: number;
-}
-
-/**
- * Roll a decomposed pool (Concept 07, TICKET-ROLL-04)
- *
- * Takes a decomposition rather than a value and a ladder, so rolling cannot disagree with what the
- * sheet displayed: the same `LadderDecomposition` is shown and rolled. Randomness is a parameter,
- * per the convention `rollDice`/`rollCombatSkill` set — production callers pass nothing, and a test
- * injects a sequence rather than spying on `Math.random`.
- *
- * A rung with no dice is **still an entry**, with empty `rolls` and a zero total, for the same
- * reason `decomposeValue` keeps it: whether `0D20` is shown is `showZeroTerms`'s decision at
- * display time, and dropping the rung here would take that decision away.
- *
- * @param decomposition - What to roll
- * @param rng - Source of randomness; defaults to `Math.random`
- * @returns Per-rung results, the flat, and their sum
- */
-export function rollDecomposition(
-  decomposition: LadderDecomposition,
-  rng: RandomSource = Math.random
-): LadderRollResult {
-  const dice: DieRollResult[] = decomposition.counts.map(({ size, count }) => {
-    const rolls: number[] = [];
-    for (let i = 0; i < count; i++) {
-      rolls.push(rollDie(size, rng));
-    }
-
-    return { size, rolls, total: rolls.reduce((sum, roll) => sum + roll, 0) };
-  });
-
-  return {
-    dice,
-    flat: decomposition.flat,
-    total: dice.reduce((sum, rung) => sum + rung.total, 0) + decomposition.flat,
-  };
 }
 
 /**

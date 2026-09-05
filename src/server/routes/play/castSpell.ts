@@ -1,9 +1,8 @@
 /**
  * `POST /api/characters/:id/cast-spell` — spend what a learned spell costs (TICKET-SPL-02)
  *
- * A **resource spend, not a roll**: no dice are involved, so server-resolved rolls are untouched,
- * and whatever a spell's effect text says about rolling stays a Player-driven roll on the existing
- * roll surface.
+ * A **resource spend, not a roll**: no dice are involved. Whatever a spell's effect text says about
+ * rolling is thrown on the table by hand (TICKET-ROLL-09), and this route moves a number.
  *
  * This said the rule *"ends in the same `adjustResourceValue` a hand-typed deduction goes through"*
  * until TICKET-SPL-04, and it no longer does: a spell can name several pools, so

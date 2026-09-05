@@ -1,9 +1,10 @@
 /**
  * Listen to a table for as long as a surface is on screen (TICKET-LIVE-02)
  *
- * The one place a play-mode surface joins a room. Two callers on the sheet today — the character
- * feed and the roll log — which is why the connection under it counts its rooms: the second hook
- * unmounting must not take the first one's feed with it.
+ * The one place a play-mode surface joins a room. **The connection under it counts its rooms**, and
+ * that is not an artefact of how many callers there happen to be: the sheet and the roster both join,
+ * and TICKET-ROLL-09's deletion of the roll log left the sheet with one hook where it had two — so a
+ * second hook unmounting must not take the first one's feed with it, whichever pair is on screen.
  *
  * **Nobody signed in asks for a socket at all**, which is
  * [D6](../../../../../docs/v3.0_backend/overview.md#d6--local-mode-stays-sign-in-gates-connected-play-only)

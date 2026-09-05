@@ -82,8 +82,6 @@ function roster(
     accountId: 'account-1',
     isDm: true,
     words,
-    rolls: [],
-    areRollsPending: false,
     isPending: false,
     isBusy: false,
     error: null,
@@ -181,19 +179,19 @@ describe('SessionList', () => {
     expect(screen.getByText('Who is at this table')).toBeTruthy();
   });
 
-  it('puts the table’s roll log under the roster, for every Member (TICKET-DM-04)', () => {
-    // The table-wide log DM-05 and LIVE-02 both recorded against this ticket. Not the DM's alone:
-    // the server has always answered `GET /api/sessions/:id/rolls` to every Member, because a game
-    // is played out loud.
+  it('shows no roll log, TICKET-ROLL-09 having taken it with the resolver', () => {
+    // TICKET-DM-04 put a table-wide log under the roster. There is nothing left to log — the dice
+    // are thrown on the table (D2) — and this is the case that would have gone on passing against a
+    // card left wired to a hook that answers an empty list forever
     renderList({
       sessions: [session({ role: MEMBER_ROLE.PLAYER })],
       openSessionId: 'session-1',
       roster: roster({ isDm: false }),
     });
 
-    const log = screen.getByText('Rolls at this table');
-
-    expect(log).toBeTruthy();
+    expect(screen.queryByText('Rolls at this table')).toBeNull();
+    // …and the roster really did render, so this is not passing by showing nothing at all
+    expect(screen.getByText('Who is at this table')).toBeTruthy();
   });
 
   it('says nothing is here rather than showing an empty list', () => {

@@ -1,5 +1,15 @@
 # TICKET-ROLL-07 — Server-resolved rolls and the session roll log
 
+> **SUPERSEDED by [TICKET-ROLL-09](../../v4.1_feedback/tickets/TICKET-ROLL-09-dice-are-physical.md)
+> (2026-09-05).** Everything this ticket built has been deleted: the route, the log, the payloads,
+> the `roll` Event, `useRoller`, `RollBreakdown`, `RollHistoryPanel` and the roster's *"Rolls at this
+> table"* card. The dice are physical
+> ([v4.1 D2](../../v4.1_feedback/overview.md#d2--dice-are-physical-and-the-roll-resolution-stack-leaves-the-app)),
+> so there is nothing left to resolve or to log. Its traceability retired with it — v3 Req 45.2 is
+> struck and v1 Req 15 is retired. **This ticket is history, not a description of the code.** What
+> survives of the dice work is Concept 07's ladder and `rollPool`, which TICKET-ROLL-03/04/06/08
+> built and ROLL-09 kept intact.
+
 - **Area:** Dice and rolls
 - **Type:** Feature
 - **Traceability:** v3 [Req 41.6](../requirements.md#requirement-41-player-actions),

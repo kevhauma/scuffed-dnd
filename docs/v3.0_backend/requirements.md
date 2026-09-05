@@ -353,8 +353,14 @@ it is built on that table's rules.
 
 ### Requirement 41: Player Actions
 
-**User Story:** As a Player, I want to spend my points, roll my rolls and manage my inventory at the
-table, so that I can play without asking the DM to type for me.
+**User Story:** As a Player, I want to spend my points and manage my inventory at the table, so that
+I can play without asking the DM to type for me.
+
+> **Amended by TICKET-ROLL-09 (2026-09-05).** The story said *"spend my points, **roll my rolls** and
+> manage my inventory"*. Rolling left the application with
+> [v4.1 D2](../v4.1_feedback/overview.md#d2--dice-are-physical-and-the-roll-resolution-stack-leaves-the-app):
+> the dice are thrown on the table and the sheet says which to pick up. **Criteria 41.1–41.7 all
+> stand** — none of them named a roll.
 
 #### Acceptance Criteria
 
@@ -459,7 +465,13 @@ ruleset defines has somewhere to land.
 ### Requirement 44: Live Updates
 
 **User Story:** As a Player, I want the table to update as things happen, so that I see the DM's
-adjustments and other players' rolls without refreshing.
+adjustments and other players' sheets without refreshing.
+
+> **Amended by TICKET-ROLL-09 (2026-09-05).** The story said *"the DM's adjustments and other
+> players' **rolls**"*. There are no rolls in the feed any more (D2). **Criteria 44.1–44.9 all
+> stand** — the socket carries whatever Events the log holds, and which kinds those are is not this
+> requirement's business. Rows written by an older build stay readable: `event.type` is free `TEXT`,
+> and `client/services/liveEvents.ts`'s `RETIRED_EVENT_TYPES` is where a reader answers for one.
 
 #### Acceptance Criteria
 
@@ -490,8 +502,14 @@ give a character points nobody granted.
 
 1. THE Server SHALL re-derive every value it needs from the Kernel, and SHALL NOT trust a derived
    value present in a request body
-2. THE Server SHALL resolve dice rolls server-side, and SHALL treat a client-submitted roll result
-   as invalid input
+2. ~~THE Server SHALL resolve dice rolls server-side, and SHALL treat a client-submitted roll result
+   as invalid input~~ — **STRUCK (TICKET-ROLL-09, 2026-09-05).** Neither side resolves a roll now
+   ([v4.1 D2](../v4.1_feedback/overview.md#d2--dice-are-physical-and-the-roll-resolution-stack-leaves-the-app)):
+   the die is plastic. The clause was right while there was something to resolve — a client-rolled
+   die is a die the table cannot verify — and there is nothing left for it to be right about. Its
+   *other* half survives in 45.1: a request body carrying a derived value is still refused by name,
+   and `rollResults` is still on `characterPayloads.ts`'s deny-list so a stale client is told rather
+   than ignored. **45.1 and 45.3–45.6 stand.**
 3. THE Server SHALL validate every mutation with the same `src/engine/` functions the client calls,
    so that a rule cannot be enforced in one place and not the other
 4. THE Kernel SHALL remain pure — no storage, no network, no React — so that both callers can

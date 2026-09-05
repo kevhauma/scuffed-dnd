@@ -491,11 +491,13 @@ Two families of judgement, both concrete here rather than generic.
   The re-read itself is the callback the hook that owns those reads handed over, never a second
   spelling of them. **Clearing the timer on unmount is not enough**: a read already in flight
   settles afterwards, so the trailing pass is gated on a `mounted` ref as well.
-- **State that a live feed also writes is *folded into*, never replaced.** `useTableRollLog`'s mount
-  read reduces the fetched rows into what is on screen rather than calling `setHistory(rows)`,
-  because the server's fan-out is synchronous with the write: a row broadcast after the `SELECT` ran
-  and before its response landed is already in state, and a replace would discard it. Safe because
-  the fold is the same de-duplicating function the live path uses.
+- **State that a live feed also writes is *folded into*, never replaced.** A mount read reduces the
+  fetched rows into what is on screen rather than calling `setRows(fetched)`, because the server's
+  fan-out is synchronous with the write: a row broadcast after the `SELECT` ran and before its
+  response landed is already in state, and a replace would discard it. The de-duplicating fold has to
+  be the same function the live path uses, or the two disagree. (The worked example was
+  `useTableRollLog`, deleted with the resolver at TICKET-ROLL-09; `useTableCharacterFeed`'s trailing
+  pass above is the surviving instance of the same race.)
 - **An invariant about *how many times* something happens cannot be tested with a value that
   repeats.** `play.test.ts`'s *stamps the character and its Event from one instant* drives
   `Date.now()` so the second reading is a different number; against the real clock two calls in one
@@ -538,10 +540,14 @@ Two families of judgement, both concrete here rather than generic.
   `dreamLevelOf` and pass the number. A defaulted parameter would have been the second rule the
   reader exists to prevent, one file further down.
 - **When a surface's write depends on *who is reading*, that decision is a hook of its own — never a
-  ternary in the component and never a prop threaded down.** Seven instances now, which is what makes
+  ternary in the component and never a prop threaded down.** Six instances now, which is what makes
   it a convention: `usePassiveHandout` (TICKET-PAS-01), then `usePurseControls` and
-  `useInventoryActs` (TICKET-DM-02), `useQuickActions` (TICKET-DM-03), and `usePlayerControls`,
-  `useRoller` and `useSpellbook` (TICKET-DM-05). Each returns the **bound pair** — the Player's own store actions
+  `useInventoryActs` (TICKET-DM-02), `useQuickActions` (TICKET-DM-03), and `usePlayerControls` and
+  `useSpellbook` (TICKET-DM-05). It was seven until TICKET-ROLL-09 deleted `useRoller` — **and the
+  deletion is worth reading as part of the convention**: the right answer to *who may act here* is
+  sometimes *nobody, and that is not a permission question*. The Rolls section has no reader branch
+  now because it has no control, which is a simpler surface than one whose branch always answered the
+  same way. Each returns the **bound pair** — the Player's own store actions
   or the DM's `dm-` ones — or `null` for a reader who may not act, so the component renders what it is
   given and the panel beneath it never learns a DM exists. Two reasons it keeps earning its place:
   *laying a surface out* and *deciding who may act on it* are different subjects, and the cost of

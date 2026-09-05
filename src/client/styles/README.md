@@ -171,8 +171,9 @@ The theme targets WCAG AA and is checked against it rather than assumed:
 - Focus indicators: amber, and **without a ring offset**. Tailwind's offset paints white, which was
   invisible against the near-white surfaces the theme used to have and is a bright halo against the
   warm ones it has now.
-- Every animation (`.animate-roll-settle`, `.animate-candle`) is disabled under
-  `prefers-reduced-motion: reduce`.
+- Every animation (`.animate-candle`) is disabled under `prefers-reduced-motion: reduce`.
+  `.animate-roll-settle` was the second, and TICKET-ROLL-09 removed it with the rolled result it
+  settled.
 
 ## Design Principles
 

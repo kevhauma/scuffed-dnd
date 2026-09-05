@@ -157,10 +157,10 @@ describe('exactly one member list', () => {
     // The other direction: a module that talks about sessions without holding the membership is
     // not an offender, or the check above would be an assertion that no client module exists.
     const innocent = [
-      "import { useSessionRolls } from '../useSessionRolls';",
-      'export function RollCount({ id }: { id: string }) {',
-      '  const { rolls } = useSessionRolls(id);',
-      '  return <p>{rolls.length}</p>;',
+      "import { useSessionSnapshot } from '../useSessionSnapshot';",
+      'export function RulesetName({ id }: { id: string }) {',
+      '  const { snapshot } = useSessionSnapshot(id);',
+      '  return <p>{snapshot?.name}</p>;',
       '}',
     ].join('\n');
 

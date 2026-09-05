@@ -160,8 +160,9 @@ Two consequences worth holding on to before changing a persisted shape:
   would write a mana total under a spell id.
 - **An Event's payload carries ids and never names** (TICKET-LIVE-04, v3 Req 44.3). The log is
   append-only, so any name written into a payload is a copy taken at that instant and a rename
-  afterwards leaves the log calling somebody by a name they no longer have — `RollLogPayload` keeps
-  the rule for a character, `PresenceMessage` for an Account, and `MembershipEventPayload` /
+  afterwards leaves the log calling somebody by a name they no longer have — `CharacterAdjustment`
+  keeps the rule for a character (it is a projection of the log, resolving the actor's name at read
+  time), `PresenceMessage` for an Account, and `MembershipEventPayload` /
   `DmTransferEventPayload` for a seat. Names are resolved when the row is *read*, against whatever
   the member listing says then. It is worth knowing what that costs, because it is the one place the
   rule bites: a browser cannot **apply** a `session.member_joined` to its member list, since a list
@@ -172,7 +173,7 @@ Two consequences worth holding on to before changing a persisted shape:
 - **Presence is state that is *deliberately* not persisted** (TICKET-LIVE-03). Who is watching a
   table is derived from open connections in `server/ws/rooms.ts`, announced to that room when the
   **Account** set changes, and legitimately ends with the process — the one piece of milestone state
-  with no row, no key and no document, like `useUIStore`'s roll history before ROLL-07. It is worth
+  with no row, no key and no document. It is worth
   naming here precisely because a *roster* looks like a thing to store: a stored presence list is a
   list that outlives the connections it describes, and the app would be reading it after the fact
   and calling it live. Nothing in this skill's tables changed for it, and nothing should.
@@ -201,9 +202,9 @@ revoke-by-id endpoint, which is a ticket rather than a line, and the exposure is
 same 90-day ceiling everything else is.
 
 `dnd_builder_ui_state` was defined and cleared by `clearAllData()` while nothing ever wrote it;
-CR-39 removed it. `useUIStore` is entirely in-memory — open dialogs, the active mode and roll
-history all end with the tab. Persisting any of that adds a key in the same change as the code that
-writes it.
+CR-39 removed it. `useUIStore` is entirely in-memory — open dialogs and the active mode end with the
+tab. (It held a roll history too, until TICKET-ROLL-09 deleted the resolver that filled it.)
+Persisting any of that adds a key in the same change as the code that writes it.
 
 **One tab at a time, by decision** (CR-43). Nothing listens for the `storage` event, so two tabs
 each hydrate once at load and then last-write-wins on every action: the second tab's next edit
@@ -334,6 +335,13 @@ optional `Configuration.diceLadders`. Four things to know:
   the first thing that can point at a ladder — a guard with no possible referrer can never fire.
 - `DiceConfig` and `CombatSkill` are **gone** (TICKET-ROLL-06), and with them `rollDice`,
   `DIE_SIDES` and `formatDiceNotation`. A pool is derived from a character now, never typed.
+- **A ladder is still ruleset data and still fully edited at `/config/rolls`** after TICKET-ROLL-09.
+  What that ticket removed is *throwing* the pool, which persisted nothing: `RollOutcome`,
+  `DieRollResult`, `RollLogPayload`, `RollRequest`, `SessionRoll` and `ROLL_EVENT` were all wire or
+  in-memory shapes, so **no persisted shape moved and no schema version changed**. Stored `roll` rows
+  in the `event` table survive untouched — `event.type` is free `TEXT` (D4), so they simply become
+  inert, and `client/services/liveEvents.ts`'s `RETIRED_EVENT_TYPES` is where a reader still answers
+  for one.
 
 **`RollDefinition` is a named, rollable line** (Concept 08, TICKET-ROLL-05):
 `{ id, name, description, input, ladderId, category?, order }` on the optional

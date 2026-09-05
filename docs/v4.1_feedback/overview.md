@@ -45,13 +45,36 @@ deliberately:
   this decision deletes. It joins Requirement 9 as **retired**, and ROLL-09 marks it so in
   [requirements.md](../v1.0_foundation/requirements.md) rather than leaving criteria standing that
   the app deliberately fails.
-- **v3 Requirement 41's roll clause** and [TICKET-ROLL-07](../v3.0_backend/tickets/TICKET-ROLL-07-server-resolved-rolls.md)
+- **v3 Requirement 45.2** and [TICKET-ROLL-07](../v3.0_backend/tickets/TICKET-ROLL-07-server-resolved-rolls.md)
   — *dice are rolled on the server* was CLAUDE.md's own line, and the reason was that a client-rolled
   die is a die the table cannot trust. That reason evaporates when the die is made of plastic.
+  **Corrected while building (2026-09-05):** this bullet said *"v3 Requirement 41's roll clause"*.
+  Req 41 has seven criteria and not one names a roll — its only roll reference is in its **user
+  story**, as Req 44's is. The normative clause is **45.2** (*the Server SHALL resolve dice rolls
+  server-side, and SHALL treat a client-submitted roll result as invalid input*), which is struck;
+  the two user stories are amended, and every numbered criterion in 41, 44 and 45 other than 45.2
+  stands. 45.2's *other* half survives in 45.1, which still refuses a derived value in a request body.
 - **What survives, and this is the point of the ticket**: the ruleset's roll definitions, the dice
   ladder engine, and `rollCalculator`'s derivation of a pool from a character. `Melee 1D20 + 1D12 +
   1D6 + 1` is still derived and still re-derives when a stat moves — [TICKET-ROLL-06](../v2.0_sheet_core/tickets/TICKET-ROLL-06-sheet-rolls-and-combat-skill-removal.md)'s
   whole achievement — the sheet simply stops offering to throw it.
+
+**Two things the decision did not anticipate, recorded when ROLL-09 landed:**
+
+- **The roster's roll log went too.** TICKET-DM-04's *"Rolls at this table"* card read the same
+  deleted route, and this decision never named it. Left standing it would have been a card
+  permanently reading *"No rolls at this table yet"* — the exact kind of honest-looking lie the
+  decision exists to remove — so `useSessionRollLog`, `RosterRollLog` and their wiring went with the
+  resolver.
+- **Deleting the whole path would have cost something, and one branch was kept.**
+  `client/services/liveEvents.ts` answered *nothing to do* for a `roll` Event; deleting that branch
+  outright would have dropped a **stored** roll through to `stale`, and TICKET-LIVE-03 replays missed
+  Events on reconnect — so any database that ever held roll history would have spent one coalesced
+  re-read per replayed historical roll, on every reconnect, forever. It survives as a named
+  `RETIRED_EVENT_TYPES = ['roll']`. Worth stating as a *decision* because nothing would have caught
+  it: `ROLL_EVENT` was never a row in the exhaustive `Record<SheetAction, …>`, it was a hand-written
+  branch beside it, so removing it was a compile error nowhere. Stored rows need no migration —
+  `event.type` is free `TEXT` (v3 D4), so old rows stay readable and become inert.
 
 ### D3 — A spell carries its own costs (User)
 
@@ -181,7 +204,7 @@ the rename comes before everything so no ticket below is born writing the old na
 - [x] [TICKET-ITEM-03](./tickets/TICKET-ITEM-03-item-table.md) — The item catalog as a table, one column per skill (D4, Req 7.1–7.4) — needs UI-02, UI-03 and POL-05, and follows MAT-04's idiom; 830 templates over 48 columns is the milestone's one real scrolling problem. **Built and verified live 2026-09-05** on the User's own corpus: **277 ms** to draw all 830 × 52 in the production build against the card grid's 896 ms, so it shipped **uncapped and with no new dependency**. It paid both debts MAT-04 named (`ColumnHeader`, `drawnRowHeaders()`) and **corrected one of MAT-04's predictions**: no `ItemTable.head.tsx`, because the columns are `config.skills` rather than a developer-written list. Three things the plan had not: the shop is a *section* rather than a column, `React.memo` on the row was **built, measured at zero and removed** (with the `useCallback`s it needed), and the table found a latent `min-w-0` bug in `AppShell` that let any wide surface scroll the whole page sideways. `ItemCard` and `SkillBonusBadges` are gone
 - [x] [TICKET-RACE-05](./tickets/TICKET-RACE-05-structured-creature-lists.md) — Creature types and sizes become rows, not words (D4, D6, Req 8.1, 18.5, 21.4, 21.5) — needs UI-02; the third table, and the one that moves a persisted shape (`string[]` → rows), so it carries a fragment and may carry the milestone's version bump
 - [x] [TICKET-SPL-04](./tickets/TICKET-SPL-04-spell-resource-costs.md) — A spell names what it costs (D3, D6, D7; v3 Req 41.2, 41.7) — independent of everything above; overturns v4.0's cast-time pool pick, carries a fragment, and may carry the version bump if it lands before RACE-05 — **RACE-05 landed it: 10 → 11**, so this ticket inherits the number
-- [ ] [TICKET-ROLL-09](./tickets/TICKET-ROLL-09-dice-are-physical.md) — The sheet shows the dice, the table rolls them (D2; retires v1 Req 15, v3 Req 41's roll clause) — independent, and the milestone's largest change by lines removed; one of the two tickets here that reach into `src/server/`, and the only one that does so by deleting
+- [x] [TICKET-ROLL-09](./tickets/TICKET-ROLL-09-dice-are-physical.md) — The sheet shows the dice, the table rolls them (D2; retires v1 Req 15, **strikes v3 Req 45.2**, amends the v3 Req 41 and Req 44 user stories) — independent, and the milestone's largest change by lines removed; one of the two tickets here that reach into `src/server/`, and the only one that does so by deleting. **Landed 2026-09-05, and it corrected D2 twice.** (i) The normative clause the deletion falsifies is **v3 Req 45.2** (*the Server SHALL resolve dice rolls server-side*), not Req 41 — Req 41's only roll reference is in its *user story*, and all seven of its criteria stand. (ii) The resolution path reached one surface D2 never named: TICKET-DM-04's **roster roll log**, which read the same deleted route and would otherwise have been left reading *"No rolls at this table yet"* forever. Its own best catch was a **non**-deletion: `liveEvents.ts` keeps an answer for a stored `roll` as a named `RETIRED_EVENT_TYPES`, because LIVE-03 replays missed Events and a fall-through to `stale` would have cost a coalesced re-read per historical roll on every reconnect — a silent permanent tax that the exhaustive `Record<SheetAction, …>` could never have caught, since `ROLL_EVENT` was a branch beside that table rather than a row in it. **4625 → 4556 tests**; `fallow audit` **pass**, nothing introduced
 - [ ] [TICKET-CHAR-05](./tickets/TICKET-CHAR-05-sheet-skill-search.md) — Search the sheet's skills, with the match highlighted (Req 13.4, 21.4) — independent; reuses POL-05's highlight rather than minting a second one, which is the only reason it sits after it
 - [ ] [TICKET-STAT-05](./tickets/TICKET-STAT-05-vertical-stat-groups.md) — Stat groups stack, never sit side by side (Req 13.4, 21.5) — last because it is the smallest thing in the milestone: one layout decision in one component, dependent on nothing
 

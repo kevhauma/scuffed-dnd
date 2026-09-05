@@ -770,14 +770,23 @@ describe('CharacterSheet', () => {
     ).toBeDefined();
   });
 
-  it('should label each roll with the pool its input decomposes into (TICKET-ROLL-06)', () => {
+  it('should show each roll the pool its input decomposes into (TICKET-ROLL-06)', () => {
     render(<CharacterSheet characterId="char1" />);
 
-    // The button carries the **pool**, not a bonus — that is the whole ticket. STR 6 + Stealth 6
+    // The row carries the **pool**, not a bonus — that is the whole ticket. STR 6 + Stealth 6
     // is 12, which the [20, 12, 6] ladder walks to 0D20 + 1D12 + 0D6 + 0
-    expect(
-      within(rowFor(/^Melee$/)).getByRole('button', { name: 'Roll 0D20 + 1D12 + 0D6 + 0' })
-    ).toBeDefined();
+    expect(within(rowFor(/^Melee$/)).getByText('0D20 + 1D12 + 0D6 + 0')).toBeDefined();
+
+    // …and the dice a Player picks up for it, which is the same walk read a second way: one D12
+    // and nothing else, with the zero rungs drawn by neither icon (TICKET-ROLL-09)
+    expect(within(rowFor(/^Melee$/)).getByText('1D12')).toBeDefined();
+    expect(within(rowFor(/^Melee$/)).queryByText('1D20')).toBeNull();
+  });
+
+  it('should draw no roll control for anybody, the dice being physical (TICKET-ROLL-09)', () => {
+    render(<CharacterSheet characterId="char1" />);
+
+    expect(within(rowFor(/^Melee$/)).queryByRole('button')).toBeNull();
   });
 
   it('should show both current and maximum values for every stat', () => {
@@ -1510,7 +1519,7 @@ describe('CharacterSheet', () => {
       expect(chain).toContain('Undefined variable: MAG');
     });
 
-    it('should refuse to roll a roll whose input could not be calculated', () => {
+    it('should show no pool at all for a roll whose input could not be calculated', () => {
       useConfigStore.setState({
         config: createConfig({
           rollDefinitions: [
@@ -1529,9 +1538,11 @@ describe('CharacterSheet', () => {
 
       render(<CharacterSheet characterId="char1" />);
 
-      // No pool to put on the label, so the button falls back to the roll's name and is disabled
-      const rollButton = within(rowFor(/^Melee$/)).getByRole('button', { name: 'Roll Melee' });
-      expect((rollButton as HTMLButtonElement).disabled).toBe(true);
+      // The chip carries the reason and nothing pretends to know which dice to pick up
+      const chip = within(rowFor(/^Melee$/)).getByRole('img', { name: /pool unavailable/ });
+
+      expect(chip).toBeDefined();
+      expect(within(rowFor(/^Melee$/)).queryByText(/D\d/)).toBeNull();
     });
 
     it('should still render every other section its numbers', () => {

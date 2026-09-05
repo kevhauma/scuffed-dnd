@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest';
 import { SERVER_MESSAGE_TYPE } from '#shared/types/liveSocket';
 import type { EventRow } from '../repositories/eventRepository';
 import type { SocketRooms } from '../ws/rooms';
-import { eventAlone, recordEvent } from './recordEvent';
+import { recordEvent } from './recordEvent';
 
 /** One broadcast, as the fake registry recorded it */
 interface RecordedBroadcast {
@@ -209,30 +209,5 @@ describe('recordEvent', () => {
     );
 
     expect(typeof handed).toBe('function');
-  });
-});
-
-describe('eventAlone', () => {
-  it('answers the row as both halves, for a caller with nothing else to write', () => {
-    const row = storedRow();
-    const append = () => row;
-
-    const recorded = eventAlone(append);
-
-    expect(recorded.event).toBe(row);
-    expect(recorded.written).toBe(row);
-  });
-
-  it('calls the appender bare, so it takes its own transaction', () => {
-    const row = storedRow();
-    const seen: (unknown | undefined)[] = [];
-    const append = (tx?: unknown) => {
-      seen.push(tx);
-      return row;
-    };
-
-    eventAlone(append as Parameters<typeof eventAlone>[0]);
-
-    expect(seen).toEqual([undefined]);
   });
 });

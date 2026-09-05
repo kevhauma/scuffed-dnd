@@ -259,7 +259,17 @@ acceptance criteria.
 - **The server is authoritative and the engine is shared** ([D5](docs/v3.0_backend/overview.md#d5--the-engine-is-the-shared-kernel-and-the-server-is-authoritative)).
   A rule lives once, in `shared/`; the server re-derives what it needs and trusts no derived value
   in a request body; the client keeps calculating for display and treats its answer as a
-  prediction. Dice are rolled on the server.
+  prediction.
+- **Nobody rolls in the app — the dice are physical** (TICKET-ROLL-09,
+  [D2](docs/v4.1_feedback/overview.md#d2--dice-are-physical-and-the-roll-resolution-stack-leaves-the-app)).
+  This line read *"Dice are rolled on the server"* until 2026-09-05, and the reason was **trust**: a
+  client-rolled die is a die the table cannot verify. That argument is still correct and no longer
+  has a subject, because the die is plastic and everyone watches it land. What survives is the
+  **derivation** — `engine/dice/rollDefinition.ts`'s `rollPool` walks a character's input down the
+  ruleset's ladder, and the sheet shows the result as dice and a count. There is no resolver, no
+  simulator, no roll route, no roll Event and no roll history anywhere in `src/`; a change that
+  reintroduces one is reviving a retired requirement (v1 Req 15, v3 Req 45.2) rather than adding a
+  feature.
 - **`src/server/env.ts` is the only reader of `process.env`**, and every variable it reads is
   documented in `.env.example` — a test asserts the two name the same set. A *test file* may
   **assign** to `process.env` to arrange an environment before the lazy first read; nothing but

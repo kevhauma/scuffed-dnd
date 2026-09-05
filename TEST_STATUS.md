@@ -1,8 +1,10 @@
 # Test Status
 
-_Last verified: 2026-09-05 (`npx vitest run`) at **TICKET-SPL-04 — a spell names what it costs**, the
-current count-setter at **4625** across 277 files. The
+_Last verified: 2026-09-05 (`npx vitest run`) at **TICKET-ROLL-09 — the sheet shows the dice, the
+table rolls them**, the current count-setter at **4557** across 273 files — and the **second**
+checkpoint in this file's history where the count went down, DX-09 being the first. The
 checkpoints before it were
+**TICKET-SPL-04 — a spell names what it costs** at 4625 across 277 files,
 **TICKET-RACE-05 — creature types and sizes become rows, not words** at 4588 across 276 files,
 **TICKET-ITEM-03 — the item catalog as a table, one column per skill** at 4561 across 275 files,
 **TICKET-MAT-04 — material levels and inlay tiers as tables** at 4558 across 276 files,
@@ -72,12 +74,12 @@ CR-08, CR-20) at 1674._
 
 ## Summary
 
-- **Total tests**: 4625
-- **Passing**: 4625 (100%)
+- **Total tests**: 4557
+- **Passing**: 4557 (100%)
 - **Skipped**: 0
 - **Failing**: 0
 
-Split across **276 files**: `server` in node, everything else in happy-dom.
+Split across **273 files**: `server` in node, everything else in happy-dom.
 
 > **This block had gone three checkpoints stale** (it read 3863 / 232 files, last true at DM-03)
 > and was corrected at LIVE-01. A summary that disagrees with the header of the very file whose job
@@ -324,6 +326,100 @@ Split across **276 files**: `server` in node, everything else in happy-dom.
 > gap is not a regression — nothing was failing at either number — it is a checkpoint that was
 > written from a partial run. PLY-01's delta is stated against the measured 2827, and the rule this
 > corrects is worth writing down: **re-measure the baseline, don't quote the last row.**
+
+## TICKET-ROLL-09 — **−68 tests, −4 files** (4625 → 4557), and the branch that had to survive the delete
+
+**One of that −68 is a `+1` from another ticket**, landed in the same review pass and recorded here
+so the arithmetic reconciles: TICKET-SPL-04's negative-cost guard gained a third layer in
+`playerActions.test.ts` (*refuses a negative cost rather than raising the pool past its maximum*).
+The SPL-04 review had reproduced the overshoot empirically — a pool written at 80 against a derived
+maximum of 30 — and the import gate and the form each refuse one, but neither covers a document that
+reached storage another way. `spendsFor` now refuses it at the point of use.
+
+**The second checkpoint in this file's history where the count went down**, and the first one where
+that was the *point* rather than a consequence — DX-09 shrank the suite by merging duplicated
+assertion sites; this one shrank it by deleting a feature. Every number below is measured, and the
+subtraction is stated by area so nobody has to trust the total:
+
+| Where | Δ | What went, or arrived |
+|---|---|---|
+| `play/rolls/` (folder deleted) | **−34** | `useRoller.table.test.tsx` (−18), `useRoller.test.tsx` (−9), `RollHistoryPanel.test.tsx` (−7). Three files |
+| `server/routes/rolls/` (folder deleted) | **−13** | `rolls.test.ts`. One file |
+| `sessions/roster/useSessionRollLog.test.ts` (deleted) | **−8** | DM-04's roster log. One file |
+| `stores/uiStore.test.ts` | **−8** | The whole `Roll History` block — `addRollResult`, `clearRollHistory`, `getRollHistory` |
+| `play/sheet/RollsSection.test.tsx` | **−6** | 15 → 9, rewritten from a control's suite into a display's |
+| `engine/dice/diceLadder.test.ts` | **−4** | The `rollDecomposition` block. **`arbitraryLadder` moved onto the conservation property** rather than being deleted with it, so the generated-ladder sweep the four cases carried is still run |
+| `play/sheet/CharacterSheet.dmView.test.tsx` | **−3** | `SURFACES` went 6 → 5 across four `it.each` blocks (−4 expanded cases), the *draw no roll button* case went (−1), and two replaced it (+2) |
+| `events/recordEvent.test.ts` | **−2** | `eventAlone`, whose only caller was `rollDice` |
+| `events/eventFanOut.test.ts` | **−1** | *sends a roll, which writes no character at all* |
+| `engine/dice/rollDefinition.test.ts` | **+2** | 6 → 8, and **entirely rewritten**: see below |
+| `play/sheet/DicePool.test.tsx` (new) | **+7** | The die icon. One file |
+| `play/sheet/CharacterSheet.test.tsx` | **+1** | *should draw no roll control for anybody, the dice being physical* |
+
+Files: −5 deleted, +1 added, net **−4**.
+
+**The one file that grew is the one worth reading.** `rollDefinition.test.ts` had six cases and all
+six drove `rollRollDefinition`; **`rollPool` — the surviving crown jewel, the single place a dice pool
+is derived — had no direct tests at all** and was exercised only through the resolver that was about
+to be deleted. Deleting the file would have left the derivation covered by nothing but its callers.
+It is reborn with eight cases against `rollPool` itself, including *"should derive the counts and the
+phrase from one walk rather than two"*, which asserts the pool's two halves against `decomposeValue`
+and `formatLadderNotation` run separately — the property the sheet's dice icons now depend on.
+
+**The mutation-proof equivalent for a deletion is proving the survivors survive**, and four of those
+proofs already existed and were deliberately not touched: `integration/golden.test.ts:396-403` (a pool
+still derived, as the exact notation string), `engine/calculator.test.ts:547` and
+`integration/integration.test.ts:388` (**a roll input re-derives when a stat moves** — D2's whole
+point), `calculator.test.ts:556`/`:615` (equipment reaching a roll through the stat it moved), and
+`diceLadder.test.ts`'s **20** `decomposeValue` cases plus ROLL-08's **9** fractional-remainder ones
+(measured with `--reporter=verbose`, not carried over — the plan had said 21 and 6).
+All green, all unedited. The standing instruction for any future deletion in this area: **if one of
+those goes red the deletion has cut into the survivor — revert, do not patch.**
+
+### The branch that survived the deletion, and why nothing would have caught it
+
+`client/services/liveEvents.ts` answered `elsewhere` for a `roll` Event through a hand-written
+`event.type === ROLL_EVENT` branch. Deleting it with everything else would have looked like removing
+dead code and would instead have been a permanent tax: an unknown `event.type` falls through to
+`SESSION_EVENT_EFFECT[…]` → `undefined` → **`stale`**, and TICKET-LIVE-03 replays missed Events on
+reconnect — so any database that ever held roll history would answer *ask again* to every replayed
+historical roll and spend a coalesced re-read on each, on every reconnect, forever. It survives as
+
+```ts
+/** Event types this build no longer writes, kept answerable because old logs still hold them */
+const RETIRED_EVENT_TYPES = ['roll'] as const;
+```
+
+**The exhaustive `Record<SheetAction, …>` does not cover this, which is the reason it needed a name
+rather than a comment.** `ROLL_EVENT` was never a row in `PATCH_FOR`; it was a branch *beside* it, so
+removing it was a compile error nowhere and no test in the tree would have gone red. Two now hold
+it — `liveEvents.test.ts` *"leaves the sheet alone for a retired Event type an old log still holds"*
+and `useRosterFeed.test.ts`'s sibling. Stored rows need **no migration**: `event.type` is free `TEXT`
+(v3 D4), not a shape, so old rows stay readable and become inert.
+
+### Three orphans `fallow` found, all deleted in the same change
+
+`fallow dead-code` was the load-bearing check here — on a deletion ticket it is what distinguishes
+*removed* from *merely unreachable*. It found three exports the change had orphaned:
+`eventRepository.latestEventsOfType` (`listRolls` was its only caller in the tree),
+`recordEvent.eventAlone` (`rollDice` was its only caller), and `playPayloads`' `playedAt` /
+`playerStateOf`, both exported for the roll route and now module-local again. All four went in this
+change. **`fallow dead-code` finishes at 2 issues, both pre-existing and in files this ticket never
+touched** — `rulesetSync.RulesetHomeKind` and the `fallow` dependency itself.
+
+**One complexity finding was charged and paid.** `buildRollGroups` reached **14 cyclomatic / 19
+cognitive / 56.3 CRAP** once `RollPool` gained `dice` and `flat`, which `fallow audit` attributed as
+*introduced*. `toRollPool` was split out of it — deriving one row and grouping the rows are two jobs —
+and the first split still tripped the CRAP threshold at 10/9/31.6, so the three-ternary chain became
+two early returns. **Both functions are off the complexity list entirely**, and
+`fallow audit --base main` finishes **pass** with `dead_code_introduced` 0, `complexity_introduced` 0
+and `duplication_introduced` 0. The one remaining finding in the touched files, `useCharacterSheet`
+at 17/21, is attributed *inherited* and predates this ticket.
+
+**One hotspot row is owed** and is in the table below: `CharacterSheet.dmView.test.tsx` at 5.6,
+Accelerating. Fifteen other touched files appear in the hotspot list and every one of them comes back
+**stable or cooling** — `useCharacterSheet.ts` (31.2, stable) and `apiRouter.ts` (26.9, cooling)
+included, both of which this ticket made smaller.
 
 ## TICKET-SPL-04 — +37 tests, +1 file (4588 → 4625), and a criterion that turned out to be structural
 
@@ -4100,6 +4196,7 @@ cools off keeps its row with the ticket that cooled it, so the direction of trav
 
 | File | Hotspot score | First flagged by | Latest | Status |
 | --- | --- | --- | --- | --- |
+| `src/client/components/play/sheet/CharacterSheet.dmView.test.tsx` | 5.6 | TICKET-ROLL-09's run | 3 commits, 0 fan-in | ▲ **Accelerating — TICKET-ROLL-09**, and it is the only one of **sixteen** touched files in the hotspot list to come back tagged; the other fifteen are stable or cooling, `useCharacterSheet.ts` (31.2) and `apiRouter.ts` (26.9) included, both of which this ticket made smaller. The direction here is the interesting part and it is *sideways*: the file's `SURFACES` table lost a row (six read-only surfaces → five) and gained a `describe` of two cases, so it is neither growing nor shrinking — it is **changing subject**. That is the shape to watch, because the file's whole premise is *the DM sees no control whose write the server would refuse*, and the Rolls section left that premise by ceasing to be a permission question at all. DM-05 minted it, LIVE-04 and DM-03 visited it, and this is the third ticket in the window. **What would earn a real tag**: a fourth visit that adds a *seventh* surface to `SURFACES` rather than editing one. The table is an enumeration by design — criterion 1 of DM-05 asked for exactly that — but an enumeration that keeps growing is a signal the read-only rule wants stating once in a hook and asserted once, rather than restated per surface |
 | `src/client/components/config/spells/SpellCard.tsx` | 3.7 | TICKET-SPL-04's run | 3 commits, 0.07 density, 3 fan-in | ▲ **Accelerating — TICKET-SPL-04**, and it is the *lowest-scoring* row this table has ever opened, which is why the reading matters more than the number. The visit **deleted** the card's own cost arithmetic (`spell.manaCost === undefined ? … : \`${manaCost} mana\``) and replaced it with a `cost: string` prop, so the file got shorter and lost a decision. It is here because SPL-01 minted it, UI-02 gave it the ⋮ menu and POL-05 gave it the search mark — three tickets in the window, all of them shared passes, none of them about spells. **The shape to watch is the one `MaterialCard`/`InlayCard` record one line down**: a card that is a header, a highlight and a menu is finished; if a fourth ticket puts a *decision* back into it, that decision belongs in `useSpellManager` instead. Nothing to do now |
 | `src/client/components/config/materials/MaterialsConfigPanel.test.tsx` | 12.5 | TICKET-ITEM-03's run | 6 commits, 0.12 density, 0 fan-in | ▲ **Accelerating — TICKET-ITEM-03**, and **the visit was two lines**: a local `drawnRungs()` deleted in favour of the shared `drawnRowHeaders()` that `configTable.fixtures.ts` now holds, plus the import. The file is here because MAT-01, MAT-04 and POL-05 all reshaped it recently and this ticket's shared-fixture pass tipped it, not because of anything ITEM-03 did to it — the same shape the four-suite UI-02 row records, one ticket on. **The direction is worth checking as always**: this visit deleted three lines and added two. What would earn a real tag is a ticket that has to reshape its `createConfig` fixture rather than re-point a helper; the six-month window already holds three such reshapes, so the fourth is the one to watch. Note the other six files this ticket touched came back **cooling or stable**, `useItemManager.ts` (0.17 density) included — its `useCallback` detour was reverted and `itemFromForm` left it shorter than it started |
 | `src/client/components/config/materials/MaterialCard.tsx` · `inlays/InlayCard.tsx` | 5.2 · 5.8 | TICKET-MAT-04's run | 3 commits each, 196/40 and 176/38 added/deleted, 0.10 · 0.11 density, 3 fan-in each | ▲ **Accelerating — TICKET-MAT-04**. **One line for two files because they are one finding**: the two cards are the same job one entity apart, they have been visited by the same three tickets (MAT-01/INL-01 for the shape, UI-02 for the row menu, POL-05 for the search mark), and MAT-04 did the identical thing to both. What makes these rows unusual is the direction: **both files got *smaller***, the ladder moving out to `MaterialLevelTable` / `InlayTierTable`, so the churn recorded here is a card being emptied rather than filled. `MaterialCard` also gained the display sort it never had — `InlayCard` has sorted by rung since INL-01, and the material card drew `Material.levels` in stored order while `handleAddLevel` offers `levels.length + 1`, which draws out of sequence the moment a rung is deleted and another added. **What would earn a real tag**: a fourth visit that puts logic *back* into either card. Both are now a header, a disclosure, a sort and a table; if a ticket needs one of them to decide something, that decision belongs in the domain's `useXManager` |

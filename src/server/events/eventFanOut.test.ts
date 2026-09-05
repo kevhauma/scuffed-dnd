@@ -40,14 +40,13 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildCharacter } from '#shared/services/characterCreation';
-import type { CharacterDocument, GameSessionDocument, SessionRoll } from '#shared/types/api';
-import { DM_ACTION, PLAYER_ACTION, ROLL_EVENT, SESSION_EVENT } from '#shared/types/api';
+import type { CharacterDocument, GameSessionDocument } from '#shared/types/api';
+import { DM_ACTION, PLAYER_ACTION, SESSION_EVENT } from '#shared/types/api';
 import type { Configuration } from '#shared/types/config';
 import type { LiveEventMessage } from '#shared/types/liveSocket';
 import { SERVER_MESSAGE_TYPE } from '#shared/types/liveSocket';
 import { dmAwardExperience } from '../routes/dm/dmAwardExperience';
 import { setFocusSkills } from '../routes/play/setFocusSkills';
-import { rollDiceHandler } from '../routes/rolls/rollDice';
 import { refreshSnapshot } from '../routes/sessions/refreshSnapshot';
 import { removeMember } from '../routes/sessions/removeMember';
 import { snapshotOf } from '../routes/sessions/sessionPayloads';
@@ -112,6 +111,10 @@ const FAN_OUT_MARKERS = ['recordEvent(', 'applyPlayerAction('];
  * membership routes arrived: *bump the number by four* is a change a reviewer cannot check, because
  * the number says nothing about where it came from.
  *
+ * **TICKET-ROLL-09 is the same argument run backwards and is why the list was worth writing.** The
+ * roll route was deleted, the list lost a line, and the assertion re-derived itself with no number
+ * to remember to decrement.
+ *
  * **So the arithmetic is re-derived from this list rather than adjusted.** A fifth non-sheet writer
  * fails the length assertion *and* is absent from the list, and the only way to make it pass is to
  * name it here — which is the question this file exists to ask its author: *does everything that
@@ -125,7 +128,6 @@ const FAN_OUT_MARKERS = ['recordEvent(', 'applyPlayerAction('];
 const NON_SHEET_WRITERS = [
   '/routes/invitations/acceptInvitation.ts',
   '/routes/invites/redeemInvite.ts',
-  '/routes/rolls/rollDice.ts',
   '/routes/sessions/refreshSnapshot.ts',
   '/routes/sessions/removeMember.ts',
   '/routes/sessions/transferDm.ts',
@@ -427,26 +429,6 @@ describe('one accepted action, one broadcast', () => {
       expect(event.actorAccountId).toBe(first.dm.id);
       expect(payload.after).toBe(300);
       expect(listeningToSecond.frames).toEqual([]);
-    }));
-
-  it('sends a roll, which writes no character at all', () =>
-    withTestDatabase(async (database) => {
-      const { first, listeningToFirst } = twoTables(database);
-      const roll = first.rules.rollDefinitions?.[0];
-      expect(roll, 'the corpus should define at least one roll').toBeDefined();
-
-      const handler = rollDiceHandler(() => 0.5);
-      const path = `/api/characters/${first.row.id}/roll`;
-      const answer = await callRoute<SessionRoll>(handler, {
-        as: first.player,
-        method: 'POST',
-        path,
-        body: { rollId: (roll as { id: string }).id },
-      });
-
-      expect(answer.status).toBe(200);
-      expect(listeningToFirst.frames).toHaveLength(1);
-      expect(listeningToFirst.frames[0].event.type).toBe(ROLL_EVENT);
     }));
 
   it('sends a Snapshot refresh, which is about the table rather than a sheet', () =>

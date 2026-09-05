@@ -50,7 +50,8 @@ goes stale or the corpus stops importing.
 ## Ticket prefixes
 
 Prefixes are per-area and reused once minted — check `docs/*/tickets/` before inventing one.
-In use: `FORM` (formula engine), `CALC` (calculators), `ROLL` (dice and combat rolls),
+In use: `FORM` (formula engine), `CALC` (calculators), `ROLL` (dice ladders and roll definitions —
+*not* rolling, which left the app at TICKET-ROLL-09),
 `SKL` / `STAT` / `MAT` / `ITEM` / `RACE` / `CUR` (configuration domains), `CHAR` (characters,
 sheet, creation), `INV` (inventory and equipment), `NAV` (routing, layout, mode switching),
 `IO` (import/export and storage), `UI` (base component library), `POL` (integration and polish),
