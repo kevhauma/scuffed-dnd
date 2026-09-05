@@ -390,19 +390,32 @@ order and a family may skip a rung (the sheet's Zircon has no tenth), so indexin
 for a family edited out of order and *some* row for a rung that does not exist.
 
 **`Spell` is one entry of the compendium** (TICKET-SPL-01, v4 systems/13):
-`{ id, name, description?, manaCost?, rangeTime, effectTemplate }` on the optional
+`{ id, name, description?, costs?, rangeTime, effectTemplate }` on the optional
 `Configuration.spells`. Additive-optional and absent-means-none, `constants`' rule, so it needs no
-`SUPPORTED_SCHEMA_VERSION` bump; an `optional`-presence row in `ENTITY_SPECS` with no `custom`
-checker, since nothing about a spell is nested. Four rules, and three of them are about what the shape
-**permits**:
+`SUPPORTED_SCHEMA_VERSION` bump of its own; an `optional`-presence row in `ENTITY_SPECS` whose
+`custom` checker is `spellCostShapeErrors` (the cost list is the one nested part of a spell). Four
+rules, and three of them are about what the shape **permits**:
 
-- **`manaCost` is optional, and absent means the ruleset does not price the spell.** The workbook's
-  `mighty fortress` row has its mana and range **columns swapped**, so its cost cell holds `1 Mile`;
-  under v4 D1 that row is recorded as it stands, which a required `number` makes impossible — the
-  choice would be inventing a cost or dropping the spell, and *never invent a number to fill a
-  required field* is the compendium's own rule. Zircon's blank tenth tier is the same decision one
-  entity over. **This diverges from the ticket's to-be**, which wrote the field required; see its
-  implementation note 1. TICKET-SPL-02 decides what an unpriced spell costs to cast.
+- **`costs` is a list of `{ resourceStatId, amount }`, and absent means the ruleset does not price
+  the spell** (TICKET-SPL-04, v4.1 D3). It replaced a bare `manaCost: number` that named no pool at
+  all, which is why a cast used to ask the Player for one; the pool is now a **reference the User
+  authors**, keyed by stat id like every other stored reference, so `dependencies.ts`'s
+  `spellCostReferences` refuses to delete a stat a spell is priced in and `engine/validator.ts`
+  warns about a cost naming a stat that is missing or is not `isResource`. `manaCost` is a
+  **retired field on `ENTITY_SPECS.spells.retired`** — the per-entity table, not `RETIRED_FIELDS`,
+  which holds the configuration root's keys — so a file still carrying it is told where the number
+  went. **No conversion** (v4.1 D6).
+  *Absent* covers the workbook's `mighty fortress` row, whose mana and range **columns are swapped**
+  so its cost cell holds `1 Mile`; under v4 D1 that row is recorded as it stands, which a required
+  field makes impossible — the choice would be inventing a cost or dropping the spell, and *never
+  invent a number to fill a required field* is the compendium's own rule. Zircon's blank tenth tier
+  is the same decision one entity over. **An empty list reads as absent too** and is never written by
+  the editor (`sparseSpellCosts` returns `undefined`), but is accepted on import — refusing one shape
+  of nothing while accepting the other would reject a file that plays identically.
+  **A stored `0` is kept**, unlike a zero skill bonus: *priced at free* and *not priced* are different
+  statements, and absent already means the second. `spellCostsOf` in
+  [`engine/spellCosts.ts`](../../../src/shared/engine/spellCosts.ts) is the **one reader** of the
+  optional field, and `spellCostLabel` the one place a price becomes a sentence.
 - **`rangeTime` and `effectTemplate` are required strings whose empty value is a real state.** Six of
   the sheet's range cells are blank and one effect cell is a live `#VERW!` error, which the corpus
   records as an **empty template with a note** rather than as invented text. Nothing trims, defaults
@@ -1073,11 +1086,18 @@ exception to *derived values are never stored*.
 - **Duplicates are refused at the write, not de-duplicated on read.** `addLearnedSpell` refuses a
   spell already in the book (unlike `focusSkillIds`, where repeats are the mechanic), so a repeat in
   a stored list came from a hand-edited file and is left alone.
-- **Casting spends through the ordinary resource action.** `spendSpellCost` ends in
-  `adjustResourceValue(…, -manaCost)`, so a cast and a hand-typed deduction move a pool by the same
-  arithmetic. **The pool is named by the caller** — no ruleset field says which resource casting
-  draws on (User ruling) — and an unaffordable cast is **refused with the shortfall named** rather
-  than taking the pool negative, which is where it deliberately parts from `setResourceValue`.
+- **Casting spends every pool the spell is priced in, or none of them** (TICKET-SPL-04).
+  `spendSpellCost` takes a spell id and a ruleset and reads the costs off `Spell.costs`; **the caller
+  no longer names a pool**, and `CastSpellRequest` is deleted (cast is `SpellRequest`'s third
+  caller), so the server derives the whole spend from the Snapshot (v3 Req 45.1). Rows are
+  **aggregated by pool before anything is compared** — a spell priced `60` twice costs 120 — every
+  shortfall is collected before a single pool is written, and an unaffordable cast is **refused with
+  each shortfall named** rather than taking a pool negative, which is where it deliberately parts
+  from `setResourceValue`. The write is **one spread over `currentResourceValues`, not a chain of
+  `adjustResourceValue` calls**: that helper clamps to the derived maximum, which on a pool already
+  standing *above* a fallen maximum would let a cast quietly lower it further than the spell asked
+  (v3 Req 41.2's second clause, TICKET-RES-03's rule). `before`/`after` are the pools' values
+  **joined**, `chooseFocusSkills`' shape for a change an Event has one value slot for.
 - **No `SUPPORTED_SCHEMA_VERSION` bump**, for `dreamLevel`'s and `focusSkillIds`' reason:
   additive-optional, absent on every stored roster, not in `CHARACTER_FIELDS`, and not in
   `CharacterCreateRequest` either — a spell is learned after creation, never during it.

@@ -9,11 +9,15 @@
  * list of four hundred collapsed rows would hide the very text a User is scanning for. What keeps
  * that list usable is the panel's search and paging, not a fold.
  *
- * **An unstated field is drawn as unstated.** A blank range and a missing mana cost are real states
+ * **An unstated field is drawn as unstated.** A blank range and an unpriced spell are real states
  * of the source workbook — six range cells are empty and one row's cost column holds a distance —
  * so the card says so instead of drawing a zero the ruleset does not contain.
  *
- * **Validates: v4 systems/13; Requirements 21.1-21.5**
+ * **The cost names the ruleset's own pools since TICKET-SPL-04** — `90 Mana`, or `90 Mana · 2
+ * Stamina` for a spell priced in two. The phrase is `spellCostLabel`'s, resolved by `useSpellManager`
+ * because the pool's *name* is a fact about the ruleset rather than about this spell.
+ *
+ * **Validates: v4 systems/13; v4.1 D3; Requirements 21.1-21.5**
  */
 
 import type { Spell } from '#shared/types';
@@ -25,6 +29,8 @@ import { editAndDelete } from '../shared/rowActionItems';
 
 interface SpellCardProps {
   spell: Spell;
+  /** What this ruleset prices it at — `90 Mana`, `90 Mana · 2 Stamina`, or `unpriced` */
+  cost: string;
   /** What the compendium is filtered by, marked in the name; blank marks nothing (TICKET-POL-05) */
   searchTerm?: string;
   onEdit: (id: string) => void;
@@ -34,8 +40,7 @@ interface SpellCardProps {
 /** What a field the ruleset leaves empty reads as — a statement of absence, not a substitute value */
 const UNSTATED_LABEL = 'Not stated';
 
-export function SpellCard({ spell, searchTerm = '', onEdit, onDelete }: SpellCardProps) {
-  const cost = spell.manaCost === undefined ? UNSTATED_LABEL : `${spell.manaCost} mana`;
+export function SpellCard({ spell, cost, searchTerm = '', onEdit, onDelete }: SpellCardProps) {
   const reach = spell.rangeTime === '' ? UNSTATED_LABEL : spell.rangeTime;
 
   return (

@@ -10,7 +10,10 @@
  * while every row named a stat; an item template's vector names a **skill**, and the fourth caller
  * is what makes the stat-shaped prop a lie rather than a simplification. So the picker takes plain
  * `{ value, label }` options and the caller says what it is offering — {@link statRowOptions} is
- * here so the three stat callers still spell a stat one way.
+ * here so the stat callers still spell a stat one way. TICKET-SPL-04 brought a **fifth** caller and
+ * a second non-stat vocabulary: a spell's costs name a **resource pool**, which is a stat narrowed
+ * to `isResource` — so four of the five offer stats, and the option shape is what lets the fifth
+ * offer a subset without a new prop.
  *
  * **The sibling of `StatRowsField`, not a replacement for it.** That one is a *dense* block — one
  * row per configured stat, no add or remove — because a race and an archetype cannot decline to
@@ -27,8 +30,8 @@
  * **Why the target picker takes `control` rather than a `register` return** (TICKET-UI-03): it is a
  * `Combobox` now, which reports a value rather than a change event, so it is registered through
  * `Controller`. The alternative was a `renderTarget` render prop like `StatRowsField`'s, which
- * would have put four near-identical `Controller` blocks in the four callers — the duplication this
- * component exists to prevent. All four already hold `control` for their `useFieldArray`.
+ * would have put a near-identical `Controller` block in every caller — the duplication this
+ * component exists to prevent. All five already hold `control` for their `useFieldArray`.
  *
  * **Validates: Concept 02; Concept 09; v4 systems/10, systems/11; Requirements 21.1-21.5**
  */
@@ -56,8 +59,9 @@ export interface RowOption {
 /**
  * The ruleset's stats as picker options, spelled the one way
  *
- * Three of this component's four callers offer stats, and `Name (ABBR)` is how a stat reads
- * everywhere a modifier names one. Here rather than in each dialog so they cannot drift.
+ * Four of this component's five callers offer stats, and `Name (ABBR)` is how a stat reads
+ * everywhere a modifier names one. Here rather than in each dialog so they cannot drift. The spell
+ * dialog passes the resource stats only, which is the same spelling over a narrower list.
  *
  * @param stats - The stats a row may name, in the order to offer them
  * @returns One option per stat, keyed by its id

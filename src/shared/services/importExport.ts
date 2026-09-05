@@ -294,6 +294,18 @@ const isNonEmptyText = (value: unknown): boolean => typeof value === 'string' &&
 const isNumber = (value: unknown): boolean => typeof value === 'number';
 const isFiniteNumber = (value: unknown): boolean =>
   typeof value === 'number' && Number.isFinite(value);
+/**
+ * A price — finite and not negative
+ *
+ * Distinct from {@link isFiniteNumber} because a *modifier* may legitimately be negative (a
+ * material tier that costs you Dexterity) and a **price** may not. A negative spell cost would make
+ * casting *raise* a pool, and past its maximum: the spend is one spread rather than a clamped
+ * `adjustResourceValue` since TICKET-SPL-04, so nothing downstream would cap it, and
+ * Requirement 14.3 (*prevent current values from exceeding maximum values*) would be violable by a
+ * document rather than by a bug. Refused at the gate instead.
+ */
+const isPrice = (value: unknown): boolean =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0;
 const isFlag = (value: unknown): boolean => typeof value === 'boolean';
 
 /**
@@ -639,6 +651,48 @@ function itemSkillBonusShapeErrors(item: Record<string, unknown>, path: string):
   });
 }
 
+/**
+ * A spell's costs — the part of its shape a field table cannot express (TICKET-SPL-04)
+ *
+ * A cost is `{ resourceStatId, amount }`, keyed by stat **id** like an item template's skill vector
+ * beside it, so this crosses the reference-form boundary untranslated and a rename cannot orphan one.
+ *
+ * **Absent is valid and means the ruleset does not price this spell**, which is `mighty fortress`'s
+ * swapped columns and every spell written before this field existed. **An empty array is valid too**
+ * and reads the same way — `spellCostsOf` answers *absent means none* for both, so refusing one shape
+ * of nothing while accepting the other would reject a file that plays identically (RACE-05's
+ * precedent). The editor writes `undefined`; an import may carry either.
+ *
+ * **A stored zero is accepted**, and unlike an item's zero bonus it is not even noise: a spell priced
+ * at 0 is one the ruleset says is free to cast, which is a different statement from one nobody
+ * priced. What is refused is a row the engine cannot read — a missing pool, or an amount that is not
+ * a finite number. Whether the stat *exists*, and whether it is a **resource**, is
+ * `engine/validator.ts`'s report, exactly as a material tier's stat is.
+ *
+ * @param spell - One element of `config.spells`
+ * @param path - Where it sits, for the message — `spells[2]`
+ * @returns The errors found, empty when the costs are sound or absent
+ */
+function spellCostShapeErrors(spell: Record<string, unknown>, path: string): string[] {
+  const { costs } = spell;
+  if (costs === undefined) return [];
+
+  if (!Array.isArray(costs)) {
+    return [`${path}.costs must be an array when present`];
+  }
+
+  return costs.flatMap((cost: unknown, costIndex: number) => {
+    const at = `${path}.costs[${costIndex}]`;
+    if (!cost || typeof cost !== 'object') return [`${at} must be an object`];
+
+    const row = cost as Record<string, unknown>;
+    return [
+      ...must(isNonEmptyText, 'must be a stat id')(row.resourceStatId, `${at}.resourceStatId`),
+      ...must(isPrice, 'must be zero or more')(row.amount, `${at}.amount`),
+    ];
+  });
+}
+
 /** Every glyph a placement may name */
 const GLYPH_VALUES = new Set<string>(GLYPH_NAMES);
 
@@ -887,7 +941,7 @@ const ENTITY_SPECS: Record<CollectionKey, EntitySpec> & EveryCollectionIsChecked
 
   // Optional and absent-means-none (v4 systems/13, TICKET-SPL-01), so a ruleset that knows no magic
   // imports untouched. **Three of the five fields accept what looks like nothing on purpose**: the
-  // cost may be absent (one workbook row has its mana and range columns swapped, so it has no
+  // costs may be absent (one workbook row has its mana and range columns swapped, so it has no
   // readable number and inventing one is worse than recording the gap), and `rangeTime` and
   // `effectTemplate` accept the empty string, which is what the sheet's six blank range cells and
   // its one `#VERW!` effect error land as. Nothing here parses the effect text — that is
@@ -898,10 +952,17 @@ const ENTITY_SPECS: Record<CollectionKey, EntitySpec> & EveryCollectionIsChecked
       id: must(isNonEmptyText, 'must be a non-empty string'),
       name: must(isText, 'must be a string'),
       description: mayBe(isText, 'must be a string when present'),
-      manaCost: mayBe(isFiniteNumber, 'must be a finite number when present'),
       rangeTime: must(isText, 'must be a string'),
       effectTemplate: must(isText, 'must be a string'),
     },
+    // The bare number, retired by TICKET-SPL-04. It named no pool at all, which is why a cast used
+    // to ask the Player for one; `costs` names both halves, so a file still carrying the old key is
+    // told where the number went rather than importing a spell the cast rule reads as unpriced.
+    retired: {
+      manaCost:
+        "a spell names its own pools now — 'costs' is a list of { resourceStatId, amount } and casting spends all of them (TICKET-SPL-04)",
+    },
+    custom: spellCostShapeErrors,
   },
 
   // Optional and absent-means-none (v4 systems/14, TICKET-PAS-01), so a ruleset that names no

@@ -1644,14 +1644,14 @@ describe('CharacterStore', () => {
         {
           id: 'bolt',
           name: 'Firebolt',
-          manaCost: 10,
+          costs: [{ resourceStatId: 'mana', amount: 10 }],
           rangeTime: '120 Feet',
           effectTemplate: 'deals damage',
         },
         {
           id: 'storm',
           name: 'Meteor Storm',
-          manaCost: 400,
+          costs: [{ resourceStatId: 'mana', amount: 400 }],
           rangeTime: '1 mile',
           effectTemplate: '',
         },
@@ -1727,11 +1727,11 @@ describe('CharacterStore', () => {
       expect(storage.saveCharacters).toHaveBeenCalledTimes(1);
     });
 
-    it('should cast, moving the pool by exactly the mana cost', () => {
+    it('should cast, moving the pool the spell names by exactly what it costs', () => {
       useCharacterStore.getState().learnSpell('char1', 'bolt', castingConfig);
       vi.clearAllMocks();
 
-      useCharacterStore.getState().castSpell('char1', 'bolt', 'mana', castingConfig);
+      useCharacterStore.getState().castSpell('char1', 'bolt', castingConfig);
 
       expect(storedOf().currentResourceValues.mana).toBe(20);
       expect(storage.saveCharacters).toHaveBeenCalledTimes(1);
@@ -1741,7 +1741,7 @@ describe('CharacterStore', () => {
       useCharacterStore.getState().learnSpell('char1', 'storm', castingConfig);
       vi.clearAllMocks();
 
-      useCharacterStore.getState().castSpell('char1', 'storm', 'mana', castingConfig);
+      useCharacterStore.getState().castSpell('char1', 'storm', castingConfig);
 
       expect(storedOf().currentResourceValues.mana).toBe(30);
       expect(storage.saveCharacters).not.toHaveBeenCalled();
@@ -1750,7 +1750,7 @@ describe('CharacterStore', () => {
 
     it('should write nothing for an unknown character', () => {
       useCharacterStore.getState().learnSpell('nope', 'bolt', castingConfig);
-      useCharacterStore.getState().castSpell('nope', 'bolt', 'mana', castingConfig);
+      useCharacterStore.getState().castSpell('nope', 'bolt', castingConfig);
 
       expect(storage.saveCharacters).not.toHaveBeenCalled();
     });

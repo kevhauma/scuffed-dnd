@@ -47,9 +47,10 @@ import { focusPickRefusal, focusPicksField, focusPicksOf } from '../engine/focus
 import { asNumber, isFormulaError } from '../engine/formula/errors';
 import { validateStatAllocation } from '../engine/skillAllocation';
 import { learnedSpellIdsOf } from '../engine/spellbook';
+import { spellCostsOf } from '../engine/spellCosts';
 import type { ActionValue } from '../types/api';
 import type { Character, ComposedItem, Inventory } from '../types/character';
-import type { Configuration, Spell, Stat } from '../types/config';
+import type { Configuration, Spell, SpellCost, Stat } from '../types/config';
 
 /** An accepted action: the character as it now is, and what changed */
 export interface PlayerActionChange {
@@ -344,7 +345,13 @@ function maxOf(character: Character, config: Configuration, statId: string): num
  * names the pool it could not pay from (*"Mana is at 40"*), and looking the same stat up a second
  * time for its name is how two readings of one id start to disagree. The union is `Stat | string`
  * rather than the tagged shape {@link PlayerActionResult} uses because `typeof` narrows it at the
- * call site with no guard of its own — three call sites, one line each.
+ * call site with no guard of its own — one line at each of its call sites.
+ *
+ * **Whose fault the sentence describes moved at TICKET-SPL-04.** A cast's id used to come off the
+ * request, so *this ruleset has no such stat* meant a caller had typed one; a cast's ids are now
+ * authored on the **spell**, so the same two sentences report a ruleset the User has edited out from
+ * under its own compendium. `engine/validator.ts` reports that state as a warning before anyone
+ * tries to cast, which is where a User meets it first; this is what answers the cast itself.
  */
 function poolFor(config: Configuration, statId: string): Stat | string {
   const stat = config.stats.find((candidate) => candidate.id === statId);
@@ -883,45 +890,163 @@ export function removeLearnedSpell(character: Character, spellId: string): Playe
 }
 
 /**
- * Cast a learned spell, spending its mana cost from one pool (v4 systems/13 gap 3)
+ * One pool a cast is about to spend, with everything the refusal sentence needs
  *
- * **A resource spend, not a roll.** The whole casting economy is the Mana pool the sheet already
- * has, so this ends in {@link adjustResourceValue} — the same arithmetic a hand-typed deduction goes
- * through, which is what *no new arithmetic path* means. Whatever the effect text says about dice
- * stays a Player-driven roll on the existing roll surface, and server-resolved rolls are untouched.
+ * Assembled once per cast so the affordability check and the message read the same numbers — a
+ * second lookup for the pool's name is how two readings of one id start to disagree
+ * ({@link poolFor}'s reasoning, applied to a list).
+ */
+interface SpellSpend {
+  statId: string;
+  poolName: string;
+  /** What one cast takes, after every row naming this pool has been added up */
+  amount: number;
+  /** Where the pool stands before the cast — the stored current, which is what a spend comes off */
+  current: number;
+}
+
+/**
+ * A spell's costs as pools to spend, or the sentence saying why one of them cannot be
  *
- * ## The Player names the pool, because no ruleset says which one casting draws on
+ * **Rows are aggregated by pool before anything is compared**, which is not tidying: a spell priced
+ * `60 Mana` twice costs 120, and checking each row against the same untouched `current` would pass
+ * both at 90 and then take the pool to −30 — a partial spend arriving through the back door of an
+ * atomic one. Adding them up first is what makes *checked before any is spent* mean what it says.
  *
- * The workbook's caster spends Mana, and *Mana* is a stat that ruleset happens to define — a name a
- * User may change, translate or not have at all. Matching one by its spelling would be the engine
- * hard-coding a word, so the choice is the request's (User ruling, 2026-08-31) and `statId` is
- * checked as a pool exactly as `setResourceValue`'s is.
+ * A row naming a stat the ruleset does not have, or one that is not a pool, is refused in
+ * {@link poolFor}'s own words — and the fault is now the **ruleset's** rather than the request's,
+ * because since TICKET-SPL-04 the id was authored on the spell instead of typed by the caster.
  *
- * ## Four refusals, and the shortfall is named
+ * @param config The ruleset they play by
+ * @param costs The spell's rows, in the order the User authored them
+ * @param currents Where the character's pools stand
+ * @returns One spend per distinct pool, or the reason a row cannot be read
+ */
+function spendsFor(
+  config: Configuration,
+  costs: readonly SpellCost[],
+  currents: Record<string, number>
+): SpellSpend[] | string {
+  const byPool = new Map<string, SpellSpend>();
+
+  for (const cost of costs) {
+    const { resourceStatId } = cost;
+    const pool = poolFor(config, resourceStatId);
+
+    if (typeof pool === 'string') return pool;
+
+    const running = byPool.get(resourceStatId);
+
+    if (running) {
+      running.amount += cost.amount;
+      continue;
+    }
+
+    byPool.set(resourceStatId, {
+      statId: resourceStatId,
+      poolName: pool.name,
+      amount: cost.amount,
+      current: currents[resourceStatId] ?? 0,
+    });
+  }
+
+  return [...byPool.values()];
+}
+
+/**
+ * Which of a cast's spends the character cannot afford
+ *
+ * **Every one of them, not the first.** A Player told only about Mana would pay for it, press again
+ * and be told about Stamina — two refusals for one unaffordable cast, and no way to see from either
+ * what the whole spell actually needs.
+ */
+function shortfalls(spends: SpellSpend[]): SpellSpend[] {
+  return spends.filter((spend) => spend.current - spend.amount < 0);
+}
+
+/**
+ * What one pool falling short reads as — `Mana is at 40 — 50 short`
+ *
+ * SPL-02's clause, kept to the character because it is the half of the sentence a Player acts on,
+ * and lifted out so the one-pool and several-pool forms cannot word it two ways.
+ */
+function shortClause(spend: SpellSpend): string {
+  const missing = short(spend.current - spend.amount);
+
+  return `${spend.poolName} is at ${spend.current} — ${missing} short`;
+}
+
+/**
+ * What a cast's whole price reads as — `100`, or `100 Mana + 5 Stamina`
+ *
+ * **The single pool keeps SPL-02's bare number**, and that is not nostalgia: the clause right after
+ * it already names the pool (*"costs 100 and Health is at 30"*), so spelling it in both halves would
+ * say it twice. With several pools the amounts have to be told apart, so each carries its own name.
+ */
+function priceLabel(spends: SpellSpend[]): string {
+  const only = spends.length === 1 ? spends[0] : undefined;
+
+  if (only) return String(only.amount);
+
+  const priced = spends.map((spend) => `${spend.amount} ${spend.poolName}`);
+
+  return priced.join(' + ');
+}
+
+/**
+ * Cast a learned spell, spending every pool it is priced in (v4 systems/13 gap 3, TICKET-SPL-04)
+ *
+ * **A resource spend, not a roll.** The whole casting economy is the pools the ruleset already has,
+ * so each row ends in the same arithmetic a hand-typed deduction goes through, which is what *no new
+ * arithmetic path* means. Whatever the effect text says about dice stays a Player-driven roll on the
+ * existing roll surface, and server-resolved rolls are untouched.
+ *
+ * ## The spell names the pools, and the engine still hard-codes nothing
+ *
+ * This used to take a `statId` **from the request**, on the ruling that the Player picks at cast
+ * time: the workbook's caster spends Mana, *Mana* is a stat that ruleset happens to define, and
+ * matching one by its spelling would be the engine hard-coding a word. **That argument survives —
+ * nothing here knows the word.** What it got wrong was the conclusion. A word the engine may not
+ * know is exactly what a **ruleset** is for, so the pool is a reference the User authored on the
+ * spell (v4.1 D3, superseding the 2026-08-31 ruling), and the Player is not asked again.
+ *
+ * ## Four refusals, and every shortfall is named
  *
  * A spell this ruleset does not have; one that is not in the book (the Spellbook offers only learned
  * spells, so this is the second line of defence a request has to meet); one the ruleset does not
  * **price**, because *never invent a number to fill a required field* leaves refusing as the only
- * honest answer for `mighty fortress`'s swapped columns; and one the pool cannot pay for.
+ * honest answer for `mighty fortress`'s swapped columns; and one the pools cannot pay for.
  *
- * **Insufficient mana is a refusal, not a pool that goes negative** (User ruling, 2026-08-31). That
- * departs from {@link setResourceValue}, which is deliberately open at the bottom so a table can
- * track bleeding out, and the difference is who is asking: a Player *writing* a pool has said what
- * the number is, where a Player casting has asked whether they can — and a cast that half-landed
- * would leave a table believing a spell went off. `setPurseAmount`'s reasoning, and its sentence
- * shape.
+ * **Insufficient resources are a refusal, not a pool that goes negative** (User ruling, 2026-08-31,
+ * which SPL-04 extends to several pools rather than overturning). That departs from
+ * {@link setResourceValue}, which is deliberately open at the bottom so a table can track bleeding
+ * out, and the difference is who is asking: a Player *writing* a pool has said what the number is,
+ * where a Player casting has asked whether they can — and a cast that half-landed would leave a
+ * table believing a spell went off. `setPurseAmount`'s reasoning, and its sentence shape.
+ *
+ * ## Checked in full, then written in one go, and **not** clamped per pool
+ *
+ * {@link shortfalls} reads every spend against the untouched sheet before a single one is applied,
+ * so a two-pool spell whose second pool is short spends nothing at all. The write is then one spread
+ * over `currentResourceValues` rather than a chain of {@link adjustResourceValue} calls, and that is
+ * a deliberate divergence from the single-cost version: `setResourceValue` clamps to the derived
+ * maximum, which on a pool already standing **above** a fallen maximum would let a cast quietly
+ * *lower* it further than the spell asked. v3 Req 41.2's second clause says a stored current above a
+ * fallen maximum stays where it is, and TICKET-RES-03 puts resolving that state in the Player's own
+ * hands; a cast is not that write.
+ *
+ * `before` and `after` are the pools joined, which is `chooseFocusSkills`' shape for a change an
+ * Event log has one value slot for.
  *
  * @param character Whose sheet
  * @param config The ruleset they play by
  * @param spellId Which learned spell to cast
- * @param statId Which pool the mana comes off
- * @returns The character with the pool spent, or the reason the cast was refused
+ * @returns The character with the pools spent, or the reason the cast was refused
  */
 export function spendSpellCost(
   character: Character,
   config: Configuration,
-  spellId: string,
-  statId: string
+  spellId: string
 ): PlayerActionResult {
   const spell = spellOf(config, spellId);
 
@@ -933,27 +1058,38 @@ export function spendSpellCost(
     return { refusal: `${spell.name} is not in this Spellbook, so it cannot be cast.` };
   }
 
-  const cost = spell.manaCost;
+  const costs = spellCostsOf(spell);
 
-  if (cost === undefined) {
+  if (costs.length === 0) {
     return { refusal: `This ruleset does not price ${spell.name}, so there is nothing to spend.` };
   }
 
-  const pool = poolFor(config, statId);
-  if (typeof pool === 'string') return { refusal: pool };
+  const spends = spendsFor(config, costs, character.currentResourceValues);
 
-  const current = character.currentResourceValues[statId] ?? 0;
-  const left = current - cost;
+  if (typeof spends === 'string') return { refusal: spends };
 
-  if (left < 0) {
-    const shortfall = short(left);
+  const unaffordable = shortfalls(spends);
 
-    return {
-      refusal:
-        `${spell.name} costs ${cost} and ${pool.name} is at ${current} — ${shortfall} short. ` +
-        'Nothing was spent.',
-    };
+  if (unaffordable.length > 0) {
+    const clauses = unaffordable.map(shortClause);
+    const named = clauses.join(', and ');
+    const price = priceLabel(spends);
+
+    return { refusal: `${spell.name} costs ${price} and ${named}. Nothing was spent.` };
   }
 
-  return adjustResourceValue(character, config, statId, -cost);
+  const spent: Record<string, number> = { ...character.currentResourceValues };
+
+  for (const spend of spends) {
+    spent[spend.statId] = spend.current - spend.amount;
+  }
+
+  const wasAt = spends.map((spend) => String(spend.current));
+  const nowAt = spends.map((spend) => String(spend.current - spend.amount));
+
+  return {
+    character: { ...character, currentResourceValues: spent },
+    before: wasAt.join(', '),
+    after: nowAt.join(', '),
+  };
 }

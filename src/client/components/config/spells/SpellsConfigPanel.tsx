@@ -1,8 +1,8 @@
 /**
  * Spells Configuration Panel
  *
- * The ruleset's spell compendium — name, mana cost, range/time and effect text per spell (v4
- * systems/13, TICKET-SPL-01).
+ * The ruleset's spell compendium — name, what casting costs, range/time and effect text per spell
+ * (v4 systems/13, TICKET-SPL-01).
  *
  * **The one thing about spells that is harder than any other entity is the count.** Every other
  * config panel lists its entities and stops: a ruleset has nine stats, a couple of dozen materials,
@@ -37,6 +37,7 @@ export function SpellsConfigPanel() {
     spells,
     matchingCount,
     pagedSpells,
+    poolOptions,
     search,
     searchTerm,
     currentPage,
@@ -99,10 +100,11 @@ export function SpellsConfigPanel() {
 
       {matchingCount > 0 && (
         <div className="space-y-2">
-          {pagedSpells.map((spell) => (
+          {pagedSpells.map(({ spell, cost }) => (
             <SpellCard
               key={spell.id}
               spell={spell}
+              cost={cost}
               searchTerm={searchTerm}
               onEdit={handleEditSpell}
               onDelete={handleDeleteSpell}
@@ -133,6 +135,8 @@ export function SpellsConfigPanel() {
         isOpen={isSpellDialogOpen}
         isEditing={!!editingSpellId}
         form={spellForm}
+        // The ruleset's resource stats, which are the only pools a cast can come out of (SPL-04)
+        poolOptions={poolOptions}
         // The ruleset the effect's placeholders are scoped and previewed against (TICKET-SPL-03).
         // The shell above only renders when there is one, so this is never null by the time the
         // dialog can open.

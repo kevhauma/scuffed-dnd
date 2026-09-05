@@ -766,7 +766,16 @@ export interface ItemRequest {
   itemId: string;
 }
 
-/** What a client sends to learn or unlearn one spell — a `Spell.id` in the ruleset's compendium */
+/**
+ * What a client sends to learn, unlearn or **cast** one spell — a `Spell.id` in the compendium
+ *
+ * **One id, because a cast no longer names its pool** (TICKET-SPL-04). It had a `CastSpellRequest`
+ * of its own carrying a second `statId`, on the ruling that the Player picks the pool at cast time;
+ * a spell now carries its own `{ resourceStatId, amount }` costs, so the server derives the whole
+ * spend from the Snapshot's ruleset and trusts nothing about it in the body (v3 Req 45.1). What was
+ * left of that interface was this one byte for byte, and two names for one shape is how two
+ * validators start to differ — so cast is this request's third caller rather than a twin.
+ */
 export interface SpellRequest {
   spellId: string;
 }
@@ -779,19 +788,6 @@ export interface SpellRequest {
  */
 export interface PassiveRequest {
   passiveId: string;
-}
-
-/**
- * What a client sends to cast one spell (TICKET-SPL-02)
- *
- * **Two ids, because a cast names its pool.** No ruleset field says which resource casting draws on
- * (the User's ruling: the Player picks at cast time), so the request carries the choice rather than
- * the server inferring one — and `statId` is checked as a pool the same way `set-resource`'s is.
- */
-export interface CastSpellRequest {
-  spellId: string;
-  /** Which resource pool the mana comes off */
-  statId: string;
 }
 
 /**

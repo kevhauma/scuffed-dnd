@@ -102,7 +102,7 @@ renames a destination rather than adding one, and `Games` stays in the rail eith
 | `/config/races` | `routes/config/races.tsx` | `RacesConfigPanel` — and, in its `headerExtra`, the ruleset's two **creature vocabularies** (sizes and types) as two `CreatureTermTable`s, the milestone's third table (TICKET-RACE-05, which retired `ReferenceListEditor`'s chips). They live on this route rather than one of their own because they exist for the pickers on the race form; there is no `/config/creatures` and adding one would be a page with two small tables on it. **One guarded delete for the page**: `useRaceManager` owns the `useGuardedDelete` and lends its `attemptDelete` to both `useCreatureTerms` calls, so a refused race delete and a refused term delete land in the shell's one `blocked` slot |
 | `/config/archetypes` | `routes/config/archetypes.tsx` | `ArchetypesConfigPanel` — what a character is good at growing: `main`/`sub`/`non` per stat, which selects a `point_buy` column (TICKET-ARC-01) |
 | `/config/rolls` | `routes/config/rolls.tsx` | `RollsConfigPanel` + `DiceLaddersConfigPanel` (TICKET-ROLL-05) — a roll is an input formula fed down a ladder; the two are separate entities, so two panels, like `/config/items` and `/config/skills` |
-| `/config/spells` | `routes/config/spells.tsx` | `SpellsConfigPanel` (TICKET-SPL-01) — the compendium: name, mana cost, range/time and raw effect text per spell. **The only config panel that narrows before it draws**, because the source workbook has 418 of them: `useSpellManager` filters by a name search and then slices one page of 25, and the header counts the whole match rather than the page. Copy that pair rather than a bespoke list the day another entity arrives in the hundreds |
+| `/config/spells` | `routes/config/spells.tsx` | `SpellsConfigPanel` (TICKET-SPL-01) — the compendium: name, **what casting costs** (a `ValueRowsField` row list of `{ pool, amount }` since TICKET-SPL-04, this component's fifth caller), range/time and raw effect text per spell. **The only config panel that narrows before it draws**, because the source workbook has 418 of them: `useSpellManager` filters by a name search and then slices one page of 25, and the header counts the whole match rather than the page. Copy that pair rather than a bespoke list the day another entity arrives in the hundreds |
 | `/config/passives` | `routes/config/passives.tsx` | `PassivesConfigPanel` (TICKET-PAS-01) — the passive-ability catalog: a name and an effect, and **nothing else**, because the source tab has two columns and nothing in the sheet grants a passive yet (v4 D5). Beside `/config/spells` in the nav as the other catalog of *what a character is* rather than what they carry, and **deliberately without that panel's search and pager**: 26 rows fit on a screen, and narrowing a list a User can already read is controls for their own sake |
 | `/config/currency` | `routes/config/currency.tsx` | `CurrencyConfigPanel` (which renders `ConversionCalculator` once tiers exist) |
 | `/config/constants` | `routes/config/constants.tsx` | `ConstantsConfigPanel` — named tunables (`const.*`), each card listing the formulas that name it |
@@ -165,7 +165,7 @@ change also exists (v3 Req 33.8).
 
 | Store | Owns | Persists to |
 |---|---|---|
-| `useConfigStore` | the single `Configuration` — stats (the unified invested/resource/derived axis), skills, roll definitions, dice ladders, materials + categories, **inlays** (TICKET-INL-01 — gem families, whose tiers are written through `updateInlay` with the whole ladder, like a material's levels), **spells** (TICKET-SPL-01 — the compendium; `updateSpell` clears the optional `description` and `manaCost` through `mergeClearingAbsent`), **passives** (TICKET-PAS-01 — the catalog; `updatePassive` is a plain spread rather than `mergeClearingAbsent`, because a passive has no optional field for a save to be clearing), items, equipment slots, races, archetypes, currency tiers, constants, curves. CRUD action per entity (`addX`/`updateX`/`deleteX`), `reorderStats(orderedIds)` (TICKET-STAT-02 — rewrites the array *and* `order` from one sequence), plus the curve grid actions (`addCurveColumn`/`deleteCurveColumn`/`addCurveRow`/`deleteCurveRow`/`setCurveCell`/`clearCurveOverride`/`regenerateCurve`) | `saveConfiguration()` on every mutation |
+| `useConfigStore` | the single `Configuration` — stats (the unified invested/resource/derived axis), skills, roll definitions, dice ladders, materials + categories, **inlays** (TICKET-INL-01 — gem families, whose tiers are written through `updateInlay` with the whole ladder, like a material's levels), **spells** (TICKET-SPL-01 — the compendium; `updateSpell` clears the optional `description` and `costs` through `mergeClearingAbsent`, so emptying the cost rows leaves no `[]` behind), **passives** (TICKET-PAS-01 — the catalog; `updatePassive` is a plain spread rather than `mergeClearingAbsent`, because a passive has no optional field for a save to be clearing), items, equipment slots, races, archetypes, currency tiers, constants, curves. CRUD action per entity (`addX`/`updateX`/`deleteX`), `reorderStats(orderedIds)` (TICKET-STAT-02 — rewrites the array *and* `order` from one sequence), plus the curve grid actions (`addCurveColumn`/`deleteCurveColumn`/`addCurveRow`/`deleteCurveRow`/`setCurveCell`/`clearCurveOverride`/`regenerateCurve`) | `saveConfiguration()` on every mutation |
 | `useConfigStore` (cont.) | `discardStoredData()` — the **only** action that calls `clearAllData()`; the confirmed start-fresh behind `IncompatibleDataNotice` (TICKET-IO-03) | clears both keys, writes nothing |
 | `useCharacterStore` (cont.) | `tableCharacter` + `tableSessionId` + `tableCharacterOwnerId` + `isActing` + `actionError`, and `openTableCharacter` / `closeTableCharacter` / `dismissActionError` (TICKET-PLY-01; `tableSessionId` is ROLL-07's, read by the session-scoped roll log; `tableCharacterOwnerId` is DM-01's, and is how the sheet tells the DM's view from the Player's without a second request) — **the one character open at a game session**, held apart from `characters` because that list is LocalStorage's and a session character must never land in it (v3 Req 36.2). Every existing write action keeps its signature and gains one line: `toTable(...)` sends the named intent to the server when the id is this one's, otherwise the Kernel rule runs locally. `selectCharacter(state, id)` is the exported reader both the sheet and the inventory panel use. **`applyTableEvent(event)`** (TICKET-LIVE-02) is the one way a *broadcast* reaches this state: `services/liveEvents.ts` decides what an Event does and this writes it, answering `applied` / `elsewhere` / `stale` so a caller can re-read rather than guess — the same split as every other action, where the rule is somebody else's and the state is the store's | server, via `services/characterSync.ts` |
 | `useCharacterStore` | `Character[]`, plus inventory actions (`equipItem`, `unequipItem`, `buildItem`, `discardItem` — four since TICKET-INV-06, where the derived Backpack collapsed `addMiscItem`/`removeMiscItem`/`moveItemToMisc`/`moveItemToEquipment` into them), `updateCurrentStatValue(s)`, `adjustCurrentStatValue` / `resetCurrentStatValueToMax` (Concept 20's quick entry and "regain to full", TICKET-RES-03), `awardExperience`/`deductExperience` (the rule is the Kernel's `dmActions.ts` since TICKET-DM-01, not this store's), `setInvestedStatPoints(characterId, statId, points, config)` — the level-up spend, which **refuses** anything the derived budget cannot pay for rather than clamping (TICKET-RES-02) — `setFocusSkills(characterId, focusSkillIds, config)` (TICKET-SKL-05 — the whole list of picks at once, refusing more than three or a skill the ruleset has not got, and *reporting* the refusal because the picker has nothing standing in front of it) — `learnSpell(characterId, spellId, config)` / `unlearnSpell(characterId, spellId)` / `castSpell(characterId, spellId, statId, config)` (TICKET-SPL-02 — all three *report* their refusals, `unlearnSpell` takes no ruleset so a force-deleted spell stays clearable, and a cast is a mana spend that ends in the ordinary resource action) — `grantPassive(characterId, passiveId, config)` / `revokePassive(characterId, passiveId)` (TICKET-PAS-01 — the **local** half of the passive handout, refused at a table because there is no player route to the field; `revokePassive` takes no ruleset, so a force-deleted passive stays clearable) — and the DM's fifteen, `dmAwardExperience` / `dmDeductExperience` / `dmSetLevel` / `dmSetGrantedPoints` / `dmSetResource` / `dmSetDreamLevel` / `dmGrantPassive` / `dmRevokePassive` (TICKET-DM-01, TICKET-RES-04, TICKET-PAS-01) plus `dmSetPurse` / `dmAdjustPurse` / `dmBuildItem` / `dmDiscardItem` / `dmEquipItem` / `dmUnequipItem` (TICKET-DM-02 — none of them takes a `Configuration`, because the server runs the rule against the Snapshot), plus `dmAdjustResource` (TICKET-DM-03 — `dmSetResource`'s delta counterpart, so a quick action takes seven off what is **stored** rather than off a reading a surface had), which are **table-only** and named apart from the Player's own so no call site has to decide which act it is — the *client* decides, once, in `usePurseControls`, `useInventoryActs` and `useQuickActions` — `updateDreamLevel` and `grantPassive`/`revokePassive` are the local halves, refused at a table exactly as `awardExperience` and `setPurse` are. `createCharacter` applies the same affordability refusal | `saveCharacters()` on every mutation |
@@ -319,7 +319,8 @@ Pure functions, no React, no storage. Every user-authored number in the app reso
   both stores' data; `configStore`'s delete actions call it. Answers "what points at this?"; the
   formula half goes through `validateFormula`, never substring matching. Since TICKET-INL-01 the
   `stat` arm also walks **inlay tier grants** (`inlayBonusReferences`, beside
-  `materialBonusReferences`). Since TICKET-INV-05 the `item`, `material` and `inlay` arms are one
+  `materialBonusReferences`), and since TICKET-SPL-04 **spells priced in it**
+  (`spellCostReferences`, one row per spell however many of its costs name the stat). Since TICKET-INV-05 the `item`, `material` and `inlay` arms are one
   walk — `composedItemReferences(characters, field, names)` — because all three are pointed at from
   the same place by the same kind of reference: a `ComposedItem` in somebody's inventory naming its
   parts by id. That arm also filled the `inlay` kind INL-01 shipped deliberately empty, and
@@ -328,7 +329,13 @@ Pure functions, no React, no storage. Every user-authored number in the app reso
   so that file scans the source per (kind, field) pair and asserts the implication. **Its `spell` row
   is the first that has ever fired**: SPL-01 wrote it vacuous against `learnedSpellIds`, a spelling
   read out of `systems/13-spells.md` rather than off a type, and SPL-02 adding the field turned the
-  file red on that same run — before the arm was written. Both rows are load-bearing now. Since TICKET-ITEM-01 the `skill` arm walks **item
+  file red on that same run — before the arm was written. Both rows are load-bearing now.
+  **Two kinds are deliberately *not* rows there and the file says so at length**: RACE-05's
+  `creature-type`/`creature-size` (whose field names are the bare words `type` and `size`, which
+  `config.ts` contains hundreds of times, so a row would pass whatever the arm did), and
+  SPL-04's `Spell.costs` (which points at the **`stat`** kind, whose arm delegates to seven helpers
+  and names no field in its own body, so a row would fail whatever the arm did). Both get a
+  **behavioural** guard in `dependencies.test.ts` instead. Since TICKET-ITEM-01 the `skill` arm walks **item
   templates' bonus vectors**
   (`itemSkillBonusReferences`) — a config→config reference, so deleting a skill that templates grant
   is refused and names them. **A new field on
@@ -409,6 +416,16 @@ Pure functions, no React, no storage. Every user-authored number in the app reso
   and drawing the leftover is what lets a Player clear one that was forced through. There is no
   `learnedSpellsField` counterpart to `focusPicksField`: only `removeLearnedSpell` can empty the
   list, so *none has one spelling* is stated at that one write.
+- `spellCosts.ts` (TICKET-SPL-04) — the **read side of `Spell.costs`**, and deliberately not a corner
+  of `spellbook.ts`: that module's subject is *which spells a character has*, and this one's is *what
+  one spell is priced at*, which is a fact about the **ruleset** and is read by a configuration
+  surface with no character at all. `spellCostsOf(spell)` is the one reader of the optional field
+  (absent **and** an empty list both mean none); `resolveSpellCosts(spell, config)` pairs each cost
+  with the `Stat` it names, keeping a row whose stat the ruleset has lost rather than dropping it —
+  because dropping it would make an unpayable spell look free; `spellCostLabel(resolved)` is the one
+  place a price becomes a sentence — `90 Mana`, `90 Mana · 2 Stamina`, `unpriced`, or
+  `90 (a pool this ruleset no longer has)`. Three callers: `useSpellbook`, `useSpellManager` and
+  `playerActions.spendSpellCost`. **Nothing here knows the word *mana*** (v3 Req 49.2).
 - `passives.ts` (TICKET-PAS-01) — `spellbook.ts`'s shape over the **passive-ability catalog**:
   `heldPassiveIdsOf(character)` is the one reader of `Character.passiveIds` (absent means none, never
   de-duplicated), `passivesOf(character, config)` resolves the held ids against the catalog **in
@@ -594,13 +611,17 @@ between the roots is exactly *"does this touch a browser API"*.
   stored on the character; what may be in it is `focusSkills.focusPickRefusal`, the same call
   `characterCreationErrors` makes), `setResourceValue`, `adjustResourceValue`,
   `resetResourceToMax`, `equipToSlot`, `unequipSlot`, `composeBuild`, `discardBuild`,
-  `addLearnedSpell` / `removeLearnedSpell` / `spendSpellCost` (TICKET-SPL-02 — the last is a **mana
-  spend, not a roll**: it ends in `adjustResourceValue(…, -manaCost)`, so there is no second
-  arithmetic path, and the pool comes from the request because no ruleset field says which resource
-  casting draws on. It refuses four things, each with its own sentence — a spell the ruleset has not
-  got, one not in the book, one the ruleset does not **price** (`mighty fortress`'s swapped columns:
-  a 0 would be an invented number), and one the pool cannot pay for, **named to the point**. That
-  last one deliberately parts from `setResourceValue`, which stays open at the bottom for Req 14.4;
+  `addLearnedSpell` / `removeLearnedSpell` / `spendSpellCost` (TICKET-SPL-02, reshaped by
+  TICKET-SPL-04 — the last is a **resource spend, not a roll**, and takes `(character, config,
+  spellId)`: **the pool left the signature**, because the *spell* now carries `{ resourceStatId,
+  amount }` costs and the caller names nothing (v4.1 D3). It refuses four things, each with its own
+  sentence — a spell the ruleset has not got, one not in the book, one the ruleset does not **price**
+  (`mighty fortress`'s swapped columns: a 0 would be an invented number), and one the pools cannot
+  pay for, with **every** shortfall named. Rows are aggregated by pool before anything is compared,
+  and the accepted write is **one spread over `currentResourceValues`** rather than a chain of
+  `adjustResourceValue` calls — that helper clamps to the derived maximum, which would let a cast
+  quietly over-spend a pool standing above a fallen one (v3 Req 41.2). The refusal deliberately parts
+  from `setResourceValue`, which stays open at the bottom for Req 14.4;
   `removeLearnedSpell` takes no ruleset at all, so a force-deleted spell is still clearable).
   `poolFor(config, statId)` is the shared *is this a pool* lookup behind the three resource actions
   and the cast, returning the `Stat` or the sentence — a `Stat | string` union `typeof` narrows,
@@ -1392,10 +1413,11 @@ stat block and the archetype affinity table are that shape, because the ruleset'
 an entity has an opinion about. Reuse it for any future per-stat editor rather than copying the rows.
 
 **…and `ValueRowsField`** (CR-23, generalised by TICKET-ITEM-01) — its **sparse** sibling: rows the
-User adds, each naming something and a number. Four callers — a skill's governing weights, a material
-tier's modifiers, an inlay tier's grants, and an item template's per-skill vector — so it takes plain
-`options: RowOption[]` plus a `targetLabel` rather than `Stat[]`, with `statRowOptions(stats)`
-exported beside it so the three stat callers spell a stat one way. The two `register` calls belong to
+User adds, each naming something and a number. Five callers — a skill's governing weights, a material
+tier's modifiers, an inlay tier's grants, an item template's per-skill vector, and a spell's resource
+costs (TICKET-SPL-04) — so it takes plain `options: RowOption[]` plus a `targetLabel` rather than
+`Stat[]`, with `statRowOptions(stats)` exported beside it so the four stat callers spell a stat one
+way (the spell dialog narrows its list to `isResource` stats first, because only a pool can be spent). The two `register` calls belong to
 the caller, because the field-array path is part of the caller's form type. Reach for this for any
 future "add a row naming an entity and a number" editor.
 
@@ -1692,9 +1714,11 @@ touching it:
   unclearable. The browser check found it; `SpellbookPanel.test.tsx` pins it.
 - **A row whose spell the ruleset has lost is drawn, not dropped** — *"A spell this ruleset no longer
   has"*, with *Cast* gone and *Unlearn* kept. `CarriedBuild.item`'s precedent for a dangling link.
-- **The pool selector is per panel, not per row**, and appears only when the ruleset has more than
-  one resource: *which pool am I casting out of* is a fact about the session rather than about one
-  spell, and no ruleset field answers it (the User's ruling — the Player names it at cast time).
+- **There is no pool selector** (TICKET-SPL-04). The panel carried a *Cast from* `Combobox` until the
+  spell started naming its own pools; the control, `useSpellbook`'s `castingPools` / `choosePool` /
+  `poolId` and `SpellbookRow`'s `canCast` were all **deleted** rather than hidden. Each row states
+  what its own spell costs instead, in the ruleset's own pool names (`spellCostLabel`) — the hard-coded
+  word *"mana"* went with the selector, which is v3 Req 49.2 paid on this surface.
   `SpellLearner` searches rather than pages, unlike `useSpellManager` over the same 418 rows,
   because a Player already knows the spell's name; the match cap is **stated** rather than silent.
   **Since TICKET-PAS-01 `useSpellbookRows` builds its context through `templateContextFor`** rather

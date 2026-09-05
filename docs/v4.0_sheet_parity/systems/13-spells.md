@@ -239,12 +239,18 @@ existing roll surface).
   has asked whether they can. Two neighbours follow from rules already on the books — an **unpriced**
   spell (`mighty fortress`) cannot be cast, because inventing a 0 would be inventing a number; and
   an **unlearned** one cannot, which is the Spellbook's filter enforced a second time for requests.
-- **The Player names the pool at cast time** (same ruling) — nothing in a `Configuration` says which
+- ~~**The Player names the pool at cast time** (same ruling) — nothing in a `Configuration` says which
   resource casting draws on, so `cast-spell` carries a `statId` and the Spellbook shows a *Cast from*
-  selector only when the ruleset has more than one resource. Matching a stat *named* Mana was
-  rejected: it hard-codes an English spelling into the engine and breaks on a rename — or on a
-  ruleset written in Dutch, as this workbook is. A `Configuration.castingResourceStatId?` is where
-  this goes if the ruleset should ever decide instead.
+  selector only when the ruleset has more than one resource.~~ **Superseded 2026-09-05 by
+  TICKET-SPL-04** ([v4.1 D3](../../v4.1_feedback/overview.md#d3--a-spell-carries-its-own-costs-user)):
+  the last sentence below was the right instinct and the ruling drew the wrong conclusion from it.
+  Matching a stat *named* Mana was rejected — it hard-codes an English spelling into the engine and
+  breaks on a rename, or on a ruleset written in Dutch as this workbook is — and **that argument
+  still holds; the engine hard-codes nothing.** What it missed is that a word the engine may not know
+  is exactly what a **ruleset** is for. So the ruleset does decide, one level finer than the
+  `Configuration.castingResourceStatId?` this paragraph proposed: **the spell** carries a list of
+  `{ resourceStatId, amount }` costs, casting spends all of them, `cast-spell` carries no `statId`,
+  and the *Cast from* selector is deleted.
 
 ## Open questions
 

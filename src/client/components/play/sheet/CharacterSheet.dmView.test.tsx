@@ -121,7 +121,7 @@ function createConfig(): Configuration {
         id: 'spell-1',
         name: 'Firebolt',
         description: '',
-        manaCost: 3,
+        costs: [{ resourceStatId: 'health', amount: 3 }],
         rangeTime: '60ft',
         effectTemplate: '',
       },

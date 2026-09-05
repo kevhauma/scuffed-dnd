@@ -53,7 +53,6 @@ import {
 } from '#shared/services/playerActions';
 import type {
   BuildItemRequest,
-  CastSpellRequest,
   DmAction,
   DreamLevelRequest,
   EquipmentSlotRequest,
@@ -377,14 +376,14 @@ export interface CharacterState {
    */
   unlearnSpell: (characterId: string, spellId: string) => void;
   /**
-   * Cast a learned spell, spending its mana cost from the pool named
+   * Cast a learned spell, spending every pool the spell is priced in
    *
-   * The pool is a parameter because no ruleset field says which resource casting draws on (the
-   * User's ruling): the Spellbook picks it, and a ruleset with exactly one resource picks itself.
-   * An unaffordable cast is **refused with the shortfall named** rather than taking the pool
-   * negative.
+   * **No pool parameter since TICKET-SPL-04**: the spell carries its own `{ resourceStatId, amount }`
+   * costs, so the rule reads them off the ruleset and the Player is never asked. An unaffordable
+   * cast is **refused with every shortfall named** rather than taking a pool negative, and a spell
+   * short on its second pool spends nothing at all.
    */
-  castSpell: (characterId: string, spellId: string, statId: string, config: Configuration) => void;
+  castSpell: (characterId: string, spellId: string, config: Configuration) => void;
 
   /**
    * Set what the character is carrying, in the ruleset's base tier (Concept 16, TICKET-CUR-02)
@@ -1083,19 +1082,15 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
     });
   },
 
-  castSpell: (characterId: string, spellId: string, statId: string, config: Configuration) => {
-    const body = { spellId, statId } satisfies CastSpellRequest;
+  castSpell: (characterId: string, spellId: string, config: Configuration) => {
+    const body = { spellId } satisfies SpellRequest;
     if (toTable(set, get, characterId, PLAYER_ACTION.CAST_SPELL, body)) return;
 
     // Reported without question: an unaffordable cast is the refusal this action exists to make
     // visible, and a Player told nothing would read the unmoved pool as a control that is broken
-    applyLocally(
-      set,
-      get,
-      characterId,
-      (character) => spendSpellCost(character, config, spellId, statId),
-      { reportRefusal: true }
-    );
+    applyLocally(set, get, characterId, (character) => spendSpellCost(character, config, spellId), {
+      reportRefusal: true,
+    });
   },
 
   setPurse: (characterId: string, amount: number) => {

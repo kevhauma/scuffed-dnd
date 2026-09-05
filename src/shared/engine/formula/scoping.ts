@@ -151,8 +151,9 @@ const CONTEXT_CODES: Record<FormulaOwner, readonly string[]> = {
   // A roll input is handed nothing of its own — everything it reads is the character (Concept 08)
   'roll-input': [],
   // Nor is a spell effect: everything a placeholder reads is the caster (TICKET-SPL-03). A spell's
-  // own mana cost is deliberately not bound here — it is a number on the row rather than a term in
-  // the effect, and binding it would invite an effect that scales off its own price.
+  // own costs are deliberately not bound here — they are rows on the spell rather than terms in the
+  // effect, and binding them would invite an effect that scales off its own price. (This named a
+  // single `manaCost` until TICKET-SPL-04 made it a list; the reasoning is unchanged.)
   'spell-effect': [],
 };
 

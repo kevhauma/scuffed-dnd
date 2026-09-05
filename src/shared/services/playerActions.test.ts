@@ -123,7 +123,7 @@ const RULES = {
       name: 'Firebolt',
       rangeTime: '120 Feet',
       effectTemplate: 'deals damage',
-      manaCost: 10,
+      costs: [{ resourceStatId: 'stat-health', amount: 10 }],
     },
     { id: 'spell-fortress', name: 'mighty fortress', rangeTime: '270', effectTemplate: '' },
     {
@@ -131,7 +131,7 @@ const RULES = {
       name: 'Meteor Storm',
       rangeTime: '1 mile',
       effectTemplate: '',
-      manaCost: 100,
+      costs: [{ resourceStatId: 'stat-health', amount: 100 }],
     },
   ],
   currencyTiers: [],
@@ -792,25 +792,187 @@ describe('learning and unlearning spells (TICKET-SPL-02)', () => {
   });
 });
 
-describe('casting (TICKET-SPL-02)', () => {
-  /** A caster who knows Firebolt (10) and Meteor Storm (100), with 30 in the pool */
+describe('casting (TICKET-SPL-02, TICKET-SPL-04)', () => {
+  /**
+   * The base ruleset with a second pool and four more spells (TICKET-SPL-04)
+   *
+   * A spell names its pools now, so *several pools* and *a cost pointing somewhere it should not*
+   * are shapes the ruleset has to be able to hold. Kept local rather than added to `RULES` so the
+   * budget, slot and inventory cases above go on running against the fixture they were written for.
+   */
+  const CASTING_RULES: Configuration = {
+    ...RULES,
+    stats: [
+      ...RULES.stats,
+      {
+        id: 'stat-focus',
+        name: 'Focus',
+        abbreviation: 'FOC',
+        description: '',
+        order: 2,
+        countsTowardTotal: false,
+        isResource: true,
+        rounding: 'none',
+      },
+    ],
+    spells: [
+      ...(RULES.spells ?? []),
+      {
+        id: 'spell-dual',
+        name: 'Mind Flay',
+        rangeTime: 'touch',
+        effectTemplate: '',
+        costs: [
+          { resourceStatId: 'stat-health', amount: 10 },
+          { resourceStatId: 'stat-focus', amount: 3 },
+        ],
+      },
+      {
+        id: 'spell-greedy',
+        name: 'Soul Drain',
+        rangeTime: 'touch',
+        effectTemplate: '',
+        costs: [
+          { resourceStatId: 'stat-health', amount: 10 },
+          { resourceStatId: 'stat-focus', amount: 9 },
+        ],
+      },
+      {
+        // Two rows naming **one** pool, which is the case a naive per-row check gets wrong
+        id: 'spell-doubled',
+        name: 'Twin Bolt',
+        rangeTime: 'touch',
+        effectTemplate: '',
+        costs: [
+          { resourceStatId: 'stat-health', amount: 20 },
+          { resourceStatId: 'stat-health', amount: 20 },
+        ],
+      },
+      {
+        id: 'spell-free',
+        name: 'Cantrip',
+        rangeTime: 'self',
+        effectTemplate: '',
+        costs: [{ resourceStatId: 'stat-health', amount: 0 }],
+      },
+      {
+        id: 'spell-empty',
+        name: 'Unwritten',
+        rangeTime: 'self',
+        effectTemplate: '',
+        costs: [],
+      },
+      {
+        id: 'spell-lost',
+        name: 'Forgotten Word',
+        rangeTime: 'self',
+        effectTemplate: '',
+        costs: [{ resourceStatId: 'stat-mana', amount: 5 }],
+      },
+      {
+        id: 'spell-solid',
+        name: 'Blood Price',
+        rangeTime: 'self',
+        effectTemplate: '',
+        costs: [{ resourceStatId: 'stat-str', amount: 5 }],
+      },
+    ],
+  };
+
+  /** Every spell in {@link CASTING_RULES}, learned */
+  const EVERY_SPELL = (CASTING_RULES.spells ?? []).map((spell) => spell.id);
+
+  /** A caster who knows every spell, with 30 Health and 4 Focus */
   function aCaster(): Character {
-    return aCharacter({ learnedSpellIds: ['spell-bolt', 'spell-fortress', 'spell-storm'] });
+    return aCharacter({
+      learnedSpellIds: EVERY_SPELL,
+      currentResourceValues: { 'stat-health': 30, 'stat-focus': 4 },
+    });
   }
 
-  it('moves the pool by exactly the mana cost, through the resource action', () => {
-    const change = accepted(spendSpellCost(aCaster(), RULES, 'spell-bolt', 'stat-health'));
+  it('moves the pool the spell names by exactly what the spell costs', () => {
+    const cast = spendSpellCost(aCaster(), CASTING_RULES, 'spell-bolt');
+    const change = accepted(cast);
 
     expect(change.character.currentResourceValues['stat-health']).toBe(20);
-    expect(change.before).toBe(30);
-    expect(change.after).toBe(20);
+    expect(change.before).toBe('30');
+    expect(change.after).toBe('20');
+  });
+
+  it('spends every pool a two-cost spell names, in one write', () => {
+    const cast = spendSpellCost(aCaster(), CASTING_RULES, 'spell-dual');
+    const change = accepted(cast);
+    const pools = change.character.currentResourceValues;
+
+    expect(pools['stat-health']).toBe(20);
+    expect(pools['stat-focus']).toBe(1);
+    // Joined, `chooseFocusSkills`' shape for a change an Event log has one value slot for
+    expect(change.before).toBe('30, 4');
+    expect(change.after).toBe('20, 1');
+  });
+
+  it('spends nothing at all when the second pool is short', () => {
+    /*
+     * The atomicity proof, and it is worth being exact about what it proves. Mutating
+     * {@link shortfalls} to read only the first row makes this case fail, which is the break it
+     * exists for: a Player 10 Health poorer for a spell that never went off.
+     *
+     * What it does **not** prove is *check-before-spend* as an ordering. `spendSpellCost` is pure
+     * and a refusal returns no character at all, so a spend-as-you-go implementation that still
+     * refuses leaks nothing — the union is what makes a partial spend unrepresentable, and the
+     * mutation that spends row by row and refuses at the first shortfall leaves this case green
+     * (it fails *names every pool that falls short* instead). Recorded so the next reader does not
+     * mistake this for a stronger guarantee than it is.
+     */
+    const caster = aCaster();
+    const cast = spendSpellCost(caster, CASTING_RULES, 'spell-greedy');
+    const refused = refusal(cast);
+
+    expect(refused).toContain('Nothing was spent');
+    expect(caster.currentResourceValues['stat-health']).toBe(30);
+    expect(caster.currentResourceValues['stat-focus']).toBe(4);
+  });
+
+  it('names every pool that falls short, not just the first', () => {
+    const poor = aCharacter({
+      learnedSpellIds: EVERY_SPELL,
+      currentResourceValues: { 'stat-health': 2, 'stat-focus': 1 },
+    });
+    const cast = spendSpellCost(poor, CASTING_RULES, 'spell-dual');
+
+    const refused = refusal(cast);
+    expect(refused).toBe(
+      'Mind Flay costs 10 Health + 3 Focus and Health is at 2 — 8 short, and Focus is at 1 — 2 ' +
+        'short. Nothing was spent.'
+    );
+  });
+
+  it('adds up two rows naming one pool before deciding it is affordable', () => {
+    // 20 + 20 against 30. Checked per row both rows pass, and the pool lands at −10; added up first
+    // it is refused, which is what *checked before any is spent* has to mean.
+    const cast = spendSpellCost(aCaster(), CASTING_RULES, 'spell-doubled');
+
+    const refused = refusal(cast);
+    expect(refused).toBe('Twin Bolt costs 40 and Health is at 30 — 10 short. Nothing was spent.');
+  });
+
+  it('adds up two rows naming one pool before spending it', () => {
+    const rich = aCharacter({
+      learnedSpellIds: EVERY_SPELL,
+      currentResourceValues: { 'stat-health': 100 },
+    });
+    const cast = spendSpellCost(rich, CASTING_RULES, 'spell-doubled');
+    const change = accepted(cast);
+
+    expect(change.character.currentResourceValues['stat-health']).toBe(60);
   });
 
   it('refuses a cast the pool cannot pay for, naming the shortfall (User ruling, 2026-08-31)', () => {
-    // The decision this ticket put to the User: refuse rather than let the pool go negative. It
-    // departs from `setResourceValue`, which is deliberately open at the bottom — a Player *writing*
-    // a pool has said what the number is, where a Player casting has asked whether they can.
-    const spent = spendSpellCost(aCaster(), RULES, 'spell-storm', 'stat-health');
+    // The decision SPL-02 put to the User: refuse rather than let the pool go negative. It departs
+    // from `setResourceValue`, which is deliberately open at the bottom — a Player *writing* a pool
+    // has said what the number is, where a Player casting has asked whether they can. The sentence
+    // is unchanged by SPL-04 for the one-pool case, which is the case every ruleset today has.
+    const spent = spendSpellCost(aCaster(), CASTING_RULES, 'spell-storm');
 
     expect(refusal(spent)).toBe(
       'Meteor Storm costs 100 and Health is at 30 — 70 short. Nothing was spent.'
@@ -820,40 +982,80 @@ describe('casting (TICKET-SPL-02)', () => {
   it('leaves the pool exactly where it was when the cast is refused', () => {
     const caster = aCaster();
 
-    spendSpellCost(caster, RULES, 'spell-storm', 'stat-health');
+    spendSpellCost(caster, CASTING_RULES, 'spell-storm');
 
     expect(caster.currentResourceValues['stat-health']).toBe(30);
+  });
+
+  it('does not clamp a pool standing above a fallen maximum (v3 Req 41.2)', () => {
+    // Health's formula is `STR * 10` and this character invests 3, so the derived maximum is 30 —
+    // but the stored current is 80, which RES-03 leaves alone until the Player writes it themselves.
+    // A cast that went through `setResourceValue` would clamp on the way past and quietly take 50
+    // more than the spell asked for.
+    const overfull = aCharacter({
+      learnedSpellIds: EVERY_SPELL,
+      currentResourceValues: { 'stat-health': 80 },
+    });
+    const cast = spendSpellCost(overfull, CASTING_RULES, 'spell-bolt');
+    const change = accepted(cast);
+
+    expect(change.character.currentResourceValues['stat-health']).toBe(70);
+  });
+
+  it('casts a spell the ruleset prices at nothing, which is not the same as unpriced', () => {
+    const cast = spendSpellCost(aCaster(), CASTING_RULES, 'spell-free');
+    const change = accepted(cast);
+
+    expect(change.character.currentResourceValues['stat-health']).toBe(30);
   });
 
   it('refuses a spell the ruleset does not price rather than casting it for nothing', () => {
     // `mighty fortress`'s swapped columns. *Never invent a number to fill a required field* leaves
     // refusing as the only honest answer — a 0 here would be a cost nobody authored.
-    expect(refusal(spendSpellCost(aCaster(), RULES, 'spell-fortress', 'stat-health'))).toBe(
+    const cast = spendSpellCost(aCaster(), CASTING_RULES, 'spell-fortress');
+
+    const refused = refusal(cast);
+    expect(refused).toBe(
       'This ruleset does not price mighty fortress, so there is nothing to spend.'
     );
   });
 
+  it('reads an empty cost list as unpriced, the way an absent one is', () => {
+    // The editor writes `undefined`, so `costs: []` arrives by import — and a spell priced at
+    // nothing-in-particular is the same spell whichever shape of nothing it carries.
+    const cast = spendSpellCost(aCaster(), CASTING_RULES, 'spell-empty');
+
+    const refused = refusal(cast);
+    expect(refused).toBe('This ruleset does not price Unwritten, so there is nothing to spend.');
+  });
+
   it('refuses a spell that is not in the book, which the Spellbook never offers', () => {
-    expect(refusal(spendSpellCost(aCharacter(), RULES, 'spell-bolt', 'stat-health'))).toBe(
-      'Firebolt is not in this Spellbook, so it cannot be cast.'
-    );
+    const cast = spendSpellCost(aCharacter(), CASTING_RULES, 'spell-bolt');
+
+    const refused = refusal(cast);
+    expect(refused).toBe('Firebolt is not in this Spellbook, so it cannot be cast.');
   });
 
   it('refuses a spell this ruleset does not have', () => {
-    expect(refusal(spendSpellCost(aCaster(), RULES, 'spell-ghost', 'stat-health'))).toBe(
-      'This ruleset has no such spell.'
-    );
+    const cast = spendSpellCost(aCaster(), CASTING_RULES, 'spell-ghost');
+
+    const refused = refusal(cast);
+    expect(refused).toBe('This ruleset has no such spell.');
   });
 
-  it('refuses a stat that is not a pool, in the same words every resource action uses', () => {
-    expect(refusal(spendSpellCost(aCaster(), RULES, 'spell-bolt', 'stat-str'))).toBe(
-      'Strength is not a pool, so it has no current value.'
-    );
+  it('refuses a cost priced in a stat that is not a pool, in every resource action’s words', () => {
+    // The fault moved with the id: this used to be a caller naming the wrong stat, and is now a
+    // ruleset priced against one. `engine/validator.ts` warns about it before anyone casts.
+    const cast = spendSpellCost(aCaster(), CASTING_RULES, 'spell-solid');
+
+    const refused = refusal(cast);
+    expect(refused).toBe('Strength is not a pool, so it has no current value.');
   });
 
-  it('refuses a stat this ruleset has never had', () => {
-    expect(refusal(spendSpellCost(aCaster(), RULES, 'spell-bolt', 'stat-mana'))).toBe(
-      'This ruleset has no such stat.'
-    );
+  it('refuses a cost priced in a stat this ruleset has never had', () => {
+    const cast = spendSpellCost(aCaster(), CASTING_RULES, 'spell-lost');
+
+    const refused = refusal(cast);
+    expect(refused).toBe('This ruleset has no such stat.');
   });
 });

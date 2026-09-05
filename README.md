@@ -81,8 +81,8 @@ yarn start
 - Create stats with formula-based calculations
 - Build materials with bonuses and tiers
 - Catalogue gem inlays — families of socketable stones, in tiers of stat grants
-- Keep a spell compendium — cost, range and effect text per spell, paged so it stays usable at four
-  hundred of them
+- Keep a spell compendium — which resource pools casting spends, range and effect text per spell,
+  paged so it stays usable at four hundred of them
 - Catalogue passive abilities — resistances, immunities and senses, whose effect text may compute
   from the holder's own stats and skills
 - Design items and equipment systems — the catalogue is **one table, a column per skill**, so

@@ -15,7 +15,13 @@ import type { Spell } from '../types/config';
 import { learnedSpellIdsOf, spellbookOf } from './spellbook';
 
 function spell(id: string, name: string): Spell {
-  return { id, name, rangeTime: '60 Feet', effectTemplate: '', manaCost: 90 };
+  return {
+    id,
+    name,
+    rangeTime: '60 Feet',
+    effectTemplate: '',
+    costs: [{ resourceStatId: 'stat-mana', amount: 90 }],
+  };
 }
 
 const COMPENDIUM = [spell('acid', 'Acid Splash'), spell('fire', 'Fireball'), spell('aid', 'Aid')];

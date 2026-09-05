@@ -29,6 +29,7 @@ import { templateFormulas } from './formula/template';
 import { validateFormula } from './formula/validator';
 import { heldPassiveIdsOf } from './passives';
 import { learnedSpellIdsOf } from './spellbook';
+import { spellCostsOf } from './spellCosts';
 
 /**
  * The kinds of entity a delete can target
@@ -458,6 +459,28 @@ function skillEntityReferences(
   ];
 }
 
+/**
+ * Spells priced in a pool (TICKET-SPL-04)
+ *
+ * `inlayBonusReferences`' twin one entity over: a spell's `costs` is a `{ resourceStatId, amount }`
+ * list, so deleting a stat that Fireball is priced in has to be **refused** rather than merely
+ * survived — the cast would otherwise start refusing with *"this ruleset has no such stat"* the next
+ * time somebody pressed *Cast*, with nothing to point them at what broke.
+ *
+ * One reference per spell however many of its rows name the stat, which is `composedItemReferences`'
+ * rule: the dialog says *which spell*, and a spell priced in Mana twice would say it twice.
+ */
+function spellCostReferences(config: Configuration, statId: string): EntityReference[] {
+  return (config.spells ?? [])
+    .filter((spell) => spellCostsOf(spell).some((cost) => cost.resourceStatId === statId))
+    .map((spell) => ({
+      holderKind: 'Spell',
+      holderName: spell.name,
+      field: 'costs',
+      holderId: spell.id,
+    }));
+}
+
 /** Everything pointing at a stat */
 function statReferences(
   id: string,
@@ -487,6 +510,7 @@ function statReferences(
     ...materialBonusReferences(config, id),
     ...inlayBonusReferences(config, id),
     ...archetypeAffinityReferences(config, id),
+    ...spellCostReferences(config, id),
   ];
 
   const players = characters

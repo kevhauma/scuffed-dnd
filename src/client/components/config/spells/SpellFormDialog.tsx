@@ -22,11 +22,17 @@
  * The preview does the splitting, and the rule's real requirement — never a formula field without a
  * window onto what it computes — is met by {@link TemplatePreview}.
  *
- * **Validates: v4 systems/13; v4 D4; Requirements 16.4, 21.1-21.5**
+ * **The cost is a row list since TICKET-SPL-04**, not a lone number box: a spell says which pools
+ * casting it spends and how much of each, so it is `ValueRowsField`'s fifth caller — the same block
+ * a skill's governing weights and a material tier's modifiers are. The picker's options come from the
+ * **ruleset** (its resource stats), which is why it is a `Combobox` registered through `Controller`
+ * rather than a `Select` (TICKET-UI-03's provenance rule) — and that is the component's own doing.
+ *
+ * **Validates: v4 systems/13; v4 D4; v4.1 D3; Requirements 16.4, 21.1-21.5**
  */
 
 import { useId } from 'react';
-import type { UseFormReturn } from 'react-hook-form';
+import { type UseFormReturn, useFieldArray } from 'react-hook-form';
 import { FORMULA_OWNER } from '#shared/engine/formula/scoping';
 import type { Configuration } from '#shared/types/config';
 import { Dialog } from '../../ui/Dialog/Dialog';
@@ -36,6 +42,8 @@ import { Text } from '../../ui/Text/Text';
 import { Textarea } from '../../ui/Textarea/Textarea';
 import { FormDialogActions } from '../shared/FormDialogActions';
 import { TemplatePreview } from '../shared/TemplatePreview';
+import type { RowOption } from '../shared/ValueRowsField';
+import { ValueRowsField } from '../shared/ValueRowsField';
 import type { SpellFormData } from './useSpellManager';
 
 interface SpellFormDialogProps {
@@ -44,15 +52,21 @@ interface SpellFormDialogProps {
   form: UseFormReturn<SpellFormData>;
   /** The ruleset the placeholders are scoped against */
   config: Configuration;
+  /** The pools a cost row may name — every resource stat the ruleset defines */
+  poolOptions: RowOption[];
   onClose: () => void;
   onSave: () => void;
 }
+
+/** What a new cost row starts as — nothing picked, nothing priced */
+const EMPTY_COST = { resourceStatId: '', amount: 0 };
 
 export function SpellFormDialog({
   isOpen,
   isEditing,
   form,
   config,
+  poolOptions,
   onClose,
   onSave,
 }: SpellFormDialogProps) {
@@ -60,10 +74,14 @@ export function SpellFormDialog({
   const effectId = useId();
 
   const {
+    control,
     register,
     watch,
     formState: { errors },
   } = form;
+
+  const { fields, append, remove } = useFieldArray({ control, name: 'costs' });
+  const handleAddCost = () => append(EMPTY_COST);
 
   // Watched rather than read once: the preview is the point of the field, and a preview that
   // updated on blur would answer a question the User had already stopped asking
@@ -85,25 +103,41 @@ export function SpellFormDialog({
           {...register('name', { required: 'Name is required' })}
         />
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* Registered as text rather than `valueAsNumber`, so that clearing the box means
-              *this ruleset does not price the spell* rather than storing a `NaN` the app's own
-              importer refuses — `useSpellManager.toStoredManaCost` is the other half */}
-          <FormField
-            label="Mana cost"
-            type="number"
-            placeholder="90"
-            helperText="Leave blank if the ruleset does not price this spell."
-            {...register('manaCost')}
-          />
+        <FormField
+          label="Range / time"
+          placeholder="60f"
+          helperText="Free text — the ruleset's own spelling, however it words it."
+          {...register('rangeTime')}
+        />
 
-          <FormField
-            label="Range / time"
-            placeholder="60f"
-            helperText="Free text — the ruleset's own spelling, however it words it."
-            {...register('rangeTime')}
-          />
-        </div>
+        <ValueRowsField
+          title="Costs"
+          addLabel="Add Cost"
+          onAdd={handleAddCost}
+          options={poolOptions}
+          targetLabel="Pool"
+          rows={fields}
+          onRemove={remove}
+          control={control}
+          targetName={(index) => `costs.${index}.resourceStatId` as const}
+          registerValue={(index) => register(`costs.${index}.amount`, { valueAsNumber: true })}
+          rowNoun="cost"
+          valueLabel="Amount"
+        >
+          {poolOptions.length === 0 && (
+            <Text variant="body-small-secondary" className="italic">
+              This ruleset defines no resource pools, so there is nothing a cast could spend. Mark a
+              stat as a resource first.
+            </Text>
+          )}
+
+          {fields.length === 0 && poolOptions.length > 0 && (
+            <Text variant="body-small-secondary" className="italic">
+              No costs — this ruleset does not price this spell, and casting it will be refused
+              rather than cost nothing.
+            </Text>
+          )}
+        </ValueRowsField>
 
         <div>
           <Label htmlFor={descriptionId}>Description</Label>

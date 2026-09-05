@@ -133,7 +133,7 @@ function createConfig(overrides: Partial<Configuration> = {}): Configuration {
 const SPELL = {
   id: 'acid-splash',
   name: 'Acid Splash',
-  manaCost: 90,
+  costs: [{ resourceStatId: 'id-hp', amount: 90 }],
   rangeTime: '60f',
   effectTemplate: '',
 };
@@ -432,6 +432,72 @@ describe('findReferences', () => {
       // *which gem*, and nine rows of Zircon would say it nine times
       expect(inlay?.holderName).toBe('Zircon');
       expect(inlay?.field).toBe('tiers[].bonuses');
+    });
+
+    it('finds a spell priced in the stat (TICKET-SPL-04)', () => {
+      // **The behavioural guard `referenceArms.test.ts` cannot give this** — its scan reads
+      // `statReferences`' own body, which delegates to seven helpers and names no field at all, so
+      // a row there would go red however carefully the arm had been written. See that file's header.
+      const config = createConfig({
+        spells: [
+          {
+            id: 'bolt',
+            name: 'Firebolt',
+            rangeTime: '',
+            effectTemplate: '',
+            costs: [{ resourceStatId: 'id-dex', amount: 90 }],
+          },
+        ],
+      });
+
+      const found = findReferences({ kind: 'stat', id: 'id-dex' }, config, []);
+      const spell = found.find((reference) => reference.holderKind === 'Spell');
+
+      expect(spell?.holderName).toBe('Firebolt');
+      expect(spell?.field).toBe('costs');
+    });
+
+    it('lists a spell priced twice in one stat once, not twice', () => {
+      // `composedItemReferences`' rule: the dialog says *which spell*, and two rows of Firebolt
+      // would say it twice
+      const config = createConfig({
+        spells: [
+          {
+            id: 'bolt',
+            name: 'Firebolt',
+            rangeTime: '',
+            effectTemplate: '',
+            costs: [
+              { resourceStatId: 'id-dex', amount: 60 },
+              { resourceStatId: 'id-dex', amount: 30 },
+            ],
+          },
+        ],
+      });
+
+      const found = findReferences({ kind: 'stat', id: 'id-dex' }, config, []);
+      const spells = found.filter((reference) => reference.holderKind === 'Spell');
+
+      expect(spells).toHaveLength(1);
+    });
+
+    it('lets a stat no spell is priced in go', () => {
+      const config = createConfig({
+        spells: [
+          {
+            id: 'bolt',
+            name: 'Firebolt',
+            rangeTime: '',
+            effectTemplate: '',
+            costs: [{ resourceStatId: 'id-dex', amount: 90 }],
+          },
+        ],
+      });
+
+      const found = findReferences({ kind: 'stat', id: 'id-str' }, config, []);
+      const spells = found.filter((reference) => reference.holderKind === 'Spell');
+
+      expect(spells).toEqual([]);
     });
 
     it('does not count the stat’s own formula against it', () => {

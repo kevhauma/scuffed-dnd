@@ -11,13 +11,13 @@
  * 1. **The book is the sheet's `FILTER`** — learning puts a spell in it and takes it out of the
  *    search, with neither control touching the other, because there is one list.
  * 2. **A cast moves the pool**, and an unaffordable one is refused with the shortfall on screen.
- * 3. **The pool selector appears only when the ruleset has a choice to make**, which is what the
- *    User's ruling asks for.
+ * 3. **Nothing asks which pool** (TICKET-SPL-04) — the spell says, so the *Cast from* selector is
+ *    gone and each row states its own price in the ruleset's own words.
  * 4. **A spell the ruleset has lost is a row a Player can clear**, not a crash and not a silent gap.
  * 5. **The table's DM reads the book and does not work it** (TICKET-DM-05) — all three writes are
  *    behind `requireCharacterPlayer`.
  *
- * **Validates: v4 systems/13 gaps 2, 3; Requirements 21.1-21.5; v3 Req 42.7, 49.10**
+ * **Validates: v4 systems/13 gaps 2, 3; v4.1 D3; Requirements 21.1-21.5; v3 Req 42.7, 49.2, 49.10**
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';
@@ -51,7 +51,6 @@ vi.mock('../../../services/storage', () => ({
 
 import { useCharacterStore } from '../../../stores/characterStore';
 import { useConfigStore } from '../../../stores/configStore';
-import { chooseFromCombobox } from '../../ui/Combobox/Combobox.fixtures';
 import { SpellbookPanel } from './SpellbookPanel';
 
 /** One resource stat at a maximum of 100, and three spells the cases pick from */
@@ -91,12 +90,24 @@ function createConfig(overrides: Partial<Configuration> = {}): Configuration {
       {
         id: 'bolt',
         name: 'Firebolt',
-        manaCost: 10,
+        costs: [{ resourceStatId: 'mana', amount: 10 }],
         rangeTime: '120 Feet',
         effectTemplate: 'A mote of fire streaks toward a creature.',
       },
-      { id: 'storm', name: 'Meteor Storm', manaCost: 400, rangeTime: '1 mile', effectTemplate: '' },
-      { id: 'ward', name: 'Ward', manaCost: 60, rangeTime: 'touch', effectTemplate: '' },
+      {
+        id: 'storm',
+        name: 'Meteor Storm',
+        costs: [{ resourceStatId: 'mana', amount: 400 }],
+        rangeTime: '1 mile',
+        effectTemplate: '',
+      },
+      {
+        id: 'ward',
+        name: 'Ward',
+        costs: [{ resourceStatId: 'mana', amount: 60 }],
+        rangeTime: 'touch',
+        effectTemplate: '',
+      },
     ],
     currencyTiers: [],
     createdAt: '2024-01-01',
@@ -214,7 +225,8 @@ describe('SpellbookPanel', () => {
   it('shows the cost, the range and the effect the sheet stored', () => {
     drawSpellbook(createConfig(), createCharacter({ learnedSpellIds: ['bolt'] }));
 
-    expect(screen.getByText('10 mana · 120 Feet')).toBeDefined();
+    // The ruleset's own pool name — the row hard-coded the word `mana` until TICKET-SPL-04
+    expect(screen.getByText('10 Mana · 120 Feet')).toBeDefined();
     expect(screen.getByText('A mote of fire streaks toward a creature.')).toBeDefined();
   });
 
@@ -224,7 +236,6 @@ describe('SpellbookPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cast' }));
 
     expect(stored().currentResourceValues.mana).toBe(20);
-    expect(screen.getByText('Casting from Mana — 20 left.')).toBeDefined();
   });
 
   it('refuses a cast the pool cannot pay for, leaving it where it was', () => {
@@ -266,7 +277,7 @@ describe('SpellbookPanel', () => {
           {
             id: 'bolt',
             name: 'Firebolt',
-            manaCost: 10,
+            costs: [{ resourceStatId: 'mana', amount: 10 }],
             rangeTime: '120 Feet',
             effectTemplate: 'a {stats.mana}-foot line takes damage',
           },
@@ -285,7 +296,7 @@ describe('SpellbookPanel', () => {
           {
             id: 'bolt',
             name: 'Firebolt',
-            manaCost: 10,
+            costs: [{ resourceStatId: 'mana', amount: 10 }],
             rangeTime: '120 Feet',
             effectTemplate: 'takes {MAN} damage',
           },
@@ -305,7 +316,7 @@ describe('SpellbookPanel', () => {
           {
             id: 'bolt',
             name: 'Firebolt',
-            manaCost: 10,
+            costs: [{ resourceStatId: 'mana', amount: 10 }],
             rangeTime: '120 Feet',
             effectTemplate: 'deals {stats.gone} damage in a fiery burst',
           },
@@ -341,45 +352,59 @@ describe('SpellbookPanel', () => {
     expect(useCharacterStore.getState().actionError).toContain('does not price mighty fortress');
   });
 
-  it('asks nothing when the ruleset has exactly one pool', () => {
-    drawSpellbook(createConfig(), createCharacter());
-
-    expect(screen.queryByLabelText('Cast from')).toBeNull();
-    expect(screen.getByText('Casting from Mana — 30 left.')).toBeDefined();
-  });
-
-  it('offers the choice when the ruleset has more than one pool, and spends from the one picked', () => {
-    // The User's ruling: nothing in a ruleset says which resource casting draws on, so the Player
-    // picks at cast time — and a second pool is what makes that a real question
+  it('asks nothing about which pool, whatever the ruleset holds (TICKET-SPL-04)', () => {
+    // The selector was **deleted**, not hidden: the spell says which pool, so a second one is no
+    // longer a question anybody is asked
     const twoPools = createConfig();
     const stamina = { ...twoPools.stats[0], id: 'stamina', name: 'Stamina', abbreviation: 'STA' };
     const config = createConfig({ stats: [...twoPools.stats, stamina] });
+
+    drawSpellbook(config, createCharacter({ learnedSpellIds: ['bolt'] }));
+
+    expect(screen.queryByLabelText('Cast from')).toBeNull();
+    expect(screen.queryByText(/Casting from/)).toBeNull();
+  });
+
+  it('spends every pool a spell priced in two of them names', () => {
+    const twoPools = createConfig();
+    const stamina = { ...twoPools.stats[0], id: 'stamina', name: 'Stamina', abbreviation: 'STA' };
+    const flay = {
+      id: 'flay',
+      name: 'Mind Flay',
+      costs: [
+        { resourceStatId: 'mana', amount: 10 },
+        { resourceStatId: 'stamina', amount: 4 },
+      ],
+      rangeTime: 'touch',
+      effectTemplate: '',
+    };
+    const config = createConfig({ stats: [...twoPools.stats, stamina], spells: [flay] });
 
     drawSpellbook(
       config,
       createCharacter({
         currentResourceValues: { mana: 30, stamina: 80 },
-        learnedSpellIds: ['ward'],
+        learnedSpellIds: ['flay'],
       })
     );
 
-    chooseFromCombobox('Cast from', 'Stamina — 80 left');
+    expect(screen.getByText('10 Mana · 4 Stamina · touch')).toBeDefined();
+
     fireEvent.click(screen.getByRole('button', { name: 'Cast' }));
 
-    expect(stored().currentResourceValues).toEqual({ mana: 30, stamina: 20 });
+    expect(stored().currentResourceValues).toEqual({ mana: 20, stamina: 76 });
   });
 
-  it('disables casting on a ruleset with no pools to spend from', () => {
+  it('offers Cast on a ruleset with no pools, and refuses it with a sentence', () => {
+    // A dead button says nothing a Player can act on; the Kernel's refusal names the pool the
+    // ruleset has lost, which is the half they can do something about
     const poolless = createConfig({ stats: [] });
 
     drawSpellbook(poolless, createCharacter({ learnedSpellIds: ['bolt'] }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cast' }));
 
-    expect(screen.getByRole('button', { name: 'Cast' })).toHaveProperty('disabled', true);
-    expect(
-      screen.getByText(
-        'This ruleset defines no resource pools, so there is nothing to spend on a cast.'
-      )
-    ).toBeDefined();
+    expect(screen.getByText('10 (a pool this ruleset no longer has) · 120 Feet')).toBeDefined();
+    expect(useCharacterStore.getState().actionError).toBe('This ruleset has no such stat.');
   });
 
   it('names what a capped search is not showing', () => {
@@ -387,7 +412,7 @@ describe('SpellbookPanel', () => {
     const many = Array.from({ length: 25 }, (_, index) => ({
       id: `spell-${index}`,
       name: `Ward ${index}`,
-      manaCost: 10,
+      costs: [{ resourceStatId: 'mana', amount: 10 }],
       rangeTime: 'touch',
       effectTemplate: '',
     }));
@@ -428,7 +453,7 @@ describe('SpellbookPanel', () => {
 
       const heading = screen.getByRole('heading', { name: 'Spellbook' });
       const name = screen.getByText('Firebolt');
-      const cost = screen.getByText(/10 mana/);
+      const cost = screen.getByText(/10 Mana/);
 
       expect(heading).toBeDefined();
       expect(name).toBeDefined();

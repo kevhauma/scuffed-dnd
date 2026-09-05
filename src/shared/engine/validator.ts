@@ -16,6 +16,8 @@
  *   (v4 systems/04, systems/14) — a warning, because nothing derives from either
  * - An inlay tier's bonuses name stats that exist and are not derived (v4 systems/10) — the same
  *   two rules a material tier's bonuses answer to
+ * - A spell's costs name stats that exist and are **resource pools** (v4.1 D3, TICKET-SPL-04) — a
+ *   warning, because the ruleset still loads and every other spell still casts
  *
  * Each of those is a `(config) => ValidationIssue[]` helper listed in {@link ISSUE_SOURCES}, and
  * `validateConfiguration` is the concatenation of them (CR-19). A new entity type is a new helper
@@ -32,6 +34,7 @@ import type {
   Item,
   MaterialLevel,
   RollDefinition,
+  SpellCost,
   Stat,
 } from '../types/config';
 import { CREATURE_LIST, POINT_BUY_CURVE_NAME } from '../types/config';
@@ -48,6 +51,7 @@ import {
   validateFormula,
   validateFormulaCollection,
 } from './formula/validator';
+import { spellCostsOf } from './spellCosts';
 
 /**
  * The weight sum above which Concept 02 calls a skill a balance smell
@@ -115,6 +119,7 @@ const ISSUE_SOURCES: readonly ((config: Configuration) => ValidationIssue[])[] =
   diceLadderIssues,
   rollDefinitionIssues,
   spellEffectIssues,
+  spellCostIssues,
   passiveEffectIssues,
 ];
 
@@ -1012,6 +1017,73 @@ function spellEffectIssues(config: Configuration): ValidationIssue[] {
         entityName: spell.name,
       }))
     );
+  });
+}
+
+/**
+ * A spell's costs against the pools the ruleset actually has (v4.1 D3, TICKET-SPL-04)
+ *
+ * Two rules, and both are dangling-reference checks in the sense `raceIdentityIssues` is: what the
+ * cost *points at* has to still be there, and has to be the **kind** of thing a cast can spend.
+ *
+ * - **A cost naming no stat at all** is a pool the User force-deleted out from under a priced spell.
+ * - **A cost naming a stat that is not `isResource`** has no current value to come out of, so there
+ *   is nothing for a cast to take: an invested or derived stat is a number a character *has*, not a
+ *   pool they spend. The form's picker offers only resources, so this arrives by import or by a stat
+ *   losing its resource flag after the spell was priced.
+ *
+ * **A warning rather than an error**, on `raceIdentityIssues`' reasoning: the ruleset loads, every
+ * other spell casts, and the one consequence is that *this* spell is refused at cast time with a
+ * sentence naming the pool ({@link spendSpellCost}). It is still a state the User would want to fix,
+ * which is what makes it a warning rather than information.
+ *
+ * A spell with no costs produces nothing — absent means the ruleset does not price it, which is a
+ * complete answer and the state `mighty fortress` ships in.
+ *
+ * @param config - The ruleset to check
+ * @returns One warning per cost row pointing at something a cast cannot spend
+ */
+/**
+ * Why a cost row cannot be spent, as the phrase completing `Spell "X" …`
+ *
+ * @param cost - The row
+ * @param stat - The stat it names, or `undefined` when the ruleset has none
+ * @returns The fault, assuming the caller has already established there is one
+ */
+function faultInCost(cost: SpellCost, stat: Stat | undefined): string {
+  if (stat === undefined) return `references non-existent stat: ${cost.resourceStatId}`;
+  if (!stat.isResource) return `is priced in "${stat.name}", which is not a resource pool`;
+
+  // A price that raises a pool rather than spending it. The gate refuses one on import and the form
+  // drops one on save (TICKET-SPL-04 review), so this catches a document that predates both — and it
+  // matters because the spend is one spread rather than a clamped write, so a negative would push
+  // the pool past its maximum against Requirement 14.3.
+  return `is priced at ${cost.amount} in "${stat.name}", which would raise the pool rather than spend it`;
+}
+
+function spellCostIssues(config: Configuration): ValidationIssue[] {
+  return (config.spells ?? []).flatMap((spell) => {
+    const costs = spellCostsOf(spell);
+
+    return costs.flatMap((cost) => {
+      const stat = config.stats.find((candidate) => candidate.id === cost.resourceStatId);
+      const isSpendable = stat?.isResource === true && cost.amount >= 0;
+      if (isSpendable) return [];
+
+      // Computed after the guard, so the happy path builds no sentence it discards
+      const fault = faultInCost(cost, stat);
+
+      return [
+        {
+          severity: 'warning' as const,
+          category: 'Reference Validation',
+          message: `Spell "${spell.name}" ${fault}`,
+          entityType: 'spell',
+          entityId: spell.id,
+          entityName: spell.name,
+        },
+      ];
+    });
   });
 }
 

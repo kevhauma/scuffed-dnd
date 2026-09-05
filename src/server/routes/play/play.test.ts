@@ -255,17 +255,18 @@ const MANA_POOL = {
   rounding: 'none',
   formula: '250',
 };
+const CANTRIP_COST = 1;
 const CANTRIP = {
   id: 'spell-test-cantrip',
   name: 'Test Cantrip',
-  manaCost: 1,
+  costs: [{ resourceStatId: MANA_POOL.id, amount: CANTRIP_COST }],
   rangeTime: '60f',
   effectTemplate: '',
 };
 const RITUAL = {
   id: 'spell-test-ritual',
   name: 'Test Ritual',
-  manaCost: 1_000_000,
+  costs: [{ resourceStatId: MANA_POOL.id, amount: 1_000_000 }],
   rangeTime: 'touch',
   effectTemplate: '',
 };
@@ -792,8 +793,10 @@ describe('spells and casting at a table (TICKET-SPL-02)', () => {
       expect('learnedSpellIds' in stateOf(database, row.id)).toBe(false);
     }));
 
-  it('casts, taking the cost off the pool the request named and logging both numbers', () =>
+  it('casts, taking the cost off the pool the **spell** names and logging both numbers', () =>
     withTestDatabase(async (database) => {
+      // TICKET-SPL-04: the body carries one id and the server derives the whole spend from the
+      // Snapshot's own compendium — v3 Req 45.1, the server trusting nothing derived in a body
       const { player, row, session } = aCastersTable(database);
       const statId = MANA_POOL.id;
 
@@ -802,25 +805,19 @@ describe('spells and casting at a table (TICKET-SPL-02)', () => {
       // Read rather than restated: the Kernel seeds a fresh character's pools *at* their maxima, so
       // what the row is holding is the ceiling this spend comes off
       const before = stateOf(database, row.id).currentResourceValues[statId] ?? 0;
+      const after = before - CANTRIP_COST;
 
-      const cast = await act(
-        PLAYER_ACTION.CAST_SPELL,
-        row.id,
-        { spellId: CANTRIP.id, statId },
-        player
-      );
+      const cast = await act(PLAYER_ACTION.CAST_SPELL, row.id, { spellId: CANTRIP.id }, player);
 
       expect(cast.status).toBe(200);
-      expect(stateOf(database, row.id).currentResourceValues[statId]).toBe(
-        before - CANTRIP.manaCost
-      );
+      expect(stateOf(database, row.id).currentResourceValues[statId]).toBe(after);
 
       const events = eventsOf(database, session.id);
       const payload = payloadOf(events.at(-1) as { payload: string });
 
       expect(payload.target).toBe(CANTRIP.id);
-      expect(payload.before).toBe(before);
-      expect(payload.after).toBe(before - CANTRIP.manaCost);
+      expect(payload.before).toBe(String(before));
+      expect(payload.after).toBe(String(after));
     }));
 
   it('refuses a cast the pool cannot pay for, naming the shortfall and moving nothing', () =>
@@ -833,12 +830,7 @@ describe('spells and casting at a table (TICKET-SPL-02)', () => {
       await act(PLAYER_ACTION.LEARN_SPELL, row.id, { spellId: RITUAL.id }, player);
       const before = stateOf(database, row.id).currentResourceValues[statId];
 
-      const refused = await act(
-        PLAYER_ACTION.CAST_SPELL,
-        row.id,
-        { spellId: RITUAL.id, statId },
-        player
-      );
+      const refused = await act(PLAYER_ACTION.CAST_SPELL, row.id, { spellId: RITUAL.id }, player);
 
       expect(refused.status).toBe(400);
       expect(messageOf(refused.body)).toContain('short');
@@ -851,25 +843,21 @@ describe('spells and casting at a table (TICKET-SPL-02)', () => {
     withTestDatabase(async (database) => {
       const { player, row } = aCastersTable(database);
 
-      const refused = await act(
-        PLAYER_ACTION.CAST_SPELL,
-        row.id,
-        { spellId: CANTRIP.id, statId: MANA_POOL.id },
-        player
-      );
+      const refused = await act(PLAYER_ACTION.CAST_SPELL, row.id, { spellId: CANTRIP.id }, player);
 
       expect(refused.status).toBe(400);
       expect(messageOf(refused.body)).toContain('not in this Spellbook');
     }));
 
-  it('refuses a body with no pool named before the Kernel is asked', () =>
+  it('refuses a body with no spell named before the Kernel is asked', () =>
     withTestDatabase(async (database) => {
+      // The pool left the body at TICKET-SPL-04, so the one id remaining is the only shape check
       const { player, row } = aCastersTable(database);
 
-      const refused = await act(PLAYER_ACTION.CAST_SPELL, row.id, { spellId: CANTRIP.id }, player);
+      const refused = await act(PLAYER_ACTION.CAST_SPELL, row.id, {}, player);
 
       expect(refused.status).toBe(400);
-      expect(messageOf(refused.body)).toContain('statId');
+      expect(messageOf(refused.body)).toContain('spellId');
     }));
 });
 

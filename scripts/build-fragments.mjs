@@ -1388,7 +1388,10 @@ export function buildSpells(cells, references) {
     const mana = cellAt(values, row, SPELL_COLUMNS.mana);
     const cost = Number(mana);
     if (mana !== '' && !Number.isNaN(cost)) {
-      spell.manaCost = cost;
+      // The **amount** is the sheet's; the **pool** is a link it has no column for (TICKET-SPL-04).
+      // One row, because no spell in the workbook is priced in two things — padding a second on
+      // would be inventing a cost, which is the one thing this script may never do.
+      spell.costs = [{ resourceStatId: STAT_IDS.Mana, amount: cost }];
     } else if (mana !== '') {
       decisions.unpriced.push(`${name} (row ${row}, mana cell reads '${mana}')`);
     }
@@ -1853,7 +1856,7 @@ function writeCompendiumFragments(sources) {
   const spellsFragment = fragment({
     feature: 'spells',
     title: 'Spells',
-    tickets: ['TICKET-SPL-01', 'TICKET-SPL-02', 'TICKET-SPL-03'],
+    tickets: ['TICKET-SPL-01', 'TICKET-SPL-02', 'TICKET-SPL-03', 'TICKET-SPL-04'],
     concept: '13 · Spells',
     ranges: ['background calculations spells !A8:E428', 'Background Charater Sheet Calcu!A3:R50'],
     confidence: 'confirmed / effects transcribed from formulas',
@@ -1863,10 +1866,11 @@ function writeCompendiumFragments(sources) {
       "The conversion is mechanical and reads the calculation tab's own layout: it lists its skills down column A and its stats down column Q, so column F is a skill's level, column M is a skill's bonus and column R is a final stat. `Calcu!R7` becomes `{stats.wis}`, `Calcu!F20` becomes `{skills.healing.level}`, and `Calcu!M30+1` becomes `{skills.perception.bonus + 1}`. The sheet's shouted `ROUNDUP(x, 0)` becomes the engine's one-argument `roundup(x)`.",
       `**${errored} effect cells are broken in the sheet** — a live \`#REF!\` (Dutch \`#VERW!\`) where a reference used to be. The corpus records the error and never invents the text: eight 'Bestow curse of …' rows and seventeen summoning rows. For most of them the *prose* is recoverable from the formula source even though the number is not, so the sentence is kept and the broken reference stands in it as the literal \`#REF!\` the sheet shows.`,
       `${spellDecisions.unresolved.length} spells hold a fragment this transcription could not express, and it is written as the sheet's own source text rather than as a placeholder: ${unresolvedSpells}. Two of them read \`Calcu!E24\`, which is a skill's *secondary scaling term* — a quantity the formula namespace has no name for; the rest are the \`#REF!\` rows above.`,
-      `**One row has its columns swapped**: ${unpriced}. \`Spell.manaCost\` is optional precisely so that row can be recorded as it stands — the alternative was inventing a cost or dropping the spell.`,
+      `**A cost names its pool, and the sheet has no column for one** (TICKET-SPL-04). \`Spell.costs\` is a list of \`{ resourceStatId, amount }\`, of which the workbook supplies only the **amount**: its spells tab prices a cast in a bare number and never says what that number is denominated in. The pool is therefore a link this fragment makes rather than one it read — every priced spell points at \`stat-mana\`, the ruleset's own Mana pool, which is what the workbook's caster plainly spends. No spell gets a second row: none in the workbook is priced in two things, and padding one on would be inventing a cost.`,
+      `**One row has its columns swapped**: ${unpriced}. It gets **no \`costs\` key at all** — its cell reads a distance, which is unpriced rather than free, and \`Spell.costs\` is optional precisely so that row can be recorded as it stands. The alternative was inventing a cost or dropping the spell (v4 D1: the sheet wins).`,
       `${spellDecisions.blankRange} range/time cells are blank, and the empty string is what they become. The field is free text on purpose: the workbook spells the same idea a dozen ways ('60f', '60 Feet', '120', 'touch'/'Touch', 'self/focus', 'sight', 'on hit', '/'), and deciding which spellings mean the same thing is the User's edit rather than a rule the app owns.`,
       'The sheet has no description column, so every spell arrives without one — absent means unsaid.',
-      'Placeholders name skills and stats by **id** once stored, so this fragment needs skills.json and stats.json loaded alongside it, and renaming either re-spells every effect that reads it.',
+      'Placeholders name skills and stats by **id** once stored, and a cost names its pool by stat **id** too — so this fragment needs skills.json and stats.json loaded alongside it, and renaming either re-spells every effect that reads it.',
     ],
     data: { spells },
   });

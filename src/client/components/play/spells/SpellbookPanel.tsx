@@ -1,10 +1,9 @@
 /**
  * Spellbook Panel
  *
- * The workbook's `Spellbook` sheet as a play surface: the learned subset of the compendium, the
- * search that grows it, and the pool a cast is paid out of (v4 systems/13, TICKET-SPL-02). Layout and
- * composition only — every decision lives in `useSpellbook`, and every write goes through a character
- * store action.
+ * The workbook's `Spellbook` sheet as a play surface: the learned subset of the compendium and the
+ * search that grows it (v4 systems/13, TICKET-SPL-02). Layout and composition only — every decision
+ * lives in `useSpellbook`, and every write goes through a character store action.
  *
  * **The book is the sheet's own `FILTER`**, derived by `spellbookOf` rather than read out of a stored
  * list, so learning a spell puts it in the book and takes it out of the search with neither control
@@ -14,27 +13,24 @@
  * template's placeholders against the character's finished stats and skills, so *"takes 11 fire
  * damage"* is 11 for them and re-reads itself the moment anything upstream moves.
  *
- * ## The pool selector, and why it is here rather than on each row
+ * ## There is no *Cast from* selector, and that is the point of TICKET-SPL-04
  *
- * Nothing in a ruleset says which resource casting draws on (User ruling, 2026-08-31: the Player
- * picks at cast time), and *which pool am I casting out of* is a fact about the session rather than
- * about one spell — so it is asked once, above the book. A ruleset with exactly one resource answers
- * it without asking, which is the ordinary sheet, and one with none disables *Cast* and says why.
+ * This panel used to carry one, on the ruling that the Player names the pool at cast time. A spell
+ * carries its own `{ resourceStatId, amount }` costs now, so the question is answered by the ruleset
+ * and the control is **deleted** rather than hidden — along with the two sentences that stood in for
+ * it on a ruleset with one pool or none. Each row states what its own spell costs instead, which is
+ * where the fact actually belongs.
  *
  * ## And the DM reads it rather than working it (TICKET-DM-05)
  *
  * All three writes are behind `requireCharacterPlayer`, so the table's DM gets the book, each row's
  * effect resolved for its caster, and none of the controls — no *Cast*, no *Unlearn*, no search to
- * learn from. The pool selector goes with them, because which pool a cast spends is a choice made at
- * cast time by whoever is casting.
+ * learn from.
  *
  * **Validates: v4 systems/13 gaps 2, 3; Requirements 21.1-21.5; v3 Req 42.7, 49.10**
  */
 
-import { useId } from 'react';
 import { Card } from '../../ui/Card/Card';
-import { Combobox } from '../../ui/Combobox/Combobox';
-import { Label } from '../../ui/Label/Label';
 import { Text } from '../../ui/Text/Text';
 import { NoControlsNotice } from '../shared/NoControlsNotice';
 import { SpellbookRow } from './SpellbookRow';
@@ -57,15 +53,10 @@ const NO_CONTROLS =
   'in the rail and let them cast.';
 
 export function SpellbookPanel({ characterId }: SpellbookPanelProps) {
-  const poolSelectId = useId();
-
   const {
     hasSpells,
     isReadOnly,
     rows,
-    pools,
-    chosenPool,
-    setPoolId,
     search,
     setSearch,
     matches,
@@ -83,14 +74,11 @@ export function SpellbookPanel({ characterId }: SpellbookPanelProps) {
   if (!hasSpells) return null;
 
   /*
-   * The three writes move together (TICKET-DM-05), and **the hook says so rather than this file
-   * inferring it from an absent handler**: a missing `handleLearn` also means *no character or
-   * ruleset resolved yet*, and reading that as *not your book* would tell a Player their own
-   * Spellbook is somebody else's. The pool chrome goes with the writes, since *which pool am I
-   * casting out of* is a question only the caster is being asked.
+   * **The hook says whether this reader may act, rather than this file inferring it from an absent
+   * handler** (TICKET-DM-05): a missing `handleLearn` also means *no character or ruleset resolved
+   * yet*, and reading that as *not your book* would tell a Player their own Spellbook is somebody
+   * else's. What used to hang off that answer as well — the pool chrome — is gone with the selector.
    */
-  const canAct = !isReadOnly;
-
   return (
     <Card className="p-6">
       <Text variant="h4" as="h2" className="mb-3">
@@ -99,43 +87,15 @@ export function SpellbookPanel({ characterId }: SpellbookPanelProps) {
 
       {isReadOnly && <NoControlsNotice message={NO_CONTROLS} />}
 
-      {canAct && pools.length > 1 && (
-        <div className="mb-3">
-          <Label htmlFor={poolSelectId}>Cast from</Label>
-          <Combobox
-            id={poolSelectId}
-            value={chosenPool?.id ?? ''}
-            options={pools.map((pool) => ({
-              value: pool.id,
-              label: `${pool.name} — ${pool.current} left`,
-            }))}
-            onChange={setPoolId}
-            className="mt-1 w-full"
-          />
-        </div>
-      )}
-
-      {canAct && pools.length === 1 && chosenPool && (
-        <Text variant="body-small-secondary" className="mb-3">
-          {`Casting from ${chosenPool.name} — ${chosenPool.current} left.`}
-        </Text>
-      )}
-
-      {canAct && pools.length === 0 && (
-        <Text variant="body-small-secondary" className="mb-3">
-          This ruleset defines no resource pools, so there is nothing to spend on a cast.
-        </Text>
-      )}
-
       {rows.length === 0 ? (
         <Text variant="body-small-secondary">No spells learned yet.</Text>
       ) : (
-        rows.map(({ entry, effect }) => (
+        rows.map(({ entry, effect, cost }) => (
           <SpellbookRow
             key={entry.spellId}
             entry={entry}
             effect={effect}
-            canCast={chosenPool !== null}
+            cost={cost}
             onCast={handleCast}
             onUnlearn={handleUnlearn}
           />

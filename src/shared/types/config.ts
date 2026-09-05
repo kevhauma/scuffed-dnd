@@ -518,6 +518,28 @@ export interface InlayTier {
 }
 
 /**
+ * Spell cost — one pool casting a spell spends, and how much of it (TICKET-SPL-04)
+ *
+ * {@link StatModifier}'s cousin and deliberately not its reuse: a modifier *adds* to a stat while a
+ * cost *spends* one, and a single `{ statId, modifier }` shape shared between them would let a
+ * material tier's row and a spell's price be swapped without a compile error. The field names say
+ * which is which — `resourceStatId` rather than `statId`, because only a **resource pool** can be
+ * spent, and `amount` rather than `modifier`, because the number is a price rather than a signed
+ * adjustment.
+ *
+ * Keyed by **stat id**, like every other stored reference (TICKET-REF-01): renaming a pool cannot
+ * orphan a price, and `dependencies.ts` refuses to delete a stat a spell is priced in.
+ *
+ * **Which pool it names is the ruleset's word, not the engine's.** That is v4.1
+ * [D3](../../../docs/v4.1_feedback/overview.md#d3--a-spell-carries-its-own-costs-user) overturning
+ * the 2026-08-31 ruling — see {@link Spell.costs}.
+ */
+export interface SpellCost {
+  resourceStatId: string; // References Stat.id, and that stat must be `isResource`
+  amount: number; // What one cast takes out of that pool
+}
+
+/**
  * Spell — one entry of the ruleset's compendium (v4 systems/13, TICKET-SPL-01)
  *
  * The new workbook's `background calculations spells ` tab: 418 rows of name, mana cost, range/time
@@ -543,19 +565,36 @@ export interface Spell {
    */
   description?: string;
   /**
-   * What casting it spends from the Mana pool.
+   * Which pools casting it spends, and how much of each (TICKET-SPL-04)
    *
-   * **Optional, and absent means the ruleset does not price this spell.** The sheet's costs run
-   * 60–360 in steps of 30 with a handful of outliers, and one row — `mighty fortress` — has its
-   * mana and range **columns swapped**, so its cost cell reads `1 Mile`. That row is recorded as it
-   * stands (v4 D1), which a required `number` makes impossible: the choice would be inventing a
-   * cost or dropping the spell, and *never invent a number to fill a required field* is the
-   * compendium's own rule. So the cost is absent there and the anomaly lives in the fragment's
-   * `notes`, exactly as Zircon's blank tenth tier is a gap rather than a zero (TICKET-INL-01).
+   * ## The spell says, because a pool's *name* is User vocabulary
    *
-   * Casting reads it in TICKET-SPL-02, which decides what an unpriced spell costs to cast.
+   * This replaces a bare `manaCost: number` that named no pool at all, and with it the 2026-08-31
+   * ruling that *the Player names it at cast time*. That ruling argued the sheet names no pool and
+   * no stat is matched by the spelling *Mana*, so picking one would be the engine hard-coding a
+   * word. **The argument survives and the engine still hard-codes nothing** — what it got wrong was
+   * the conclusion: a word the engine may not know is exactly what a **ruleset** is for. So the pool
+   * is a reference the User authors, and casting spends every row (v4.1
+   * [D3](../../../docs/v4.1_feedback/overview.md#d3--a-spell-carries-its-own-costs-user)).
+   *
+   * **A list rather than one pair, by the User's explicit choice** — a deliberate exception to *no
+   * abstraction before its third caller*, since nothing in the workbook needs a second row yet. The
+   * shape is the requirement.
+   *
+   * ## Optional, and absent means the ruleset does not price this spell
+   *
+   * The sheet's costs run 60–360 in steps of 30 with a handful of outliers, and one row — `mighty
+   * fortress` — has its mana and range **columns swapped**, so its cost cell reads `1 Mile`. That
+   * row is recorded as it stands (v4 D1), which a required field makes impossible: the choice would
+   * be inventing a cost or dropping the spell, and *never invent a number to fill a required field*
+   * is the compendium's own rule. So the costs are absent there and the anomaly lives in the
+   * fragment's `notes`, exactly as Zircon's blank tenth tier is a gap rather than a zero
+   * (TICKET-INL-01). An **empty list reads the same way** and is never written by the editor —
+   * `spellCostsOf` is the one reader that answers *absent means none*.
+   *
+   * `spendSpellCost` refuses an unpriced spell rather than casting it free.
    */
-  manaCost?: number;
+  costs?: SpellCost[];
   /**
    * How far it reaches and how long it takes, as one free-text phrase — `60f`, `Touch`, `1 mile`.
    *

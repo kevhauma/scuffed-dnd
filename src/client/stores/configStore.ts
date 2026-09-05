@@ -1259,7 +1259,7 @@ export const useConfigStore = create<ConfigState>((set, get) => ({
     const { config } = get();
     if (!config) return;
 
-    // A spell leaves `description` and `manaCost` unset more often than not — the sheet has no
+    // A spell leaves `description` and `costs` unset more often than not — the sheet has no
     // description column at all, and one row's cost is unreadable — so the empty keys are dropped
     // rather than stored, `addInlay`'s and `addRace`'s rule
     const seeded = mergeClearingAbsent(spell, {});

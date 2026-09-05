@@ -15,32 +15,38 @@
  * rather than how many are on the page in front of you, and typing a letter always lands on the
  * first page of the new result rather than on page seven of a list that no longer has one.
  *
- * **Validates: v4 systems/13; Requirements 21.1-21.5**
+ * **A spell is priced in pools since TICKET-SPL-04**, so two things this hook did with a lone number
+ * are gone: the string-shaped `manaCost` field with its blank-to-absent parse, and the card's local
+ * cost label. What replaced them is a `ValueRowsField` row list on the form, {@link sparseSpellCosts}
+ * on the way out, and a `spellCostLabel` per drawn card — resolved here because the pool's **name**
+ * belongs to the ruleset rather than to the spell.
+ *
+ * **Validates: v4 systems/13; v4.1 D3; Requirements 21.1-21.5**
  */
 
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import type { Spell } from '#shared/types';
+import { resolveSpellCosts, spellCostLabel } from '#shared/engine/spellCosts';
+import type { Spell, SpellCost } from '#shared/types';
 import { useConfigStore } from '../../../stores/configStore';
 import { useSearch } from '../../shared/useSearch';
 import { useEntityDialog } from '../shared/useEntityDialog';
 import { useGuardedDelete } from '../shared/useGuardedDelete';
+import { type RowOption, statRowOptions } from '../shared/ValueRowsField';
 
 export interface SpellFormData {
   name: string;
   /** What the spell is, in the User's words; blank means the spell says nothing */
   description: string;
   /**
-   * What casting costs, as the text the number box holds
+   * Which pools casting it spends, as the rows the field array holds (TICKET-SPL-04)
    *
-   * A string rather than a `valueAsNumber` field, for the reason `RaceFormData`'s optional rate is
-   * one: `''` has to survive the round trip as **absent**, and a cleared numeric input arrives as
-   * `NaN` — which is a number as far as `??` is concerned, serialises as `null`, and is exactly what
-   * this panel's own importer refuses. Two instances of the pattern now; a third earns the
-   * extraction. (That field is named indirectly on purpose: the scan beside `useRaceManager` fails
-   * on any module outside its own plumbing that spells it, and a doc reference is not a reader.)
+   * A list of the stored shape rather than a text box, which is what replaced the lone `manaCost`
+   * string this form used to carry: a cost names a pool now, so it is `ValueRowsField`'s rows —
+   * a picker and a number per row — and the blank-to-absent decision moved from a trimmed string to
+   * {@link sparseSpellCosts}.
    */
-  manaCost: string;
+  costs: SpellCost[];
   rangeTime: string;
   effectTemplate: string;
 }
@@ -55,29 +61,57 @@ const SPELLS_PER_PAGE = 25;
 const EMPTY_SPELL_FORM: SpellFormData = {
   name: UNSTATED,
   description: UNSTATED,
-  manaCost: UNSTATED,
+  costs: [],
   rangeTime: UNSTATED,
   effectTemplate: UNSTATED,
 };
 
 /**
- * The mana cost as the document stores it
+ * The costs as the document stores them: only the rows that price something
  *
- * Blank is absent, and so is anything that does not read back as a finite number: a `NaN` in a
- * persisted numeric field serialises as `null`, which `ENTITY_SPECS.spells` refuses — so letting one
- * through would mean the panel writing a ruleset the app's own import turns away.
+ * `sparseSkillBonuses`' rule one entity over, and it differs in **one** way that matters: a stored
+ * **zero is kept**. A zero skill bonus contributes nothing and is noise; a zero *cost* is a spell the
+ * ruleset has deliberately priced at free, which is a different statement from a spell nobody priced
+ * — and absent already means the second one. Dropping it would make the two indistinguishable.
+ *
+ * What is dropped is a row nothing can read: a picker never answered, and a number box left empty.
+ * The amount registers `{ valueAsNumber: true }`, so a cleared box yields **`NaN`**, which survives a
+ * naive filter, serialises as `"amount": null` and is then refused by `spellCostShapeErrors` on
+ * re-import — the standing rule that *what a panel writes, its own importer must accept*.
+ * `Number.isFinite` keeps it, and covers `Infinity` from a pasted `1e999` at the same time.
+ *
+ * **A negative amount is dropped too**, and that is a correctness rule rather than tidiness: the
+ * spend is one spread rather than a clamped `adjustResourceValue` since this ticket, so a `-50`
+ * would *raise* the pool — past its maximum, with nothing downstream to cap it. `spellCostShapeErrors`
+ * refuses one on the way in; this refuses one on the way out, so the panel cannot write a document
+ * its own importer would reject (SPL-04 review).
+ *
+ * @param rows - What the form holds, blanks and cleared number boxes included
+ * @returns The rows worth keeping, or `undefined` when none are — which `mergeClearingAbsent` deletes
  */
-function toStoredManaCost(entered: string): number | undefined {
-  const trimmed = entered.trim();
-  if (trimmed === UNSTATED) return undefined;
+function sparseSpellCosts(rows: SpellCost[]): SpellCost[] | undefined {
+  const kept = rows.filter(
+    (row) => row.resourceStatId !== UNSTATED && Number.isFinite(row.amount) && row.amount >= 0
+  );
 
-  const parsed = Number(trimmed);
-  return Number.isFinite(parsed) ? parsed : undefined;
+  return kept.length === 0 ? undefined : kept;
 }
 
-/** An optional stored value as the form's text box holds it */
-function toFormText(stored: string | number | undefined): string {
-  return stored === undefined ? UNSTATED : String(stored);
+/**
+ * One card's worth of the compendium — the entry, and what this ruleset prices it at
+ *
+ * The label is resolved here rather than in `SpellCard` for `SpellbookRowEntry.cost`'s reason: the
+ * pool's *name* is the ruleset's, a card draws a card, and a card reaching for the engine would be a
+ * second place deciding what a spell is priced at.
+ *
+ * **Module-local**, like `useSpellbook`'s own row shape: the panel destructures it and infers the
+ * type, so exporting it would be supported API nothing consumes — `fallow`'s finding on the first
+ * draft of this ticket, and `CharacterPatch`'s rule.
+ */
+interface PricedSpell {
+  spell: Spell;
+  /** `90 Mana`, `90 Mana · 2 Stamina`, or `unpriced` */
+  cost: string;
 }
 
 export function useSpellManager() {
@@ -119,7 +153,26 @@ export function useSpellManager() {
   const pageCount = Math.max(1, pagesNeeded);
   const currentPage = Math.min(page, pageCount - 1);
   const firstIndex = currentPage * SPELLS_PER_PAGE;
-  const pagedSpells = matching.slice(firstIndex, firstIndex + SPELLS_PER_PAGE);
+  const onThisPage = matching.slice(firstIndex, firstIndex + SPELLS_PER_PAGE);
+
+  // Derived every render, so retitling the Mana pool relabels every card on the next one. Only the
+  // page's worth is resolved — the compendium is four hundred rows and 25 of them are on screen.
+  const pagedSpells: PricedSpell[] = onThisPage.map((spell) => {
+    const priced = config === null ? [] : resolveSpellCosts(spell, config);
+
+    return { spell, cost: spellCostLabel(priced) };
+  });
+
+  /**
+   * The pools a cost row may name — the ruleset's **resource** stats, spelled the one way
+   *
+   * Narrowed to `isResource` rather than offered in full because only a pool has a current value to
+   * take a cast out of: `spendSpellCost` refuses a cost pointing anywhere else, and a picker that
+   * offered the refusal would be a form writing rulesets its own cast rule turns away. The
+   * material-tier and inlay-tier dialogs narrow their own lists the same way, for the same reason.
+   */
+  const resourceStats = (config?.stats ?? []).filter((stat) => stat.isResource);
+  const poolOptions: RowOption[] = statRowOptions(resourceStats);
 
   const handleAddSpell = () => {
     dialog.openForAdd(EMPTY_SPELL_FORM);
@@ -131,8 +184,10 @@ export function useSpellManager() {
 
     dialog.openForEdit(id, {
       name: spell.name,
-      description: toFormText(spell.description),
-      manaCost: toFormText(spell.manaCost),
+      description: spell.description ?? UNSTATED,
+      // Copied rather than handed over: `useFieldArray` mutates its rows, and the stored array is
+      // the store's own
+      costs: [...(spell.costs ?? [])],
       rangeTime: spell.rangeTime,
       effectTemplate: spell.effectTemplate,
     });
@@ -149,9 +204,9 @@ export function useSpellManager() {
       id: dialog.editingId ?? crypto.randomUUID(),
       name: data.name,
       // Explicitly `undefined` rather than omitted: that is what tells `updateSpell` to *delete* the
-      // key, so clearing either optional field leaves no `""` or `NaN` behind
+      // key, so clearing either optional field leaves no `""`, `[]` or `NaN` behind
       description: described === UNSTATED ? undefined : described,
-      manaCost: toStoredManaCost(data.manaCost),
+      costs: sparseSpellCosts(data.costs),
       // Neither of these is trimmed or defaulted. The sheet's spellings are the ruleset's, an empty
       // range is what its six blank cells say, and an empty effect is what its one `#VERW!` row
       // says — normalising either here would be the importer's job, and it is nobody's (v4 D1)
@@ -174,8 +229,10 @@ export function useSpellManager() {
     spells,
     /** The spells matching the search, across every page */
     matchingCount: matching.length,
-    /** The page's worth, which is what the panel draws */
+    /** The page's worth, each with its price resolved — what the panel draws */
     pagedSpells,
+    /** The pools a cost row may name, for the dialog's picker */
+    poolOptions,
     /** The term, for the count line and the highlight in each card */
     searchTerm: search.term,
     /** What the shell's box is wired to — the setter that also returns to the first page */

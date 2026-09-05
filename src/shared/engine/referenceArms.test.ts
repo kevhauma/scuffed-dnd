@@ -50,6 +50,19 @@
  * the arm works for the fixture rather than that somebody wrote the arm at all — and it is the
  * strongest thing available for a field whose name is a common English word. Written down so the
  * next reader adds the behavioural case rather than the vacuous row.
+ *
+ * ## TICKET-SPL-04's `Spell.costs` is **not** a row either, for a second reason
+ *
+ * It points at the **`stat`** kind, which is the one kind whose arm was never a single walk: a stat
+ * is named by formulas, by four kinds of stored modifier and by a character's own maps, so
+ * `statReferences` delegates to seven helpers and its own body contains almost no field name at all.
+ * `armBody` reads that body and would find neither `costs` nor anything else — the scan would report
+ * `answers === false` and go red however carefully `spellCostReferences` had been written, which is
+ * the mirror image of the vacuous row above and just as useless.
+ *
+ * The guard is behavioural, in the same file: a spell priced in a pool, the stat's delete refused,
+ * the spell named. Written down for the same reason as the paragraph above it — so the next reader
+ * does not "fix" the omission with a row that can only ever be wrong.
  */
 
 import { readFileSync } from 'node:fs';

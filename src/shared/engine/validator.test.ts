@@ -1707,7 +1707,6 @@ describe('validateConfiguration', () => {
     const acidSplash: Spell = {
       id: 'acid-splash',
       name: 'Acid Splash',
-      manaCost: 90,
       rangeTime: '60f',
       effectTemplate: 'lowers the endurance of creatures hit by 3',
     };
@@ -1801,6 +1800,85 @@ describe('validateConfiguration', () => {
       expect(report.isValid).toBe(true);
       expect(report.warnings).toEqual([]);
       expect(report.information).toEqual([]);
+    });
+
+    describe('costs against the pools the ruleset has (TICKET-SPL-04)', () => {
+      /** The one resource the base fixture lacks, so a sound cost has something to point at */
+      const manaPool = { ...stat('MANA', 'Mana', 'MAN'), isResource: true };
+
+      /** The base ruleset with a real pool, and one spell priced however the case needs */
+      function pricedIn(resourceStatId: string): Configuration {
+        const config = createMinimalConfig();
+        config.stats = [...config.stats, manaPool];
+        config.spells = [{ ...acidSplash, costs: [{ resourceStatId, amount: 90 }] }];
+
+        return config;
+      }
+
+      it('should say nothing about a cost naming a real pool', () => {
+        const priced = pricedIn(manaPool.id);
+        const report = validateConfiguration(priced);
+
+        expect(report.isValid).toBe(true);
+        expect(report.warnings).toEqual([]);
+      });
+
+      it('should warn about a negative cost, which would raise the pool rather than spend it', () => {
+        // The gate refuses one on import and the form drops one on save, so this catches a document
+        // that predates both. It matters because the spend is one spread rather than a clamped
+        // write since SPL-04 — a negative would push the pool past its maximum (Requirement 14.3).
+        const config = pricedIn(manaPool.id);
+        config.spells = [{ ...acidSplash, costs: [{ resourceStatId: manaPool.id, amount: -50 }] }];
+
+        const report = validateConfiguration(config);
+        const messages = report.warnings.map((warning) => warning.message);
+
+        expect(report.isValid).toBe(true);
+        expect(messages).toContain(
+          'Spell "Acid Splash" is priced at -50 in "Mana", which would raise the pool rather than spend it'
+        );
+      });
+
+      it('should warn about a cost naming a stat the ruleset no longer has', () => {
+        const missing = pricedIn('stat-gone');
+        const report = validateConfiguration(missing);
+        const messages = report.warnings.map((warning) => warning.message);
+
+        // A warning, not an error: the ruleset loads and every other spell casts. Only *this*
+        // spell is refused, which is a state the User would want to fix rather than be stopped by.
+        expect(report.isValid).toBe(true);
+        expect(messages).toContain('Spell "Acid Splash" references non-existent stat: stat-gone');
+      });
+
+      it('should warn about a cost priced in a stat that is not a pool', () => {
+        // An invested stat is a number a character *has*, not one they spend — there is no current
+        // value for a cast to come out of, so `spendSpellCost` refuses it
+        const investedOnly = pricedIn('STR');
+        const report = validateConfiguration(investedOnly);
+        const messages = report.warnings.map((warning) => warning.message);
+
+        expect(messages).toContain(
+          'Spell "Acid Splash" is priced in "Strength", which is not a resource pool'
+        );
+      });
+
+      it('should report every broken cost row, not only the first', () => {
+        const config = createMinimalConfig();
+        config.stats = [...config.stats, manaPool];
+        config.spells = [
+          {
+            ...acidSplash,
+            costs: [
+              { resourceStatId: 'stat-gone', amount: 90 },
+              { resourceStatId: 'STR', amount: 2 },
+            ],
+          },
+        ];
+
+        const report = validateConfiguration(config);
+
+        expect(report.warnings).toHaveLength(2);
+      });
     });
 
     it('should say nothing about two spells sharing a name, which the sheet does', () => {

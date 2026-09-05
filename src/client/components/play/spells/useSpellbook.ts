@@ -2,8 +2,13 @@
  * Spellbook Hook
  *
  * Owns the store selectors and every spell handler for one character: what is in the book, what may
- * still be learned, which pool a cast spends from, and the three writes (v4 systems/13,
- * TICKET-SPL-02). The panel renders; this decides.
+ * still be learned, and the three writes (v4 systems/13, TICKET-SPL-02). The panel renders; this
+ * decides.
+ *
+ * **Which pool a cast spends is no longer a question this hook asks** (TICKET-SPL-04). It used to
+ * own a `poolId` state, a `castingPools` derivation and a `choosePool` fallback, because the ruling
+ * of the day was that the Player names the pool at cast time; a spell carries its own costs now, so
+ * all three are **deleted** rather than defaulted, and the cast handler passes an id and a ruleset.
  *
  * **The book is derived, not read** — `spellbookOf` is the sheet's own `FILTER` of the compendium
  * down to the learned rows, so learning a spell puts it in the book and takes it out of the picker
@@ -25,10 +30,12 @@
  * **Asking that one question cost three extractions**, and `fallow` is why: one more branch took this
  * hook to 13 cyclomatic / 17 cognitive — over the **cognitive** threshold, the cyclomatic one being
  * further off — which is the same measurement that split `useSpellbookRows` off it a ticket earlier.
- * {@link bindActs}, {@link choosePool} and {@link searchUnlearned} are what came out, and each stands
- * on its own — *which pool*, *what the search matched* and *what a writer may do* are three
- * decisions, and a hook that spelled all of them inline was a hook whose own subject had gone
- * missing. What is left reads as a list of what the panel is offered.
+ * {@link bindActs}, `choosePool` and {@link searchUnlearned} are what came out, and each stood on its
+ * own — *which pool*, *what the search matched* and *what a writer may do* were three decisions, and
+ * a hook that spelled all of them inline was a hook whose own subject had gone missing. What is left
+ * reads as a list of what the panel is offered. (`choosePool` is gone as of TICKET-SPL-04, which
+ * deleted the question rather than the answer; the measurement is kept because it is what shaped
+ * everything still here.)
  *
  * **Validates: v4 systems/13 gaps 2, 3; Requirements 21.1-21.5; v3 Req 42.7, 49.10**
  */
@@ -38,9 +45,10 @@ import { FORMULA_OWNER } from '#shared/engine/formula/scoping';
 import type { ResolvedSegment } from '#shared/engine/formula/template';
 import { resolveTemplate } from '#shared/engine/formula/template';
 import { learnedSpellIdsOf, type SpellbookEntry, spellbookOf } from '#shared/engine/spellbook';
+import { resolveSpellCosts, spellCostLabel } from '#shared/engine/spellCosts';
 import { templateContextFor } from '#shared/engine/templateContext';
 import type { Character } from '#shared/types/character';
-import type { Configuration, Spell, Stat } from '#shared/types/config';
+import type { Configuration, Spell } from '#shared/types/config';
 import { selectCharacter, useCharacterStore } from '../../../stores/characterStore';
 import { useConfigStore } from '../../../stores/configStore';
 import { matchesTerm } from '../../ui/Highlight/Highlight.match';
@@ -83,17 +91,14 @@ type SpellWrites = Pick<
  * sat inside three arrow functions, and in **fallow's per-function accounting** a nested arrow is
  * measured as its own unit, so they were never in `useSpellbook`'s score to begin with; lifting them
  * out bought nothing and the wider expression that replaced them briefly cost three branches. What
- * actually paid was {@link choosePool} and {@link searchUnlearned} — decisions the hook body itself
- * was making. (That accounting is fallow's own. SonarSource-style cognitive complexity aggregates
- * nested functions upward with a nesting increment, so the same refactor scores differently there;
- * do not carry this reading to another tool.)
- *
- * The pool is checked **inside** the cast rather than gating the whole set, because a ruleset with no
- * resources still has a book to learn from and unlearn out of — only the cast has nothing to spend.
+ * actually paid was `choosePool` and {@link searchUnlearned} — decisions the hook body itself was
+ * making. (That accounting is fallow's own. SonarSource-style cognitive complexity aggregates nested
+ * functions upward with a nesting increment, so the same refactor scores differently there; do not
+ * carry this reading to another tool. `choosePool` itself went with the pool selector at
+ * TICKET-SPL-04 — the reading above is kept because the measurement is what shaped this function.)
  *
  * @param character Whose book, or null before one is open
  * @param config The ruleset they play by, or null before one is loaded
- * @param pool Where a cast is paid from, or null on a ruleset with no resources to spend
  * @param store The character store's own three actions
  * @param clearSearch What to do once a spell lands in the book — the picker empties itself
  * @returns The three acts, or the empty set
@@ -101,7 +106,6 @@ type SpellWrites = Pick<
 function bindActs(
   character: Character | null,
   config: Configuration | null,
-  pool: CastingPool | null,
   store: SpellWrites,
   clearSearch: () => void
 ): SpellbookActs {
@@ -113,62 +117,16 @@ function bindActs(
       clearSearch();
     },
     unlearn: (spellId: string) => store.unlearnSpell(character.id, spellId),
-    /** Every rule about whether a cast can be paid for is the Kernel's; this only names the pool */
-    cast: (spellId: string) => {
-      if (pool === null) return;
-
-      store.castSpell(character.id, spellId, pool.id, config);
-    },
+    /** Every rule about what a cast costs and whether it can be paid for is the Kernel's */
+    cast: (spellId: string) => store.castSpell(character.id, spellId, config),
   };
 }
 
 /** How many search matches the picker offers at once */
 const MATCH_LIMIT = 20;
 
-/** The empty search, and the value a `Select` holds for "nothing chosen" */
+/** The empty search */
 const NOTHING = '';
-
-/**
- * One pool a cast may be paid from, with where it currently stands
- *
- * **Module-local**, unlike `useInventoryManager`'s `BackpackEntry` beside it: that one is a *prop*
- * on `BackpackRow`, and this is not a prop anywhere — the panel draws its own selector from the list
- * and infers the shape. Exporting it would be supported API nothing consumes, which is `fallow`'s
- * finding and `CharacterPatch`'s rule.
- */
-interface CastingPool {
-  id: string;
-  name: string;
-  /** What the character has left in it — the stored current, which is what a spend comes off */
-  current: number;
-}
-
-/** The resource stats a cast may draw on, in the ruleset's own order */
-function castingPools(stats: Stat[], currents: Record<string, number>): CastingPool[] {
-  return stats
-    .filter((stat) => stat.isResource)
-    .map((stat) => ({ id: stat.id, name: stat.name, current: currents[stat.id] ?? 0 }));
-}
-
-/**
- * Which pool a cast spends from
- *
- * Nothing in a ruleset says (the User's ruling: the Player picks at cast time), so the choice is the
- * panel's own state — and a ruleset with exactly one resource answers it without asking, which is
- * what makes the ordinary sheet a one-tap cast.
- *
- * Falling back to the first pool when the stored pick names none covers a resource the User deleted
- * under the Player, without leaving the panel pointing at a stat that no longer exists.
- *
- * @param pools Every resource the ruleset defines, in its own order
- * @param poolId What the selector currently holds, or `''` for nothing chosen
- * @returns The pool, or null on a ruleset with no resources at all
- */
-function choosePool(pools: CastingPool[], poolId: string): CastingPool | null {
-  const picked = pools.find((pool) => pool.id === poolId);
-
-  return picked ?? pools[0] ?? null;
-}
 
 /**
  * What the picker offers for a query — the compendium minus the book, narrowed and uncapped
@@ -205,6 +163,15 @@ function searchUnlearned(
 interface SpellbookRowEntry {
   entry: SpellbookEntry;
   effect: ResolvedSegment[];
+  /**
+   * What the row says the spell costs — `90 Mana`, `90 Mana · 2 Stamina`, or `unpriced`
+   *
+   * Resolved here rather than in the row for the reason {@link SpellbookRowEntry.effect} is: the
+   * pool's *name* is the ruleset's, the component draws a row, and a component reaching for the
+   * engine would be a second place deciding what a spell is priced at. Empty for a spell the ruleset
+   * has lost, which has no price to state.
+   */
+  cost: string;
 }
 
 /**
@@ -236,8 +203,11 @@ function resolvedBook(
   return book.map((entry) => {
     const template = entry.spell?.effectTemplate ?? '';
     const effect = template === '' ? [] : resolveTemplate(template, context);
+    const { spell } = entry;
+    const priced = spell === null ? [] : resolveSpellCosts(spell, config);
+    const cost = spell === null ? '' : spellCostLabel(priced);
 
-    return { entry, effect };
+    return { entry, effect, cost };
   });
 }
 
@@ -287,16 +257,10 @@ export function useSpellbook(characterId: string) {
   const isDungeonMaster = useIsDungeonMaster(characterId);
 
   const [search, setSearch] = useState(NOTHING);
-  const [poolId, setPoolId] = useState(NOTHING);
 
   const compendium = config?.spells ?? [];
   const rows = useSpellbookRows(character, config);
 
-  const stats = config?.stats ?? [];
-  const currents = character?.currentResourceValues ?? {};
-  const pools = castingPools(stats, currents);
-
-  const chosen = choosePool(pools, poolId);
   const matching = searchUnlearned(compendium, character, search);
 
   /*
@@ -308,7 +272,7 @@ export function useSpellbook(characterId: string) {
   const writes: SpellWrites = { learnSpell, unlearnSpell, castSpell };
   const clearSearch = () => setSearch(NOTHING);
 
-  const acts = isDungeonMaster ? {} : bindActs(character, config, chosen, writes, clearSearch);
+  const acts = isDungeonMaster ? {} : bindActs(character, config, writes, clearSearch);
 
   return {
     hasCharacter: character !== null,
@@ -339,14 +303,10 @@ export function useSpellbook(characterId: string) {
     isReadOnly: isDungeonMaster,
     /**
      * The learned subset, compendium order, with a lost id drawn as a row rather than dropped —
-     * each row carrying its effect **resolved for this caster** (TICKET-SPL-03)
+     * each row carrying its effect **resolved for this caster** (TICKET-SPL-03) and what the ruleset
+     * prices it at (TICKET-SPL-04)
      */
     rows,
-    /** Every resource stat, for the pool selector */
-    pools,
-    /** The pool a cast will spend from, or `null` on a ruleset with no resources to spend */
-    chosenPool: chosen,
-    setPoolId,
     search,
     setSearch,
     /** What the search matched, capped — empty until something is typed */

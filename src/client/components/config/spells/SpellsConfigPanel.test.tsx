@@ -15,7 +15,7 @@
 
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Configuration, Spell } from '#shared/types/config';
+import type { Configuration, Spell, Stat } from '#shared/types/config';
 
 vi.mock('../../../services/storage', () => ({
   loadConfiguration: vi.fn(() => null),
@@ -27,15 +27,28 @@ vi.mock('../../../services/storage', () => ({
 
 import { useCharacterStore } from '../../../stores/characterStore';
 import { useConfigStore } from '../../../stores/configStore';
+import { chooseFromCombobox, comboboxOptions } from '../../ui/Combobox/Combobox.fixtures';
 import { isShown, markedText } from '../../ui/Highlight/Highlight.fixtures';
 import { clickRowAction } from '../shared/rowActions.fixtures';
 import { SpellsConfigPanel } from './SpellsConfigPanel';
+
+/** The one pool the fixture ruleset defines, which is what a cost row may name (TICKET-SPL-04) */
+const manaPool: Stat = {
+  id: 'stat-mana',
+  name: 'Mana',
+  abbreviation: 'MANA',
+  description: '',
+  order: 0,
+  countsTowardTotal: false,
+  isResource: true,
+  rounding: 'none',
+};
 
 /** A plain row of the workbook: priced, ranged, with effect text */
 const acidSplash: Spell = {
   id: 'acid-splash',
   name: 'Acid Splash',
-  manaCost: 90,
+  costs: [{ resourceStatId: manaPool.id, amount: 90 }],
   rangeTime: '60f',
   effectTemplate: 'lowers the endurance of creatures hit by 3',
 };
@@ -50,7 +63,7 @@ function compendium(count: number): Spell[] {
   return Array.from({ length: count }, (_, index) => ({
     id: `spell-${index}`,
     name: `Spell ${index}`,
-    manaCost: 60 + (index % 11) * 30,
+    costs: [{ resourceStatId: manaPool.id, amount: 60 + (index % 11) * 30 }],
     rangeTime: '60 Feet',
     effectTemplate: `Effect ${index}`,
   }));
@@ -62,7 +75,7 @@ function createConfig(overrides: Partial<Configuration> = {}): Configuration {
     name: 'Test Config',
     version: '1.0',
     schemaVersion: 11,
-    stats: [],
+    stats: [manaPool],
     skills: [],
     materials: [],
     materialCategories: [],
@@ -94,6 +107,21 @@ const loadRuleset = (overrides: Partial<Configuration> = {}) => {
 const search = (text: string) =>
   fireEvent.change(screen.getByLabelText(/^Search/), { target: { value: text } });
 
+/**
+ * Add one cost row to the open dialog and fill it in (TICKET-SPL-04)
+ *
+ * The three gestures a User makes for one row — *Add Cost*, pick the pool, type the amount — kept
+ * together because every case that prices a spell makes all three.
+ *
+ * @param poolLabel - The pool to pick, spelled as the picker offers it
+ * @param amount - What to type in the number box; `''` leaves it cleared
+ */
+function addCostRow(poolLabel: string, amount: string): void {
+  fireEvent.click(screen.getByRole('button', { name: 'Add Cost' }));
+  chooseFromCombobox('Pool for cost row 1', poolLabel);
+  fireEvent.change(screen.getByLabelText('Amount for row 1'), { target: { value: amount } });
+}
+
 /** The dialog's submit, told apart from the header button of the same name by its `type` */
 const submitDialog = (label: string) => {
   const submit = screen
@@ -113,21 +141,49 @@ describe('SpellsConfigPanel', () => {
     render(<SpellsConfigPanel />);
 
     expect(screen.getByText('Acid Splash')).toBeDefined();
-    expect(screen.getByText('90 mana')).toBeDefined();
+    // The ruleset's own pool name, not the word this card used to hard-code (TICKET-SPL-04)
+    expect(screen.getByText('90 Mana')).toBeDefined();
     expect(screen.getByText('60f')).toBeDefined();
     expect(screen.getByText(/lowers the endurance/)).toBeDefined();
   });
 
+  it('should name every pool a spell priced in two of them spends', () => {
+    const focus: Stat = { ...manaPool, id: 'stat-focus', name: 'Focus', abbreviation: 'FOC' };
+    const drain: Spell = {
+      ...acidSplash,
+      costs: [
+        { resourceStatId: manaPool.id, amount: 90 },
+        { resourceStatId: focus.id, amount: 2 },
+      ],
+    };
+    loadRuleset({ stats: [manaPool, focus], spells: [drain] });
+
+    render(<SpellsConfigPanel />);
+
+    expect(screen.getByText('90 Mana · 2 Focus')).toBeDefined();
+  });
+
   it('should say so rather than draw a zero when the ruleset prices nothing', () => {
     // `mighty fortress`'s shape — the workbook swaps its mana and range columns, so it has no
-    // readable cost. Drawing `0 mana` would state a price the compendium does not contain.
-    const { manaCost: _unpriced, ...unpriced } = acidSplash;
+    // readable cost. Drawing `0 Mana` would state a price the compendium does not contain.
+    const { costs: _unpriced, ...unpriced } = acidSplash;
     loadRuleset({ spells: [{ ...unpriced, rangeTime: '' }] });
 
     render(<SpellsConfigPanel />);
 
-    expect(screen.getAllByText('Not stated')).toHaveLength(2);
-    expect(screen.queryByText('0 mana')).toBeNull();
+    expect(screen.getByText('unpriced')).toBeDefined();
+    expect(screen.getByText('Not stated')).toBeDefined();
+    expect(screen.queryByText('0 Mana')).toBeNull();
+  });
+
+  it('should state a cost whose pool the ruleset has lost rather than going blank', () => {
+    // The number is real and the reference is the broken half, so dropping the row would make an
+    // unpayable spell look free — `spellbookOf`'s lost-spell row, one level down
+    loadRuleset({ stats: [] });
+
+    render(<SpellsConfigPanel />);
+
+    expect(screen.getByText('90 (a pool this ruleset no longer has)')).toBeDefined();
   });
 
   it('should render an empty effect as an absence rather than as blank space', () => {
@@ -329,20 +385,22 @@ describe('SpellsConfigPanel', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Add Spell' }));
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Fireball' } });
-    fireEvent.change(screen.getByLabelText(/^Mana cost/), { target: { value: '150' } });
     fireEvent.change(screen.getByLabelText(/^Range \/ time/), { target: { value: '150 Feet' } });
     fireEvent.change(screen.getByLabelText(/^Effect/), {
       target: { value: 'takes 11 fire damage' },
     });
+    addCostRow('Mana (MANA)', '150');
     submitDialog('Add Spell');
 
     await waitFor(() => {
       expect(storedSpells()).toHaveLength(2);
     });
     expect(storedSpells()[1]).toEqual({
+      // An asymmetric matcher factory is a value rather than a nested call, so it stays inline —
+      // binding it makes the assertion longer and says nothing the matcher did not (User, POL-03)
       id: expect.any(String),
       name: 'Fireball',
-      manaCost: 150,
+      costs: [{ resourceStatId: manaPool.id, amount: 150 }],
       rangeTime: '150 Feet',
       effectTemplate: 'takes 11 fire damage',
     });
@@ -350,33 +408,50 @@ describe('SpellsConfigPanel', () => {
 
   it('should store nothing for a cost the User leaves blank, rather than a NaN its own import refuses', async () => {
     // A number box registered `valueAsNumber` yields `NaN` when cleared, which serialises as
-    // `null` and which `ENTITY_SPECS.spells` turns away — so the panel would be writing a ruleset
-    // the app cannot re-import. The field is held as text and filtered on `Number.isFinite`.
+    // `null` and which `spellCostShapeErrors` turns away — so the panel would be writing a ruleset
+    // the app cannot re-import. `sparseSpellCosts` filters on `Number.isFinite`.
     render(<SpellsConfigPanel />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Add Spell' }));
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'mighty fortress' } });
     fireEvent.change(screen.getByLabelText(/^Range \/ time/), { target: { value: '270' } });
+    addCostRow('Mana (MANA)', '');
     submitDialog('Add Spell');
 
     await waitFor(() => {
       expect(storedSpells()).toHaveLength(2);
     });
-    expect(storedSpells()[1]).not.toHaveProperty('manaCost');
+    expect(storedSpells()[1]).not.toHaveProperty('costs');
     expect(storedSpells()[1]).not.toHaveProperty('description');
     // …and the two free-text fields keep the blanks the sheet actually has
     expect(storedSpells()[1].effectTemplate).toBe('');
+  });
+
+  it('should keep a cost the User deliberately prices at nothing', async () => {
+    // A zero cost is a ruleset saying *this spell is free*, which `spendSpellCost` casts; absent is
+    // the ruleset saying nothing, which it refuses. Pruning the zero would conflate the two.
+    render(<SpellsConfigPanel />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add Spell' }));
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Cantrip' } });
+    addCostRow('Mana (MANA)', '0');
+    submitDialog('Add Spell');
+
+    await waitFor(() => {
+      expect(storedSpells()).toHaveLength(2);
+    });
+    expect(storedSpells()[1].costs).toEqual([{ resourceStatId: manaPool.id, amount: 0 }]);
   });
 
   it('should edit a spell through the store', async () => {
     render(<SpellsConfigPanel />);
 
     clickRowAction('Acid Splash', 'Edit');
-    fireEvent.change(screen.getByLabelText(/^Mana cost/), { target: { value: '120' } });
+    fireEvent.change(screen.getByLabelText('Amount for row 1'), { target: { value: '120' } });
     fireEvent.click(screen.getByRole('button', { name: 'Update Spell' }));
 
     await waitFor(() => {
-      expect(storedSpells()[0].manaCost).toBe(120);
+      expect(storedSpells()[0].costs).toEqual([{ resourceStatId: manaPool.id, amount: 120 }]);
     });
     expect(storedSpells()[0].effectTemplate).toBe(acidSplash.effectTemplate);
   });
@@ -385,12 +460,31 @@ describe('SpellsConfigPanel', () => {
     render(<SpellsConfigPanel />);
 
     clickRowAction('Acid Splash', 'Edit');
-    fireEvent.change(screen.getByLabelText(/^Mana cost/), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
     fireEvent.click(screen.getByRole('button', { name: 'Update Spell' }));
 
     await waitFor(() => {
-      expect(storedSpells()[0]).not.toHaveProperty('manaCost');
+      expect(storedSpells()[0]).not.toHaveProperty('costs');
     });
+  });
+
+  it('should offer only the ruleset’s resource stats as pools a cast can spend', () => {
+    // `spendSpellCost` refuses a cost pointing anywhere else, so a picker that offered one would be
+    // a form writing rulesets its own cast rule turns away
+    const strength: Stat = {
+      ...manaPool,
+      id: 'stat-str',
+      name: 'Strength',
+      abbreviation: 'STR',
+      isResource: false,
+    };
+    loadRuleset({ stats: [manaPool, strength] });
+
+    render(<SpellsConfigPanel />);
+    clickRowAction('Acid Splash', 'Edit');
+    const offered = comboboxOptions('Pool for cost row 1');
+
+    expect(offered).toEqual(['Mana (MANA)']);
   });
 
   it('should delete a spell, since nothing can point at one yet', async () => {

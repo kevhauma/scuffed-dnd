@@ -9,7 +9,7 @@
  * and each of those is a row the source workbook genuinely has. A gate strict enough to feel tidy
  * would refuse the very compendium this entity exists to hold.
  *
- * **Validates: Requirements 1.4, 1.5, 1.6; v4 systems/13, TICKET-SPL-01**
+ * **Validates: Requirements 1.4, 1.5, 1.6; v4 systems/13, TICKET-SPL-01, TICKET-SPL-04**
  */
 
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -33,7 +33,7 @@ describe('Import/Export — spells (v4 systems/13, TICKET-SPL-01)', () => {
   const acidSplash = {
     id: 'acid-splash',
     name: 'Acid Splash',
-    manaCost: 90,
+    costs: [{ resourceStatId: 'stat-mana', amount: 90 }],
     rangeTime: '60f',
     effectTemplate: 'lowers the endurance of creatures hit by 3',
   };
@@ -99,21 +99,75 @@ describe('Import/Export — spells (v4 systems/13, TICKET-SPL-01)', () => {
   it('should round-trip a spell the ruleset does not price, growing no cost', () => {
     // `mighty fortress` in the workbook: its mana and range columns are swapped, so its cost cell
     // holds a distance. Absent is how that is recorded — inventing a number would be worse (v4 D1).
-    const { manaCost: _unpriced, ...unpricedSpell } = acidSplash;
+    const { costs: _unpriced, ...unpricedSpell } = acidSplash;
     const config = withSpells([{ ...unpricedSpell, id: 'mighty-fortress', rangeTime: '270' }]);
 
     const imported = importConfiguration(serializeConfiguration(config));
 
     expect(validateConfigurationShape(config).isValid).toBe(true);
-    expect(imported.spells?.[0]).not.toHaveProperty('manaCost');
+    expect(imported.spells?.[0]).not.toHaveProperty('costs');
   });
 
-  it('should keep a mana cost of 0, which a falsy check would erase', () => {
-    const free = { ...acidSplash, manaCost: 0 };
+  it('should accept an empty cost list, which reads as unpriced (TICKET-SPL-04)', () => {
+    // The editor writes `undefined`, so this arrives by hand or by another tool — and refusing one
+    // shape of nothing while accepting the other would reject a file that plays identically
+    const config = withSpells([{ ...acidSplash, costs: [] }]);
 
-    const imported = importConfiguration(serializeConfiguration(withSpells([free])));
+    expect(validateConfigurationShape(config).isValid).toBe(true);
+  });
 
-    expect(imported.spells?.[0].manaCost).toBe(0);
+  it('should keep a cost of 0, which a falsy check would erase', () => {
+    const free = { ...acidSplash, costs: [{ resourceStatId: 'stat-mana', amount: 0 }] };
+    const config = withSpells([free]);
+
+    const imported = importConfiguration(serializeConfiguration(config));
+
+    expect(imported.spells?.[0].costs).toEqual([{ resourceStatId: 'stat-mana', amount: 0 }]);
+  });
+
+  it('should refuse a negative cost, which would raise the pool rather than spend it', () => {
+    // A price, not a signed adjustment. Since TICKET-SPL-04 the spend is one spread rather than a
+    // clamped `adjustResourceValue`, so nothing downstream would cap the result — a `-50` on a pool
+    // at 30 writes 80, past a maximum of 30, against Requirement 14.3. Refused at the gate instead.
+    const raise = { ...acidSplash, costs: [{ resourceStatId: 'stat-mana', amount: -50 }] };
+    const config = withSpells([raise]);
+
+    const result = validateConfigurationShape(config);
+
+    expect(result.isValid).toBe(false);
+    expect(result.errors.join(' ')).toContain('must be zero or more');
+  });
+
+  it('should carry several costs through the round trip in the order authored', () => {
+    const dual = {
+      ...acidSplash,
+      costs: [
+        { resourceStatId: 'stat-mana', amount: 90 },
+        { resourceStatId: 'stat-focus', amount: 2 },
+      ],
+    };
+
+    const config = withSpells([dual]);
+    const bytes = serializeConfiguration(config);
+    const imported = importConfiguration(bytes);
+
+    expect(imported.spells?.[0].costs).toEqual(dual.costs);
+  });
+
+  it('should refuse a file still carrying the retired manaCost, naming what replaced it', () => {
+    // A v4.1 file never reaches this — the version gate refuses it first (D6's clean break) — so
+    // what this catches is a hand-edited file claiming the current version with the old bare number
+    const { costs: _replaced, ...old } = acidSplash;
+    const config = withSpells([{ ...old, manaCost: 90 }]);
+
+    const result = validateConfigurationShape(config);
+    const reported = result.errors.join(' ');
+
+    expect(result.isValid).toBe(false);
+    // The criterion is *naming what replaced it*, so the replacement is asserted rather than only
+    // the ticket id — otherwise the sentence could stop mentioning `costs` and this would stay green
+    expect(reported).toContain('costs');
+    expect(reported).toContain('TICKET-SPL-04');
   });
 
   it('should round-trip a spell with no description without growing one', () => {
@@ -134,19 +188,47 @@ describe('Import/Export — spells (v4 systems/13, TICKET-SPL-01)', () => {
   it('should reject a spell with no id, which nothing could ever address', () => {
     const { id: _dropped, ...anonymous } = acidSplash;
 
-    const result = validateConfigurationShape(withSpells([anonymous]));
+    const config = withSpells([anonymous]);
+    const result = validateConfigurationShape(config);
 
     expect(result.errors).toContain('spells[0].id must be a non-empty string');
   });
 
-  it('should reject a cost that is present and not a finite number', () => {
+  it('should reject a cost amount that is not a finite number', () => {
     // This is the shape a `NaN` written by a number box serialises to, which is why the panel
     // filters on `Number.isFinite` before it stores one
-    const nulled = validateConfigurationShape(withSpells([{ ...acidSplash, manaCost: null }]));
-    const worded = validateConfigurationShape(withSpells([{ ...acidSplash, manaCost: '90' }]));
+    const nulledSpell = { ...acidSplash, costs: [{ resourceStatId: 'stat-mana', amount: null }] };
+    const wordedSpell = { ...acidSplash, costs: [{ resourceStatId: 'stat-mana', amount: '90' }] };
+    const nulledConfig = withSpells([nulledSpell]);
+    const wordedConfig = withSpells([wordedSpell]);
 
-    expect(nulled.errors).toContain('spells[0].manaCost must be a finite number when present');
-    expect(worded.errors).toContain('spells[0].manaCost must be a finite number when present');
+    const nulled = validateConfigurationShape(nulledConfig);
+    const worded = validateConfigurationShape(wordedConfig);
+
+    // The phrase is the price rule's, not the number rule's — an amount must be zero or more, which
+    // a `null` and a `'90'` both fail before the sign is ever considered (SPL-04 review)
+    expect(nulled.errors).toContain('spells[0].costs[0].amount must be zero or more');
+    expect(worded.errors).toContain('spells[0].costs[0].amount must be zero or more');
+  });
+
+  it('should reject a cost that names no pool, which nothing could ever spend', () => {
+    const unpointed = { ...acidSplash, costs: [{ resourceStatId: '', amount: 90 }] };
+
+    const config = withSpells([unpointed]);
+    const result = validateConfigurationShape(config);
+
+    expect(result.errors).toContain('spells[0].costs[0].resourceStatId must be a stat id');
+  });
+
+  it('should reject costs that are not a list of rows at all', () => {
+    const scalarConfig = withSpells([{ ...acidSplash, costs: 90 }]);
+    const scalarRowConfig = withSpells([{ ...acidSplash, costs: [90] }]);
+
+    const notAList = validateConfigurationShape(scalarConfig);
+    const notRows = validateConfigurationShape(scalarRowConfig);
+
+    expect(notAList.errors).toContain('spells[0].costs must be an array when present');
+    expect(notRows.errors).toContain('spells[0].costs[0] must be an object');
   });
 
   it('should reject a range or an effect that is not text at all', () => {
@@ -167,7 +249,9 @@ describe('Import/Export — spells (v4 systems/13, TICKET-SPL-01)', () => {
       effectTemplate: 'deals {damage} fire damage in a 55-foot-radius sphere [see p.12]',
     };
 
-    const imported = importConfiguration(serializeConfiguration(withSpells([braced])));
+    const config = withSpells([braced]);
+    const bytes = serializeConfiguration(config);
+    const imported = importConfiguration(bytes);
 
     expect(imported.spells?.[0].effectTemplate).toBe(braced.effectTemplate);
   });
@@ -179,7 +263,7 @@ describe('Import/Export — spells (v4 systems/13, TICKET-SPL-01)', () => {
       ...acidSplash,
       id: `spell-${index}`,
       name: `Spell ${index}`,
-      manaCost: 60 + (index % 11) * 30,
+      costs: [{ resourceStatId: 'stat-mana', amount: 60 + (index % 11) * 30 }],
     }));
 
     const config = withSpells(compendium);

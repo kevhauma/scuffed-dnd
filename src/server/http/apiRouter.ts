@@ -184,8 +184,9 @@ export const PATTERN_ROUTES: Record<string, (request: Request) => Promise<Respon
   'POST /api/characters/:id/drop-item': dropItem,
   // Spells unlock by hand and a cast is a resource spend (TICKET-SPL-02) — three more of the same
   // kind of write, which is why they need no new surface: `learn`/`unlearn` set the sheet's own
-  // `locked`/`Learned` flag, and `cast-spell` ends in the same `adjustResourceValue` the two
-  // resource routes above reach
+  // `locked`/`Learned` flag, and `cast-spell` moves the same `currentResourceValues` the two
+  // resource routes above do. (It said *"ends in the same `adjustResourceValue`"* until
+  // TICKET-SPL-04 gave a spell several pools; it now checks every cost and writes once.)
   'POST /api/characters/:id/learn-spell': learnSpell,
   'POST /api/characters/:id/unlearn-spell': unlearnSpell,
   'POST /api/characters/:id/cast-spell': castSpell,

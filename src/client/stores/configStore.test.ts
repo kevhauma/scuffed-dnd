@@ -963,7 +963,7 @@ describe('ConfigStore', () => {
     const acidSplash: Spell = {
       id: 'acid-splash',
       name: 'Acid Splash',
-      manaCost: 90,
+      costs: [{ resourceStatId: 'stat-mana', amount: 90 }],
       rangeTime: '60f',
       effectTemplate: 'lowers the endurance of creatures hit by 3',
     };
@@ -988,13 +988,13 @@ describe('ConfigStore', () => {
     });
 
     it('should drop an unstated description and cost on the way in rather than storing empty keys', () => {
-      const bare: Spell = { ...acidSplash, description: undefined, manaCost: undefined };
+      const bare: Spell = { ...acidSplash, description: undefined, costs: undefined };
 
       useConfigStore.getState().addSpell(bare);
 
       const stored = useConfigStore.getState().config?.spells?.[0];
       expect(stored).not.toHaveProperty('description');
-      expect(stored).not.toHaveProperty('manaCost');
+      expect(stored).not.toHaveProperty('costs');
     });
 
     it('should delete the cost key when the price is cleared', () => {
@@ -1003,10 +1003,10 @@ describe('ConfigStore', () => {
       useConfigStore.getState().addSpell(acidSplash);
       vi.clearAllMocks();
 
-      useConfigStore.getState().updateSpell('acid-splash', { manaCost: undefined });
+      useConfigStore.getState().updateSpell('acid-splash', { costs: undefined });
 
       const stored = useConfigStore.getState().config?.spells?.[0];
-      expect(stored).not.toHaveProperty('manaCost');
+      expect(stored).not.toHaveProperty('costs');
       expect(storage.saveConfiguration).toHaveBeenCalled();
     });
 
@@ -1025,18 +1025,19 @@ describe('ConfigStore', () => {
       const fireball: Spell = {
         id: 'fireball',
         name: 'Fireball',
-        manaCost: 150,
+        costs: [{ resourceStatId: 'stat-mana', amount: 150 }],
         rangeTime: '150 Feet',
         effectTemplate: 'takes 11 fire damage',
       };
       useConfigStore.getState().addSpell(acidSplash);
       useConfigStore.getState().addSpell(fireball);
 
-      useConfigStore.getState().updateSpell('fireball', { manaCost: 180 });
+      const raised = [{ resourceStatId: 'stat-mana', amount: 180 }];
+      useConfigStore.getState().updateSpell('fireball', { costs: raised });
 
       const spells = useConfigStore.getState().config?.spells;
       expect(spells?.[0]).toEqual(acidSplash);
-      expect(spells?.[1].manaCost).toBe(180);
+      expect(spells?.[1].costs).toEqual(raised);
     });
 
     it('should delete a spell, since nothing can point at one yet', () => {

@@ -217,11 +217,20 @@ Two families of judgement, both concrete here rather than generic.
   `{ valueAsNumber: true }` yields **`NaN`** when cleared, not `0`, so a `!== 0` filter passes it, the
   value serialises as `null`, and the app's own gate then rejects the file on re-import. Filter on
   `Number.isFinite` in any writer that decides which rows are worth storing.
+- **Whether a stored `0` is noise or a statement depends on what *absent* already means.**
+  `sparseSkillBonuses` prunes a zero bonus — it contributes nothing and leaves a reference that makes
+  `deleteSkill` refuse on a template that does not really name the skill. `sparseSpellCosts`
+  (TICKET-SPL-04) **keeps** one, because absent already means *the ruleset does not price this spell*
+  and casting an unpriced spell is refused: pruning the zero would erase the difference between
+  *free* and *not priced*. Ask what the absent case says before deciding whether the zero is
+  redundant — the two functions are otherwise the same filter.
 - **A shared component whose prop names the caller it was written for is a rename waiting to happen.**
   `StatValueRowsField` took `availableStats: Stat[]` for three stat callers; a fourth naming *skills*
   made the name false, so it became `ValueRowsField` over `options: RowOption[]` with
   `statRowOptions(stats)` beside it. Widen the parameter and rename in the same change — do not add a
-  second component with the same markup.
+  second component with the same markup. **The fifth caller cost nothing** (TICKET-SPL-04's spell
+  costs, whose options are the ruleset's `isResource` stats), which is the evidence the widening was
+  the right shape rather than a bigger one.
 - **A stored value that is exactly a function of two others is a bug with a schedule.** It is kept
   correct by discipline in every action that writes either input, and the first one that forgets is
   silent. TICKET-INV-06's `Inventory.miscItems` is the worked example: it held precisely
