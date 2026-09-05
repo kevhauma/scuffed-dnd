@@ -61,7 +61,7 @@ function createConfig(skills: Skill[], overrides: Partial<Configuration> = {}): 
     id: 'config1',
     name: 'Test Config',
     version: '1.0',
-    schemaVersion: 10,
+    schemaVersion: 11,
     stats: SAMPLE_STATS.map(([id, abbreviation]) => stat(id, abbreviation)),
     skills,
     materials: [],

@@ -45,7 +45,7 @@ function createConfig(overrides: Partial<Configuration> = {}): Configuration {
     id: 'config1',
     name: 'Test Config',
     version: '1.0',
-    schemaVersion: 10,
+    schemaVersion: 11,
     stats: [
       {
         id: 'STR',
@@ -185,7 +185,7 @@ describe('ConfigTransferPanel', () => {
     choose(
       jsonFile(
         'partial.json',
-        JSON.stringify({ id: 'x', name: 'Half a ruleset', schemaVersion: 10 })
+        JSON.stringify({ id: 'x', name: 'Half a ruleset', schemaVersion: 11 })
       )
     );
     confirmImport();

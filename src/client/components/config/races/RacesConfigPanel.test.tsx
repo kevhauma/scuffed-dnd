@@ -8,10 +8,10 @@
  * **absolute values** rather than as ± rows, and the block's shape is decided by the ruleset's
  * stats — add a stat and every race grows a row for it, at 0, rather than becoming half-defined.
  *
- * **Validates: Concept 04; Requirements 8.1, 8.2, 21.1-21.5**
+ * **Validates: Concept 04; Requirements 8.1, 21.4, 21.5**
  */
 
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Configuration, Stat } from '#shared/types/config';
 
@@ -24,8 +24,12 @@ vi.mock('../../../services/storage', () => ({
 }));
 
 import { useConfigStore } from '../../../stores/configStore';
-import { chooseFromCombobox, comboboxText } from '../../ui/Combobox/Combobox.fixtures';
-import { clickRowEdit } from '../shared/rowActions.fixtures';
+import {
+  chooseFromCombobox,
+  comboboxOptions,
+  comboboxText,
+} from '../../ui/Combobox/Combobox.fixtures';
+import { clickRowAction, clickRowEdit } from '../shared/rowActions.fixtures';
 import { RacesConfigPanel } from './RacesConfigPanel';
 
 function stat(overrides: Partial<Stat> & Pick<Stat, 'id' | 'name' | 'abbreviation'>): Stat {
@@ -44,7 +48,7 @@ function createConfig(overrides: Partial<Configuration> = {}): Configuration {
     id: 'config1',
     name: 'Test Config',
     version: '1.0',
-    schemaVersion: 10,
+    schemaVersion: 11,
     stats: [
       stat({ id: 'str-id', name: 'Strength', abbreviation: 'STR', order: 0 }),
       stat({ id: 'dex-id', name: 'Dexterity', abbreviation: 'DEX', order: 1 }),
@@ -72,9 +76,10 @@ function createConfig(overrides: Partial<Configuration> = {}): Configuration {
 /**
  * The one race card's editor, reached through its ⋮ menu (TICKET-UI-02)
  *
- * Matched on the menu's name rather than on the race's, so a fixture rename does not reach in here.
+ * Named rather than pattern-matched since TICKET-RACE-05: the vocabularies are tables now, and each
+ * of their rows has an *Actions for …* menu of its own, so `/^Actions for /` matches several.
  */
-const openEditor = () => clickRowEdit(/^Actions for /);
+const openEditor = () => clickRowEdit('Dwarf');
 
 describe('RacesConfigPanel', () => {
   beforeEach(() => {
@@ -172,44 +177,138 @@ describe('RacesConfigPanel', () => {
     });
   });
 
-  describe('creature identity and the reference lists (TICKET-RACE-03)', () => {
-    /** The ruleset with both vocabularies named, so the pickers have something to offer */
+  describe('creature identity and the vocabularies (TICKET-RACE-05)', () => {
+    /**
+     * The ruleset with both vocabularies named, so the pickers and the tables have something to show
+     *
+     * Deliberately **out of alphabetical order**, and with `medium` carrying no description: the
+     * sizes are an axis the User arranged, and a term with no description is a complete row rather
+     * than an unfinished one.
+     */
     const withVocabularies = (races = createConfig().races) =>
       createConfig({
         races,
-        creatureSizes: ['small', 'medium'],
-        creatureTypes: ['humaniod', 'construct'],
+        creatureSizes: [
+          { id: 'size-tiny', name: 'tiny', description: 'Smaller than a cat' },
+          { id: 'size-huge', name: 'huge', description: 'Bigger than a cart' },
+          { id: 'size-medium', name: 'medium' },
+        ],
+        creatureTypes: [
+          { id: 'type-humaniod', name: 'humaniod', description: 'People-shaped' },
+          { id: 'type-construct', name: 'construct' },
+        ],
       });
 
-    it('should add a word to a reference list through the store', async () => {
+    /** A Dwarf holding a live type id and a size id no row carries */
+    const dwarfWithDanglingSize = () =>
+      withVocabularies([
+        {
+          id: 'dwarf',
+          name: 'Dwarf',
+          description: 'Stout',
+          statValues: { 'str-id': 14 },
+          type: 'type-humaniod',
+          size: 'size-gone',
+        },
+      ]);
+
+    it('should add a term through the dialog and the store', async () => {
       useConfigStore.setState({ config: createConfig(), isLoaded: true });
       render(<RacesConfigPanel />);
 
-      fireEvent.change(screen.getByLabelText('Creature Types'), {
-        target: { value: 'humaniod' },
-      });
-      const [addType] = screen.getAllByRole('button', { name: 'Add' });
-      fireEvent.click(addType);
+      fireEvent.click(screen.getByRole('button', { name: 'Add Type' }));
+      fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'humaniod' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Add Creature Type' }));
 
       await waitFor(() => {
-        expect(useConfigStore.getState().config?.creatureTypes).toEqual(['humaniod']);
+        const stored = useConfigStore.getState().config?.creatureTypes;
+        expect(stored).toHaveLength(1);
+        expect(stored?.[0].name).toBe('humaniod');
       });
     });
 
-    it('should give back the ruleset that never had a list when the last word is removed', async () => {
+    it('should draw an absent description as an empty cell', () => {
+      // Idiom rule 4, and ITEM-03's `Unassigned` carve-out deliberately does not extend: a term with
+      // no description is a complete row, not unfinished work
       useConfigStore.setState({ config: withVocabularies(), isLoaded: true });
       render(<RacesConfigPanel />);
 
-      fireEvent.click(screen.getByRole('button', { name: 'Remove humaniod' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Remove construct' }));
+      const row = screen.getByRole('rowheader', { name: 'medium' }).parentElement;
+      const cells = row?.querySelectorAll('td') ?? [];
 
-      // Absent means none and *stays* absent — an empty array would be a new shape to round-trip
-      await waitFor(() => {
-        expect('creatureTypes' in (useConfigStore.getState().config ?? {})).toBe(false);
-      });
+      expect(cells[0].textContent).toBe('');
     });
 
-    it('should pick a type and a size from the lists and store all three fields', async () => {
+    it('should relabel every race card on rename, with no write to the race', async () => {
+      // The ticket's headline: correcting `humaniod` used to orphan every race that used it
+      useConfigStore.setState({
+        config: withVocabularies([
+          {
+            id: 'dwarf',
+            name: 'Dwarf',
+            description: '',
+            statValues: {},
+            type: 'type-humaniod',
+            size: 'size-medium',
+          },
+        ]),
+        isLoaded: true,
+      });
+      render(<RacesConfigPanel />);
+      expect(screen.getByText('medium · humaniod')).toBeDefined();
+      const before = useConfigStore.getState().config?.races;
+
+      clickRowEdit('humaniod');
+      fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'humanoid' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Update Creature Type' }));
+
+      await waitFor(() => {
+        expect(screen.getByText('medium · humanoid')).toBeDefined();
+      });
+      expect(useConfigStore.getState().config?.races).toEqual(before);
+    });
+
+    it('should refuse deleting a term a race holds, naming the race in the page’s one dialog', async () => {
+      useConfigStore.setState({
+        config: withVocabularies([
+          { id: 'dwarf', name: 'Dwarf', description: '', statValues: {}, type: 'type-humaniod' },
+        ]),
+        isLoaded: true,
+      });
+      render(<RacesConfigPanel />);
+
+      clickRowAction('humaniod', 'Delete');
+
+      // Scoped to the dialog: the page also draws a race card called Dwarf, and the assertion is
+      // that the *refusal* names it
+      await waitFor(() => {
+        expect(screen.getByRole('dialog')).toBeDefined();
+      });
+      const dialog = screen.getByRole('dialog');
+      const refusal = within(dialog);
+      expect(refusal.getByText(/Creature Type humaniod/)).toBeDefined();
+      expect(refusal.getByText(/Dwarf/)).toBeDefined();
+      expect(useConfigStore.getState().config?.creatureTypes).toHaveLength(2);
+    });
+
+    it('should reorder a vocabulary, and offer the picker the ruleset’s order', async () => {
+      useConfigStore.setState({ config: withVocabularies(), isLoaded: true });
+      render(<RacesConfigPanel />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Move medium up' }));
+
+      await waitFor(() => {
+        const names = useConfigStore.getState().config?.creatureSizes?.map((term) => term.name);
+        expect(names).toEqual(['tiny', 'medium', 'huge']);
+      });
+
+      // The race form reads the ruleset's sequence rather than an alphabetical one
+      openEditor();
+      const offered = comboboxOptions('Size');
+      expect(offered).toEqual(['—', 'tiny', 'medium', 'huge']);
+    });
+
+    it('should pick a type and a size from the vocabularies and store their ids', async () => {
       useConfigStore.setState({ config: withVocabularies(), isLoaded: true });
       render(<RacesConfigPanel />);
       openEditor();
@@ -221,8 +320,8 @@ describe('RacesConfigPanel', () => {
 
       await waitFor(() => {
         const stored = useConfigStore.getState().config?.races[0];
-        expect(stored?.type).toBe('construct');
-        expect(stored?.size).toBe('medium');
+        expect(stored?.type).toBe('type-construct');
+        expect(stored?.size).toBe('size-medium');
         expect(stored?.challengeRate).toBe(0);
       });
     });
@@ -235,7 +334,7 @@ describe('RacesConfigPanel', () => {
             name: 'Dwarf',
             description: 'Stout',
             statValues: { 'str-id': 14 },
-            type: 'humaniod',
+            type: 'type-humaniod',
             challengeRate: 3,
           },
         ]),
@@ -256,31 +355,24 @@ describe('RacesConfigPanel', () => {
       });
     });
 
-    it('should keep a word the list no longer offers rather than silently changing the race', async () => {
-      // An imported ruleset may name a creature type this one has never heard of; the validator
-      // reports it, and the editor must not quietly rewrite it on the next unrelated save
-      useConfigStore.setState({
-        config: withVocabularies([
-          { id: 'dwarf', name: 'Dwarf', description: '', statValues: {}, type: 'fey' },
-        ]),
-        isLoaded: true,
-      });
+    it('should keep an id the vocabulary no longer holds rather than silently changing the race', async () => {
+      // A force-deleted term, or an imported ruleset, leaves a race pointing at nothing; the
+      // validator reports it, and the editor must not quietly erase it on the next unrelated save
+      useConfigStore.setState({ config: dwarfWithDanglingSize(), isLoaded: true });
       render(<RacesConfigPanel />);
       openEditor();
 
-      // The word survives *and* is still on offer, marked as unlisted — the picker showing it is
-      // the whole point, since a blank field is how the next save would erase it
-      const shown = comboboxText('Creature Type');
-      expect(shown).toBe("fey (not in this ruleset's list)");
+      const shown = comboboxText('Size');
+      expect(shown).toBe("size-gone (not in this ruleset's list)");
 
       fireEvent.click(screen.getByRole('button', { name: 'Update Race' }));
 
       await waitFor(() => {
-        expect(useConfigStore.getState().config?.races[0].type).toBe('fey');
+        expect(useConfigStore.getState().config?.races[0].size).toBe('size-gone');
       });
     });
 
-    it('should show the identity a race states on its card, and never the challenge rate', () => {
+    it('should show the resolved words on the card, nothing for a dangling id, and never the rate', () => {
       useConfigStore.setState({
         config: withVocabularies([
           {
@@ -288,8 +380,8 @@ describe('RacesConfigPanel', () => {
             name: 'Dwarf',
             description: '',
             statValues: {},
-            type: 'humaniod',
-            size: 'small',
+            type: 'type-humaniod',
+            size: 'size-gone',
             challengeRate: 7,
           },
         ]),
@@ -298,8 +390,28 @@ describe('RacesConfigPanel', () => {
 
       render(<RacesConfigPanel />);
 
-      expect(screen.getByText('small · humaniod')).toBeDefined();
+      // The card's identity line is a `<p>`; the vocabulary table's row header is a `<th>`, so the
+      // selector is what tells the two apart now that the word is drawn in both places
+      const identityLine = screen.getByText('humaniod', { selector: 'p' });
+
+      // Only the kind, because the size resolves to nothing — a uuid on a card is worse than a blank
+      expect(identityLine.textContent).toBe('humaniod');
+      expect(screen.queryByText('size-gone')).toBeNull();
       expect(screen.queryByText('7')).toBeNull();
+    });
+
+    it('should give back the ruleset that never had a vocabulary when the last term goes', async () => {
+      useConfigStore.setState({ config: withVocabularies([]), isLoaded: true });
+      render(<RacesConfigPanel />);
+
+      clickRowAction('humaniod', 'Delete');
+      clickRowAction('construct', 'Delete');
+
+      // Absent means none and *stays* absent — an empty array would be a new shape to round-trip
+      await waitFor(() => {
+        expect('creatureTypes' in (useConfigStore.getState().config ?? {})).toBe(false);
+      });
+      expect(screen.getByText('No creature types defined yet.')).toBeDefined();
     });
   });
 

@@ -99,7 +99,7 @@ renames a destination rather than adding one, and `Games` stays in the rail eith
 | `/config/materials` | `routes/config/materials.tsx` | `MaterialsConfigPanel` |
 | `/config/inlays` | `routes/config/inlays.tsx` | `InlaysConfigPanel` (TICKET-INL-01) — the gem families a composed item can be socketed with, each a ladder of `{statId, modifier}` tiers. `MaterialsConfigPanel`'s shape over the other crafting ingredient, so it sits beside it in the nav; families are listed under the headings their own `group` names |
 | `/config/items` | `routes/config/items.tsx` | `ItemsConfigPanel` + `EquipmentSlotsConfigPanel`. Since TICKET-ITEM-01 a template carries its own per-skill bonus vector and the shop that sells it, and the panel lists templates under the shop headings the ruleset's own words name — no `/config/shops` route, and a ruleset naming no shops keeps the flat list it always had. **A table since TICKET-ITEM-03**, one row per template and one column per skill, with the shops as `<tbody>` sections; `ItemCard` is gone |
-| `/config/races` | `routes/config/races.tsx` | `RacesConfigPanel` — and, in its `headerExtra`, the ruleset's two **creature reference lists** (sizes and types) through `ReferenceListEditor` (TICKET-RACE-03). They live on this route rather than one of their own because they exist for the pickers on the race form; there is no `/config/creatures` and adding one would be a page with two word lists on it |
+| `/config/races` | `routes/config/races.tsx` | `RacesConfigPanel` — and, in its `headerExtra`, the ruleset's two **creature vocabularies** (sizes and types) as two `CreatureTermTable`s, the milestone's third table (TICKET-RACE-05, which retired `ReferenceListEditor`'s chips). They live on this route rather than one of their own because they exist for the pickers on the race form; there is no `/config/creatures` and adding one would be a page with two small tables on it. **One guarded delete for the page**: `useRaceManager` owns the `useGuardedDelete` and lends its `attemptDelete` to both `useCreatureTerms` calls, so a refused race delete and a refused term delete land in the shell's one `blocked` slot |
 | `/config/archetypes` | `routes/config/archetypes.tsx` | `ArchetypesConfigPanel` — what a character is good at growing: `main`/`sub`/`non` per stat, which selects a `point_buy` column (TICKET-ARC-01) |
 | `/config/rolls` | `routes/config/rolls.tsx` | `RollsConfigPanel` + `DiceLaddersConfigPanel` (TICKET-ROLL-05) — a roll is an input formula fed down a ladder; the two are separate entities, so two panels, like `/config/items` and `/config/skills` |
 | `/config/spells` | `routes/config/spells.tsx` | `SpellsConfigPanel` (TICKET-SPL-01) — the compendium: name, mana cost, range/time and raw effect text per spell. **The only config panel that narrows before it draws**, because the source workbook has 418 of them: `useSpellManager` filters by a name search and then slices one page of 25, and the header counts the whole match rather than the page. Copy that pair rather than a bespoke list the day another entity arrives in the hundreds |
@@ -417,6 +417,15 @@ Pure functions, no React, no storage. Every user-authored number in the app reso
   row on the sheet and take it out of the picker with neither control saying so. Nothing is pruned on
   read, for `spellbookOf`'s reason: the walker refuses the delete, and drawing the leftover is what
   lets it be revoked.
+- `creatureTerms.ts` (TICKET-RACE-05) — `passives.ts`' shape over the two **creature vocabularies**:
+  `creatureTermsOf(config, list)` is the one reader of `Configuration.creatureTypes` /
+  `creatureSizes` (absent means none, and **nothing sorts** — a size list is an axis the User
+  arranged), and `creatureTermName(terms, id)` resolves the id a `Race.type`/`Race.size` holds.
+  **There is deliberately no `?? id` fallback**: the three callers want three different things from
+  a dangling id — `RaceCard` shows nothing, `engine/validator.ts` quotes it, `RaceFormDialog` offers
+  it as an option labelled *not in this ruleset's list* — so baking one in would make the other two
+  unpick it. The store keeps its own two-line `creatureTermsIn` beside the write actions, because
+  they need a mutable copy where this returns a `readonly` view.
 - `templateContext.ts` (TICKET-PAS-01) — **the one place a character's own template context is
   built**: `templateContextFor(character, config, owner)` composes `calculateCharacter` +
   `namespacesFor` + **`statVariables`**, and that third call is the reason the module exists. It was
@@ -1253,14 +1262,15 @@ lives — the scroll box, the `<table>`, an `sr-only` caption, the two kinds of 
 ordinary cell and the right-aligned actions cell. It names **no column**, deliberately: a style
 module that knows what a column means has become a `Table` primitive under the wrong folder, which
 [D4](../../../docs/v4.1_feedback/overview.md#d4--configuration-pages-converge-on-one-shape) rules
-out. **Five modules take its class strings; three follow the whole idiom** — and the distinction
-matters, because a reader who assumes all five are in the scheme will find two that are not.
+out. **Six modules take its class strings; four follow the whole idiom** — and the distinction
+matters, because a reader who assumes all six are in the scheme will find two that are not.
 [`MaterialLevelTable`](../../../src/client/components/config/materials/MaterialLevelTable.tsx),
-[`InlayTierTable`](../../../src/client/components/config/inlays/InlayTierTable.tsx) and
-[`ItemTable`](../../../src/client/components/config/items/ItemTable.tsx) follow it;
+[`InlayTierTable`](../../../src/client/components/config/inlays/InlayTierTable.tsx),
+[`ItemTable`](../../../src/client/components/config/items/ItemTable.tsx) and
+[`CreatureTermTable`](../../../src/client/components/config/races/CreatureTermTable.tsx) follow it;
 `CurveGrid` and `FormulaPreview` predate it and take the shell only (`CurveGrid` has no `<caption>`,
-`FormulaPreview`'s is deliberately visible with its own tighter padding). RACE-05 makes four idiom
-followers. **Its docblock is the idiom**, eight rules long
+`FormulaPreview`'s is deliberately visible with its own tighter padding). **Its docblock is the
+idiom**, eight rules long
 (columns written out literally as JSX, an absent fact is an empty cell, rows sorted for display but
 carrying the *stored* index, cell text through `ui/Text`), and TICKET-ITEM-03 has since answered
 every question MAT-04 left in it — including **correcting one prediction that rested on a wrong
@@ -1282,6 +1292,16 @@ rather than a `border-r` (a collapsed-border table paints its cells' borders in 
 border on a sticky cell can scroll away). `ItemTable.style.ts` holds those three strings and
 `ItemTable.row.tsx` is a dotted part on the reading seam. It is **not memoized** — that was built,
 measured at zero on the real corpus, and removed; the numbers are on TICKET-ITEM-03.
+
+**`races/CreatureTermTable.tsx`** (TICKET-RACE-05) is the narrowest of them and the only one drawn
+**twice on one page** — the creature types and the creature sizes are the same
+`{ id, name, description? }` row about two axes, so one component draws both, which is not the
+column-config array rule 1 forbids. It is where two readings of the idiom are recorded: its actions
+cell carries **loose ↑ ↓ before the ⋮** (a stated extension to rule 3, `StatCard`'s precedent, for a
+list whose order is an axis), and it **declines ITEM-03's `Unassigned` carve-out** — a term with no
+description gets an empty cell, because that is a complete row rather than unfinished work. No
+`ui/Highlight` either: the panel's search predicate matches *races*, so marking a word here would
+claim a match that never happened.
 
 `ErrorChip` (TICKET-FORM-06) is the standard stand-in for a value that could not be calculated.
 It takes plain `label`/`detail` strings, never a `FormulaError` — the caller turns an error into

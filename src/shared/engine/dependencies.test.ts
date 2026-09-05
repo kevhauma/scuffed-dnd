@@ -16,7 +16,7 @@ function createConfig(overrides: Partial<Configuration> = {}): Configuration {
     id: 'config1',
     name: 'Test Config',
     version: '1.0',
-    schemaVersion: 10,
+    schemaVersion: 11,
     stats: [
       {
         id: 'id-str',
@@ -601,6 +601,68 @@ describe('findReferences', () => {
 
     expect(holders(found)).toEqual(['Character: Aria']);
     expect(found[0].field).toBe('raceIds');
+  });
+
+  /**
+   * The creature vocabularies (TICKET-RACE-05)
+   *
+   * **This is the whole guard for these two kinds**, and deliberately so: `referenceArms.test.ts`
+   * gets no row for either, because its mechanism is a substring scan of `shared/types/` for the
+   * referring field's name — and the referring fields are `type` and `size`, words that appear
+   * hundreds of times in `config.ts`. A row there would pass whatever the arm did. That file's
+   * header carries the reasoning; these cases are what stands in its place, so keep them
+   * behavioural rather than trimming them.
+   */
+  it('finds a race whose type names a creature term (TICKET-RACE-05)', () => {
+    const config = createConfig({
+      creatureTypes: [{ id: 'type-humaniod', name: 'humaniod' }],
+      races: [
+        { id: 'dwarf', name: 'Dwarf', description: '', statValues: {}, type: 'type-humaniod' },
+      ],
+    });
+
+    const found = findReferences({ kind: 'creature-type', id: 'type-humaniod' }, config, []);
+
+    expect(found).toEqual([
+      { holderKind: 'Race', holderName: 'Dwarf', field: 'type', holderId: 'dwarf' },
+    ]);
+  });
+
+  it('finds a race whose size names a creature term (TICKET-RACE-05)', () => {
+    const config = createConfig({
+      creatureSizes: [{ id: 'size-small', name: 'small' }],
+      races: [{ id: 'dwarf', name: 'Dwarf', description: '', statValues: {}, size: 'size-small' }],
+    });
+
+    const found = findReferences({ kind: 'creature-size', id: 'size-small' }, config, []);
+
+    expect(found).toEqual([
+      { holderKind: 'Race', holderName: 'Dwarf', field: 'size', holderId: 'dwarf' },
+    ]);
+  });
+
+  it('does not let a size holder block a creature type of the same id', () => {
+    // Two kinds rather than one, because the fields that point at them are two — the sheet's
+    // `swarm` is on both vocabularies, so an id shared across them is the ordinary case
+    const config = createConfig({
+      races: [{ id: 'dwarf', name: 'Dwarf', description: '', statValues: {}, size: 'swarm' }],
+    });
+
+    const asType = findReferences({ kind: 'creature-type', id: 'swarm' }, config, []);
+    const asSize = findReferences({ kind: 'creature-size', id: 'swarm' }, config, []);
+
+    expect(asType).toEqual([]);
+    expect(asSize).toHaveLength(1);
+  });
+
+  it('finds nothing pointing at a creature term no race names', () => {
+    const config = createConfig({
+      creatureTypes: [{ id: 'type-fey', name: 'fey' }],
+    });
+
+    const found = findReferences({ kind: 'creature-type', id: 'type-fey' }, config, []);
+
+    expect(found).toEqual([]);
   });
 
   it('finds an archetype that tags a stat (TICKET-ARC-01)', () => {

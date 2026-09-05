@@ -49,7 +49,7 @@ const storedConfig = {
   id: 'config1',
   name: 'Stored Config',
   version: '1.0',
-  schemaVersion: 10,
+  schemaVersion: 11,
   stats: [],
   skills: [],
   materials: [],

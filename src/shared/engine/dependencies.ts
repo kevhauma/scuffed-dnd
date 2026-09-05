@@ -22,7 +22,8 @@
  */
 
 import type { Character, ComposedItem } from '../types/character';
-import type { Configuration, MaterialLevel } from '../types/config';
+import type { Configuration, CreatureTermField, MaterialLevel } from '../types/config';
+import { CREATURE_LIST, CREATURE_TERM_FIELD } from '../types/config';
 import { skillMemberName, statMemberName } from './formula/references';
 import { templateFormulas } from './formula/template';
 import { validateFormula } from './formula/validator';
@@ -55,6 +56,10 @@ export const REFERENCE_TARGET_KIND = {
   ROLL_DEFINITION: 'roll-definition',
   STAT: 'stat',
   RACE: 'race',
+  /** A row of the creature-type vocabulary a race's `type` points at (TICKET-RACE-05) */
+  CREATURE_TYPE: 'creature-type',
+  /** A row of the creature-size vocabulary a race's `size` points at (TICKET-RACE-05) */
+  CREATURE_SIZE: 'creature-size',
   ARCHETYPE: 'archetype',
   ITEM: 'item',
   INLAY: 'inlay',
@@ -614,6 +619,54 @@ function raceReferences(
 }
 
 /**
+ * Races that name a creature term (v4 systems/14, TICKET-RACE-05)
+ *
+ * The one arm behind both vocabulary deletes, for `composedItemReferences`' reason: a type and a
+ * size are the same kind of row pointed at by the same kind of field, and two copies of this walk
+ * would be two chances for one of them to go missing.
+ *
+ * **A config→config reference**, like `materialCategoryReferences` — the holder is a race in the
+ * same ruleset, not a character — which is why deleting a term three races hold is *refused* rather
+ * than merely reported afterwards. Before TICKET-RACE-05 there was nothing to refuse: a race held
+ * the word, so removing it from the list left the race's spelling untouched and the validator
+ * reported the mismatch after the fact. An id is a real reference, and it earns a real guard.
+ *
+ * `field` is the race's own field name — `type` or `size` — so the dialog says which half of the
+ * identity is blocking the delete rather than merely that "a race" is.
+ *
+ * @param config - The ruleset the term lives in
+ * @param field - Which of the race's identity fields points at this vocabulary
+ * @param id - The term's id
+ * @returns One reference per race naming it
+ */
+function creatureTermReferences(
+  config: Configuration,
+  field: CreatureTermField,
+  id: string
+): EntityReference[] {
+  return config.races
+    .filter((race) => race[field] === id)
+    .map((race) => ({
+      holderKind: 'Race',
+      holderName: race.name,
+      field,
+      holderId: race.id,
+    }));
+}
+
+/** Races whose `type` names a creature-type row (TICKET-RACE-05) */
+function creatureTypeReferences(id: string, config: Configuration): EntityReference[] {
+  const field = CREATURE_TERM_FIELD[CREATURE_LIST.TYPES];
+  return creatureTermReferences(config, field, id);
+}
+
+/** Races whose `size` names a creature-size row (TICKET-RACE-05) */
+function creatureSizeReferences(id: string, config: Configuration): EntityReference[] {
+  const field = CREATURE_TERM_FIELD[CREATURE_LIST.SIZES];
+  return creatureTermReferences(config, field, id);
+}
+
+/**
  * Characters who have taken an archetype (TICKET-ARC-01)
  *
  * Only a character holds one. No formula can name an archetype — affinity is read by the point-buy
@@ -857,6 +910,8 @@ const REFERENCE_WALKERS: Record<ReferenceTargetKind, ReferenceWalker> = {
   [REFERENCE_TARGET_KIND.CURVE]: curveReferences,
   [REFERENCE_TARGET_KIND.CURVE_COLUMN]: curveColumnReferences,
   [REFERENCE_TARGET_KIND.RACE]: raceReferences,
+  [REFERENCE_TARGET_KIND.CREATURE_TYPE]: creatureTypeReferences,
+  [REFERENCE_TARGET_KIND.CREATURE_SIZE]: creatureSizeReferences,
   [REFERENCE_TARGET_KIND.ARCHETYPE]: archetypeReferences,
   [REFERENCE_TARGET_KIND.DICE_LADDER]: diceLadderReferences,
   [REFERENCE_TARGET_KIND.ROLL_DEFINITION]: rollDefinitionReferences,

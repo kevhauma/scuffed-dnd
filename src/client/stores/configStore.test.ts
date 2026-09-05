@@ -5,6 +5,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { creatureTermName } from '#shared/engine/creatureTerms';
 import { toStoredConfiguration } from '#shared/engine/formula/references';
 // Two complementary validators, both used here: the engine's checks a loaded ruleset's referential
 // integrity, the service's checks *imported JSON shape* (CR-21 gave them names that say which).
@@ -13,6 +14,8 @@ import { importConfiguration, validateConfigurationShape } from '#shared/service
 import type {
   Archetype,
   Configuration,
+  CreatureTerm,
+  CreatureTermField,
   CurrencyTier,
   Curve,
   DiceLadder,
@@ -28,6 +31,7 @@ import type {
   Spell,
   Stat,
 } from '#shared/types/config';
+import { CREATURE_LIST } from '#shared/types/config';
 import * as storage from '../services/storage';
 import { useCharacterStore } from './characterStore';
 import { useConfigStore } from './configStore';
@@ -73,7 +77,7 @@ describe('ConfigStore', () => {
         id: 'test-id',
         name: 'Loaded Config',
         version: '1.0.0',
-        schemaVersion: 10,
+        schemaVersion: 11,
         stats: [],
         skills: [],
         materials: [],
@@ -1289,29 +1293,180 @@ describe('ConfigStore', () => {
       });
     });
 
-    describe('the creature reference lists (TICKET-RACE-03)', () => {
-      it('should store the sizes and types a ruleset names', () => {
-        useConfigStore.getState().setCreatureSizes(['small', 'medium']);
-        useConfigStore.getState().setCreatureTypes(['humaniod']);
+    describe('the creature vocabularies (TICKET-RACE-05)', () => {
+      /** A term as the editor mints one — an unstated description arrives explicitly `undefined` */
+      const term = (id: string, name: string, description?: string): CreatureTerm => ({
+        id,
+        name,
+        description,
+      });
 
-        const { config } = useConfigStore.getState();
-        expect(config?.creatureSizes).toEqual(['small', 'medium']);
-        expect(config?.creatureTypes).toEqual(['humaniod']);
+      const typesIn = () => useConfigStore.getState().config?.creatureTypes;
+      const sizesIn = () => useConfigStore.getState().config?.creatureSizes;
+
+      /** A race holding one identity field, so each case says only what it is about */
+      const raceHolding = (field: CreatureTermField, termId: string): Race => ({
+        id: 'human',
+        name: 'Human',
+        description: '',
+        statValues: {},
+        [field]: termId,
+      });
+
+      /** Seed a vocabulary in one line, since three cases want three rows before they start */
+      const seedSizes = (...rows: CreatureTerm[]) => {
+        for (const row of rows) {
+          useConfigStore.getState().addCreatureTerm(CREATURE_LIST.SIZES, row);
+        }
+      };
+
+      it('should store a term on the list it was added to, and only that list', () => {
+        const humaniod = term('t-1', 'humaniod');
+        const medium = term('s-1', 'medium');
+        useConfigStore.getState().addCreatureTerm(CREATURE_LIST.TYPES, humaniod);
+        useConfigStore.getState().addCreatureTerm(CREATURE_LIST.SIZES, medium);
+
+        const types = typesIn();
+        const sizes = sizesIn();
+
+        expect(types).toEqual([{ id: 't-1', name: 'humaniod' }]);
+        expect(sizes).toEqual([{ id: 's-1', name: 'medium' }]);
         expect(storage.saveConfiguration).toHaveBeenCalled();
       });
 
-      it('should spell an emptied list as absence, the way `constants` does', () => {
-        useConfigStore.getState().setCreatureSizes(['small']);
-        useConfigStore.getState().setCreatureSizes([]);
+      it('should drop a description that arrives empty rather than storing it undefined', () => {
+        const humaniod = term('t-1', 'humaniod');
+        useConfigStore.getState().addCreatureTerm(CREATURE_LIST.TYPES, humaniod);
 
-        expect('creatureSizes' in (useConfigStore.getState().config ?? {})).toBe(false);
+        const stored = typesIn()?.[0] ?? {};
+
+        expect('description' in stored).toBe(false);
+      });
+
+      it('should clear a description on update rather than leaving it present and empty', () => {
+        const described = term('t-1', 'humaniod', 'People-shaped');
+        useConfigStore.getState().addCreatureTerm(CREATURE_LIST.TYPES, described);
+
+        useConfigStore
+          .getState()
+          .updateCreatureTerm(CREATURE_LIST.TYPES, 't-1', { description: undefined });
+
+        const stored = typesIn()?.[0] ?? {};
+
+        expect('description' in stored).toBe(false);
+      });
+
+      it('should relabel every race holding a term on rename, with no other write', () => {
+        // The rename-safety property TICKET-REF-01 exists for, and the whole reason these rows have
+        // ids: a race points at the **id**, so correcting the workbook's `humaniod` costs one write
+        // to one term and nothing at all to the races
+        const humaniod = term('t-1', 'humaniod');
+        useConfigStore.getState().addCreatureTerm(CREATURE_LIST.TYPES, humaniod);
+        const race = raceHolding('type', 't-1');
+        useConfigStore.getState().addRace(race);
+        const before = useConfigStore.getState().config?.races;
+
+        useConfigStore.getState().updateCreatureTerm(CREATURE_LIST.TYPES, 't-1', {
+          name: 'humanoid',
+        });
+
+        const after = useConfigStore.getState().config?.races;
+        expect(after).toEqual(before);
+        expect(after?.[0].type).toBe('t-1');
+        // …and the *displayed* word follows, because it is read off the vocabulary at render time
+        const vocabulary = typesIn() ?? [];
+        const shown = creatureTermName(vocabulary, 't-1');
+        expect(shown).toBe('humanoid');
+      });
+
+      it('should refuse deleting a term a race holds, naming the race', () => {
+        const humaniod = term('t-1', 'humaniod');
+        useConfigStore.getState().addCreatureTerm(CREATURE_LIST.TYPES, humaniod);
+        const race = raceHolding('type', 't-1');
+        useConfigStore.getState().addRace(race);
+
+        const blocked = useConfigStore.getState().deleteCreatureTerm(CREATURE_LIST.TYPES, 't-1');
+        const standing = typesIn();
+
+        expect(blocked).toEqual([
+          { holderKind: 'Race', holderName: 'Human', field: 'type', holderId: 'human' },
+        ]);
+        expect(standing).toHaveLength(1);
+      });
+
+      it('should not let a race’s size block a creature type’s delete', () => {
+        // Two kinds rather than one, because the fields that point at them are two: a size holder
+        // has nothing to say about a type's delete
+        const humaniod = term('t-1', 'humaniod');
+        useConfigStore.getState().addCreatureTerm(CREATURE_LIST.TYPES, humaniod);
+        const race = raceHolding('size', 't-1');
+        useConfigStore.getState().addRace(race);
+
+        const blocked = useConfigStore.getState().deleteCreatureTerm(CREATURE_LIST.TYPES, 't-1');
+
+        expect(blocked).toEqual([]);
+      });
+
+      it('should delete a term nothing holds, and spell the emptied list as absence', () => {
+        const medium = term('s-1', 'medium');
+        useConfigStore.getState().addCreatureTerm(CREATURE_LIST.SIZES, medium);
+
+        const blocked = useConfigStore.getState().deleteCreatureTerm(CREATURE_LIST.SIZES, 's-1');
+        const stored = useConfigStore.getState().config ?? {};
+
+        expect(blocked).toEqual([]);
+        expect('creatureSizes' in stored).toBe(false);
+      });
+
+      it('should reorder a vocabulary and persist the new order', () => {
+        // Array order *is* display order, and the race form's pickers read it — so a reorder is a
+        // write like any other rather than a view preference
+        const tiny = term('s-1', 'tiny');
+        const small = term('s-2', 'small');
+        const huge = term('s-3', 'huge');
+        seedSizes(tiny, small, huge);
+        vi.clearAllMocks();
+
+        useConfigStore.getState().reorderCreatureTerms(CREATURE_LIST.SIZES, ['s-3', 's-1', 's-2']);
+
+        const names = sizesIn()?.map((row) => row.name);
+        expect(names).toEqual(['huge', 'tiny', 'small']);
+        expect(storage.saveConfiguration).toHaveBeenCalled();
+      });
+
+      it('should leave an unnamed term where it was, at the end', () => {
+        // `reorderStats`' contract: a partial list reorders what it names rather than dropping the
+        // rest, so nothing can disappear from a vocabulary by being left out of a drag
+        const tiny = term('s-1', 'tiny');
+        const small = term('s-2', 'small');
+        const huge = term('s-3', 'huge');
+        seedSizes(tiny, small, huge);
+
+        useConfigStore.getState().reorderCreatureTerms(CREATURE_LIST.SIZES, ['s-3']);
+
+        const names = sizesIn()?.map((row) => row.name);
+        expect(names).toEqual(['huge', 'tiny', 'small']);
+      });
+
+      it('should read an absent vocabulary as none rather than crashing', () => {
+        // Absent means none and stays absent — a ruleset that never named a vocabulary
+        const before = useConfigStore.getState().config ?? {};
+        expect('creatureTypes' in before).toBe(false);
+
+        useConfigStore.getState().reorderCreatureTerms(CREATURE_LIST.TYPES, ['t-1']);
+        const blocked = useConfigStore.getState().deleteCreatureTerm(CREATURE_LIST.TYPES, 't-1');
+        const after = useConfigStore.getState().config ?? {};
+
+        expect(blocked).toEqual([]);
+        expect('creatureTypes' in after).toBe(false);
       });
 
       it('should do nothing without a configuration', () => {
         useConfigStore.setState({ config: null });
         vi.clearAllMocks();
 
-        useConfigStore.getState().setCreatureTypes(['humaniod']);
+        const humaniod = term('t-1', 'humaniod');
+        useConfigStore.getState().addCreatureTerm(CREATURE_LIST.TYPES, humaniod);
 
         expect(useConfigStore.getState().config).toBeNull();
         expect(storage.saveConfiguration).not.toHaveBeenCalled();
@@ -1564,7 +1719,7 @@ describe('ConfigStore', () => {
           id: 'config1',
           name: 'Test',
           version: '1.0',
-          schemaVersion: 10,
+          schemaVersion: 11,
           stats: [
             {
               id: 'id-str',

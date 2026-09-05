@@ -1,19 +1,31 @@
 /**
  * Race Manager Hook
  *
- * Manages race CRUD operations and form state, plus the two creature reference lists a race's
- * identity is picked from (v4 systems/14, TICKET-RACE-03).
+ * Manages race CRUD operations and form state, plus the two creature vocabularies a race's identity
+ * is picked from (v4 systems/14, TICKET-RACE-05).
+ *
+ * **It owns the page's one guarded delete and lends it out.** `useCreatureTerms` takes
+ * `attemptDelete` as a parameter rather than calling `useGuardedDelete` itself, because the panel
+ * renders one `BlockedDeleteDialog` — a refused *term* delete and a refused *race* delete arrive in
+ * the same place, which is what stops one of them having nowhere to appear.
  *
  * **The one reader of `Race.challengeRate` in the app.** The field is stored because the workbook
  * has it and is built on nothing — no engine term, no sheet, not even the race card — so it travels
  * from the ruleset into this form and back, and `challengeRate.test.ts` beside this file fails if a
  * second module ever names it. That is the guard the ticket's "built on nothing" is made of.
  *
- * **Validates: Requirements 8.1, 8.2**
+ * 8.2 — *define Main_Skill bonuses and penalties for each Race* — named an entity TICKET-STAT-01
+ * deleted when it merged `MainSkill` into `Stat`. Struck at the RACE-05 review, along with the same
+ * claim on `RaceCard`, `RaceFormDialog` and `RacesConfigPanel`; this file was missed on the first
+ * pass.
+ *
+ * **Validates: Requirements 8.1**
  */
 
 import { useForm } from 'react-hook-form';
+import { creatureTermName, creatureTermsOf } from '#shared/engine/creatureTerms';
 import type { Race } from '#shared/types';
+import { CREATURE_LIST } from '#shared/types';
 import { useConfigStore } from '../../../stores/configStore';
 import { useSearch } from '../../shared/useSearch';
 import { useEntityDialog } from '../shared/useEntityDialog';
@@ -24,9 +36,9 @@ export interface RaceFormData {
   description: string;
   /** Absolute value per stat id (TICKET-RACE-01) */
   statValues: Record<string, number>;
-  /** A word from the ruleset's `creatureTypes`, or `''` for "says nothing" */
+  /** A `CreatureTerm.id` from the ruleset's `creatureTypes`, or `''` for "says nothing" */
   type: string;
-  /** A word from the ruleset's `creatureSizes`, or `''` for "says nothing" */
+  /** A `CreatureTerm.id` from the ruleset's `creatureSizes`, or `''` for "says nothing" */
   size: string;
   /**
    * The sheet's challenge rate, as the text the number box holds
@@ -75,8 +87,6 @@ export function useRaceManager() {
   const addRace = useConfigStore((state) => state.addRace);
   const updateRace = useConfigStore((state) => state.updateRace);
   const deleteRace = useConfigStore((state) => state.deleteRace);
-  const setCreatureSizes = useConfigStore((state) => state.setCreatureSizes);
-  const setCreatureTypes = useConfigStore((state) => state.setCreatureTypes);
 
   const { blocked, attemptDelete, dismissBlocked } = useGuardedDelete();
 
@@ -94,25 +104,30 @@ export function useRaceManager() {
 
   const currentRaces = config?.races || [];
 
+  // Absent means none, answered by the engine rather than by a `?? []` here (TICKET-RACE-05)
+  const creatureSizes = config ? creatureTermsOf(config, CREATURE_LIST.SIZES) : [];
+  const creatureTypes = config ? creatureTermsOf(config, CREATURE_LIST.TYPES) : [];
+
   const search = useSearch();
   /**
    * The races the search leaves standing (TICKET-POL-05)
    *
    * Name, kind and size, because *"which of these are the constructs?"* is the question a
-   * twenty-five-row bestiary is actually asked. Both identity fields are the User's own words —
-   * `humaniod` is what the workbook spells — and substring matching finds them as written, which is
-   * the whole reason the fold does nothing cleverer than case and accents.
+   * twenty-five-row bestiary is actually asked. **The two identity fields are matched on the word,
+   * not on the id** (TICKET-RACE-05): a race stores a `CreatureTerm.id` now, and typing `construct`
+   * has to keep finding the constructs — searching the stored value would match a uuid nobody can
+   * see and nothing else. So each is resolved through the vocabulary first, and a race holding a
+   * dangling id contributes `undefined`, which matches nothing rather than matching everything.
    */
-  const matchingRaces = currentRaces.filter((race) =>
-    search.matches(race.name, race.type, race.size)
-  );
+  const matchingRaces = currentRaces.filter((race) => {
+    const typeName = creatureTermName(creatureTypes, race.type);
+    const sizeName = creatureTermName(creatureSizes, race.size);
+
+    return search.matches(race.name, typeName, sizeName);
+  });
   // A race's stat block has one row per configured stat, in the User's display order — so a stat
   // added to the ruleset grows every block rather than leaving a race half-defined (TICKET-RACE-01)
   const availableStats = [...(config?.stats ?? [])].sort((a, b) => a.order - b.order);
-
-  // Absent means none, so a ruleset that never named a vocabulary reads as an empty one here
-  const creatureSizes = config?.creatureSizes ?? [];
-  const creatureTypes = config?.creatureTypes ?? [];
 
   /** A block covering every configured stat, defaulting a stat the race says nothing about to 0 */
   const blockFor = (race?: Race): Record<string, number> =>
@@ -172,10 +187,11 @@ export function useRaceManager() {
           })
           .filter(([, value]) => value !== 0)
       ),
-      // The three identity fields, each cleared by being left blank. `updateRace` merges through
-      // `mergeClearingAbsent`, so an explicit `undefined` here **removes** the key rather than
-      // storing it empty — which is what keeps a race that says nothing about its kind identical
-      // to one written before the fields existed (TICKET-RACE-03).
+      // The three identity fields, each cleared by being left blank. `type` and `size` carry a
+      // `CreatureTerm.id` since TICKET-RACE-05 — the picker's option values are ids — so what is
+      // written here is a reference rather than a word, and renaming the term it names rewrites
+      // nothing. `updateRace` merges through `mergeClearingAbsent`, so an explicit `undefined`
+      // **removes** the key rather than storing it empty.
       type: toStoredValue(data.type),
       size: toStoredValue(data.size),
       challengeRate: toStoredChallengeRate(data.challengeRate),
@@ -193,6 +209,8 @@ export function useRaceManager() {
   return {
     blocked,
     dismissBlocked,
+    /** The page's one guarded-delete runner — `useCreatureTerms` shares it (see the header) */
+    attemptDelete,
     config,
     currentRaces,
     matchingRaces,
@@ -200,8 +218,6 @@ export function useRaceManager() {
     availableStats,
     creatureSizes,
     creatureTypes,
-    setCreatureSizes,
-    setCreatureTypes,
     isDialogOpen: dialog.isOpen,
     closeDialog: dialog.close,
     editingRaceId: dialog.editingId,

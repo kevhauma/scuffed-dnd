@@ -69,7 +69,7 @@ describe('CharacterStore', () => {
       id: 'config-1',
       name: 'Test Config',
       version: '1.0',
-      schemaVersion: 10,
+      schemaVersion: 11,
       stats: [
         {
           id: 'STR',
@@ -534,7 +534,7 @@ describe('CharacterStore', () => {
       id: 'config-1',
       name: 'Test Config',
       version: '1.0',
-      schemaVersion: 10,
+      schemaVersion: 11,
       stats: [],
       skills: [],
       // One family at one rung, so a build has something legal to be made of (TICKET-INV-06)
@@ -763,7 +763,7 @@ describe('CharacterStore', () => {
       id: 'config-1',
       name: 'Test Config',
       version: '1.0',
-      schemaVersion: 10,
+      schemaVersion: 11,
       stats: [
         {
           id: 'STR',
@@ -1013,7 +1013,7 @@ describe('CharacterStore', () => {
     id: 'config-1',
     name: 'Test Config',
     version: '1.0',
-    schemaVersion: 10,
+    schemaVersion: 11,
     stats: [
       {
         id: 'STR',
@@ -1620,7 +1620,7 @@ describe('CharacterStore', () => {
       id: 'config1',
       name: 'Test',
       version: '1.0',
-      schemaVersion: 10,
+      schemaVersion: 11,
       stats: [
         {
           id: 'mana',
@@ -1761,7 +1761,7 @@ describe('CharacterStore', () => {
       id: 'config1',
       name: 'Test',
       version: '1.0',
-      schemaVersion: 10,
+      schemaVersion: 11,
       stats: [],
       skills: [],
       materials: [],

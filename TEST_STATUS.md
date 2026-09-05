@@ -1,8 +1,9 @@
 # Test Status
 
-_Last verified: 2026-09-05 (`npx vitest run`) at **TICKET-ITEM-03 — the item catalog as a table,
-one column per skill**, the current count-setter at **4561** across 275 files. The
+_Last verified: 2026-09-05 (`npx vitest run`) at **TICKET-RACE-05 — creature types and sizes become
+rows, not words**, the current count-setter at **4588** across 276 files. The
 checkpoints before it were
+**TICKET-ITEM-03 — the item catalog as a table, one column per skill** at 4561 across 275 files,
 **TICKET-MAT-04 — material levels and inlay tiers as tables** at 4558 across 276 files,
 **TICKET-POL-05 — a search box on every configuration page** at 4550,
 **TICKET-UI-03 — every dropdown is searchable** at 4481,
@@ -70,12 +71,12 @@ CR-08, CR-20) at 1674._
 
 ## Summary
 
-- **Total tests**: 4561
-- **Passing**: 4561 (100%)
+- **Total tests**: 4588
+- **Passing**: 4588 (100%)
 - **Skipped**: 0
 - **Failing**: 0
 
-Split across **275 files**: `server` in node, everything else in happy-dom.
+Split across **276 files**: `server` in node, everything else in happy-dom.
 
 > **This block had gone three checkpoints stale** (it read 3863 / 232 files, last true at DM-03)
 > and was corrected at LIVE-01. A summary that disagrees with the header of the very file whose job
@@ -322,6 +323,64 @@ Split across **275 files**: `server` in node, everything else in happy-dom.
 > gap is not a regression — nothing was failing at either number — it is a checkpoint that was
 > written from a partial run. PLY-01's delta is stated against the measured 2827, and the rule this
 > corrects is worth writing down: **re-measure the baseline, don't quote the last row.**
+
+## TICKET-RACE-05 — +27 tests, +1 file (4561 → 4588), and a validator suite that moved without growing
+
+**The +27 is five files, and the one that did not move is the interesting one.** The new file is
+`src/shared/engine/creatureTerms.test.ts` (+7) over the ticket's one new Kernel module — *absent
+means none*, *never sorts, because the order is the data*, and the deliberate absence of a `?? id`
+fallback. `configStore.test.ts` +8 for the four list-parameterised actions, `dependencies.test.ts`
++4 for the two new guarded kinds, `RacesConfigPanel.test.tsx` +4 and
+`importExport.races.test.ts` +4 for the shape gate in both directions.
+
+**`validator.test.ts` is unmoved at 124, and that is a rule change rather than an oversight.** Six
+cases went in and six came out: the *creature identity* block was rewritten from a spelling
+comparison to a dangling-id check, and two of its cases **reversed their expected outcome** —
+*should validate nothing when the ruleset names no lists* became *should warn about an id held
+against a ruleset that names no vocabulary at all*. TICKET-RACE-03's carve-out existed because a
+race held a **word**, which against an empty vocabulary might have been a deliberate one-off; an
+**id** can only have come from a row that once existed, so the ambiguity the carve-out was buying
+silence for is gone. A flat count would have hidden that entirely, which is why it is written here.
+
+**Five assertions were checked by breaking the code, and two of the five are worth reading.** Three
+broke exactly one test each: dropping `autoSave` from `reorderCreatureTerms` (*expected "spy" to be
+called at least once*), drawing `{term.description || '—'}` (*expected '—' to be ''*), and making
+`retiredShape` always answer false (*expected [ …(2) ] to include 'Field \'creatureTypes\' carries a
+sha…'*). The other two failed **more than one, and neither is an isolation failure** — both times
+the extra failures were the *same property* asserted at another layer, which is the thing to say
+plainly rather than round down. Making `updateCreatureTerm` also rewrite the races holding the id
+failed **two**: the store case and its panel counterpart, which exist deliberately as a pair.
+Emptying the `creature-type` arm failed **three**: the engine's own case, the store's guarded
+delete, and the panel's refusal dialog — one guard read at three layers. ITEM-03's review found a
+proof that claimed isolation it did not have; the fix is to report the count, not to shrink the
+tests until it reads as one.
+
+**The bump cost 59 files and taught nothing new, which is the point of recording it.**
+`SUPPORTED_SCHEMA_VERSION` 10 → 11 is v4.1's one bump (D6); 59 files spell the literal and **48 of
+them changed by exactly one line**, while `scripts/build-sheet-import.mjs`,
+`examples/demo-ruleset.json` and the declaration itself each have their own guard — so forgetting one
+fails the suite rather than shipping a corpus the app refuses. That is exactly INV-05's shape at
+9 → 10, and it is now the second data point saying the sweep is mechanical rather than risky.
+
+**Six touched files come back Accelerating, and all six earn a row** — amended in place, per this
+file's standing rule, rather than duplicated. The first draft of this paragraph said *no new hotspot
+row* on the grounds that none was pushed past a threshold; the review corrected it, because
+CLAUDE.md's obligation is on the **tag**, not on crossing a threshold, and three of the six were not
+named at all:
+
+| File | Score | The RACE-05 reading |
+|---|---|---|
+| `shared/services/importExport.ts` | 26.0 ▲ | Two `ENTITY_SPECS` rows plus a `presence` change is the visit its row predicts. What is new is `retiredShape` — **the first *branch* `RETIRED_FIELDS` has ever taken**, and the thing its standing test asks about. A third shape-aware entry is the signal that the table wants splitting rather than another optional field |
+| `shared/engine/dependencies.ts` | 23.8 ▲ | Two reference kinds and one walk. Its ninth-ish consecutive visit; the walker table is doing its job, and the `CREATURE_TERM_FIELD` derivation added at review removed the second spelling of the list↔field pairing rather than adding one |
+| `client/stores/configStore.test.ts` | 22.4 ▲ | The highest-scoring *test* file in the tree now. Four new actions with a guarded delete, a reorder and an absent-list case — the store's own hotspot row has warned about it growing as a router, and its suite grows with it |
+| `shared/engine/validator.ts` | 21.3 ▲ | A rule **dropped** rather than added (the no-list carve-out), so this visit made the module simpler; the score reflects churn, not complexity |
+| `shared/engine/dependencies.test.ts` | 15.3 ▲ | Carries the behavioural coverage that `referenceArms.test.ts` deliberately cannot — see that file's fourth header paragraph |
+| `shared/engine/validator.test.ts` | 13.5 ▲ | The RACE-03 block rewritten around ids, including the case the dropped carve-out made reachable |
+
+None was pushed past a threshold — `fallow audit --base main` reports *no issues in 88 changed
+files*, with all 14 complexity findings inherited. `buildRaces` in `scripts/build-fragments.mjs` is
+the one function this ticket grew, and it was measured **by stashing rather than by quoting**:
+6 cyclomatic / 8 cognitive / 33 lines on `main`, 6 / 8 / 35 after — two lines, no threshold.
 
 ## TICKET-ITEM-03 — +3 tests, **−1 file** (4558 → 4561), and a memo that measured at zero
 

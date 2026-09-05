@@ -12,7 +12,7 @@
  * gate on the same number without one importing the other — and so a test that mocks one service
  * cannot change what the other considers current.
  */
-export const SUPPORTED_SCHEMA_VERSION = 10;
+export const SUPPORTED_SCHEMA_VERSION = 11;
 
 /**
  * Main configuration object containing all user-defined game rules
@@ -49,6 +49,14 @@ export interface Configuration {
    * and it bumps **once** — whichever ticket lands the first reshape raises the number and every
    * later v4.0 ticket inherits it rather than adding its own. TICKET-DX-09 proves the break complete
    * rather than raising it again.
+   *
+   * **`11` is v4.1's one bump, raised by TICKET-RACE-05** — the first genuine document reshape of
+   * *that* milestone, turning the two creature reference lists from `string[]` into rows with stable
+   * ids and repointing `Race.type` / `Race.size` at those ids. v4.1 follows v4.0's rule verbatim
+   * ([D6](../../../docs/v4.1_feedback/overview.md#d6--the-clean-break-continues-one-version-bump-no-conversions)):
+   * bump once for the milestone, ship **no conversion**, and let every later ticket inherit the
+   * number. A file still carrying the word lists is named by `RETIRED_FIELDS` rather than silently
+   * read as rows, because the two shapes share their keys — see `importExport.ts`'s `retiredShape`.
    */
   schemaVersion: typeof SUPPORTED_SCHEMA_VERSION;
   stats: Stat[];
@@ -144,27 +152,38 @@ export interface Configuration {
    */
   passives?: Passive[];
   /**
-   * The sizes a creature may be — `tiny`, `small`, `medium`, … (v4 systems/14, TICKET-RACE-03).
+   * The sizes a creature may be — `tiny`, `small`, `medium`, … (v4 systems/14, TICKET-RACE-05).
    *
    * The vocabulary a {@link Race.size} is picked from, and **the User's own words**: the workbook
-   * spells one of them `guargantian`, and that is theirs to keep or fix. Free strings rather than a
-   * const object for exactly that reason — a hard-coded set would make the app disagree with the
+   * spells one of them `guargantian`, and that is theirs to keep or fix. Nothing here is a const
+   * object in code, for exactly that reason — a hard-coded set would make the app disagree with the
    * ruleset it is running.
+   *
+   * **Rows rather than words since TICKET-RACE-05.** A list of bare strings is the least structure
+   * a list can have: no description, no order the User controls, and no rename, because a race
+   * stored the *word* and correcting a typo orphaned every race that used it. Each entry is a
+   * {@link CreatureTerm} now, and its `id` is what a race holds.
    *
    * Optional and **absent means none**, like `constants` and `curves`: a ruleset that names no
    * sizes round-trips without growing an empty array, and validates nothing.
+   *
+   * **Order is array order.** A size list is genuinely ordered — `tiny → gargantuan` is an axis —
+   * and there is no `order` field beside it because nothing but this list reads the sequence, so a
+   * second place to state it is a second place for the two to disagree (`Stat.order` exists because
+   * every `config.stats.map(…)` in the app reads it, which is not the case here).
    */
-  creatureSizes?: string[];
+  creatureSizes?: CreatureTerm[];
   /**
-   * The kinds a creature may be — `humaniod`, `construct`, `fey`, … (v4 systems/14, TICKET-RACE-03).
+   * The kinds a creature may be — `humaniod`, `construct`, `fey`, … (v4 systems/14, TICKET-RACE-05).
    *
    * {@link creatureSizes}' sibling in every respect, including the misspelling: the sheet's
-   * `humaniod` is a User string this app records rather than corrects (overview D1).
+   * `humaniod` is a User word this app records rather than corrects (overview D1) — and rename is
+   * now what makes correcting it cost nothing.
    *
    * Two lists rather than one `{ sizes, types }` container, because *absent means none* has to be
    * answerable per list — a ruleset may well name its sizes and never bother with its types.
    */
-  creatureTypes?: string[];
+  creatureTypes?: CreatureTerm[];
   createdAt: string;
   updatedAt: string;
 }
@@ -791,6 +810,66 @@ export const MAX_EQUIPMENT_GRID_COLUMNS = 6;
 export const MAX_EQUIPMENT_GRID_ROWS = 6;
 
 /**
+ * Creature term — one row of a creature vocabulary (v4 systems/14, TICKET-RACE-05)
+ *
+ * The entries of {@link Configuration.creatureTypes} and {@link Configuration.creatureSizes}, and
+ * what {@link Race.type} and {@link Race.size} point at. Both lists hold this same shape, which is
+ * why one table component edits both: they are the same kind of thing about two axes.
+ *
+ * **It has an `id` because the alternative was data loss.** TICKET-RACE-03 stored the word itself,
+ * on the reasoning that the lists hold the User's own vocabulary — which is still true, and is why
+ * `name` is a free string validated against nothing. What that shape could not do is *rename*:
+ * correcting the workbook's `humaniod` meant deleting it and adding the fix, which left every race
+ * holding a word the ruleset no longer offered. With an id the correction is a rename and every
+ * race follows it, which is TICKET-REF-01's rule arriving at the last collection that lacked it.
+ *
+ * `description` is optional and **absent means unsaid** — a term with no description is a complete
+ * row, not an unfinished one, so nothing anywhere writes an empty string into it.
+ */
+export interface CreatureTerm {
+  id: string; // Stable identity — assigned on creation, never shown, never reused
+  /** The User's own word — `humaniod`, `guargantian`. Renamable display data */
+  name: string;
+  /** What the term means, in the User's words; absent means unsaid */
+  description?: string;
+}
+
+/**
+ * Which of the two creature vocabularies an action or a table is working on
+ *
+ * A const object rather than a bare union (CLAUDE.md's rule), and the **values are the
+ * `Configuration` keys** so a store action can index the document with what it was handed rather
+ * than translating a tag into a field name in a `switch` nobody would keep exhaustive.
+ *
+ * Four list-parameterised store actions read this rather than eight per-list ones: the two lists are
+ * one shape edited by one component, and a store that grew `addCreatureType` beside
+ * `addCreatureSize` would be routing by name what it can route by value.
+ */
+export const CREATURE_LIST = {
+  TYPES: 'creatureTypes',
+  SIZES: 'creatureSizes',
+} as const;
+
+/** One of {@link CREATURE_LIST} — also the `Configuration` key that list lives under */
+export type CreatureList = (typeof CREATURE_LIST)[keyof typeof CREATURE_LIST];
+
+/**
+ * Which `Race` field points at each vocabulary
+ *
+ * The pairing stated **once**. `CREATURE_LIST` names the `Configuration` keys and a race names the
+ * rows through `type` / `size`; spelling that correspondence a second time beside a reference
+ * walker is how the two halves drift apart (TICKET-RACE-05 review). Deriving the field type from
+ * this table is also what keeps `'type' | 'size'` from being written as a bare string union.
+ */
+export const CREATURE_TERM_FIELD = {
+  [CREATURE_LIST.TYPES]: 'type',
+  [CREATURE_LIST.SIZES]: 'size',
+} as const satisfies Record<CreatureList, keyof Race>;
+
+/** The `Race` field naming a vocabulary's rows — derived from {@link CREATURE_TERM_FIELD} */
+export type CreatureTermField = (typeof CREATURE_TERM_FIELD)[CreatureList];
+
+/**
  * Race — a **stat block**: what a member of this lineage is (Concept 04, playable subset)
  *
  * v1 stored deltas over skill codes, which is not what the source sheet holds: its creature tab
@@ -812,21 +891,26 @@ export interface Race {
   /** Absolute value this race supplies per stat id; absent means 0 */
   statValues: Record<string, number>;
   /**
-   * What kind of creature this is — `humaniod`, `construct`, `fey` (v4 systems/04, TICKET-RACE-03).
+   * What kind of creature this is (v4 systems/04, TICKET-RACE-05).
    *
-   * A free string picked from {@link Configuration.creatureTypes}, **not** a reference by id: the
-   * reference lists hold the User's own words, so the value *is* the word. A value the ruleset's
-   * list does not carry is a validation **finding** (`engine/validator.ts`), never a refusal — a
-   * ruleset that names no types at all is entirely valid and validates nothing.
+   * A **{@link CreatureTerm.id}** from {@link Configuration.creatureTypes} — a reference by id, like
+   * every other reference in the model (TICKET-REF-01). It held the *word* until TICKET-RACE-05, and
+   * that is exactly what made a typo unfixable: correcting `humaniod` in the list left this field
+   * spelling the old word. Now renaming the row relabels every race holding it and costs nothing.
    *
-   * Additive-optional: absent means the race says nothing about its kind, which is every race
-   * written before this field existed.
+   * An id no row carries is a validation **finding** (`engine/validator.ts`), never a refusal —
+   * nothing derives from a type, so a dangling one costs the ruleset nothing at play time. What it
+   * is *not* any more is ambiguous: with a word, a race naming something off-list might have been a
+   * deliberate one-off, which is why RACE-03 stayed silent about a ruleset with no list at all.
+   *
+   * Additive-optional: absent means the race says nothing about its kind.
    */
   type?: string;
   /**
-   * How big this creature is — `small`, `medium`, `large` (v4 systems/04, TICKET-RACE-03).
+   * How big this creature is (v4 systems/04, TICKET-RACE-05).
    *
-   * {@link type}'s counterpart over {@link Configuration.creatureSizes}, with the same rules.
+   * {@link type}'s counterpart over {@link Configuration.creatureSizes}, with the same rules — a
+   * `CreatureTerm.id`, absent meaning unsaid, and a dangling id a finding rather than a refusal.
    */
   size?: string;
   /**

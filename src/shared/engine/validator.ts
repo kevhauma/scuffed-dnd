@@ -12,7 +12,7 @@
  * - Curve tables are readable — unique, sorted keys with a value per column (Concept 06)
  * - Dice ladders can be walked — positive, strictly descending die sizes (Concept 07)
  * - Roll definitions compute and point at a ladder that exists (Concept 08)
- * - A race's creature type and size are words the ruleset's own reference lists offer
+ * - A race's creature type and size name rows the ruleset's own vocabularies still hold
  *   (v4 systems/04, systems/14) — a warning, because nothing derives from either
  * - An inlay tier's bonuses name stats that exist and are not derived (v4 systems/10) — the same
  *   two rules a material tier's bonuses answer to
@@ -34,8 +34,9 @@ import type {
   RollDefinition,
   Stat,
 } from '../types/config';
-import { POINT_BUY_CURVE_NAME } from '../types/config';
+import { CREATURE_LIST, POINT_BUY_CURVE_NAME } from '../types/config';
 import type { ValidationIssue, ValidationReport } from '../types/validation';
+import { creatureTermName, creatureTermsOf } from './creatureTerms';
 import { cellKey, isWithinLayout } from './equipmentLayout';
 import { buildReferenceResolver, skillMemberName, statMemberName } from './formula/references';
 import type { FormulaScope } from './formula/scoping';
@@ -595,47 +596,53 @@ function raceIssues(config: Configuration): ValidationIssue[] {
 }
 
 /**
- * A race's creature type and size against the ruleset's own reference lists (TICKET-RACE-03)
+ * A race's creature type and size against the ruleset's own vocabularies (TICKET-RACE-05)
  *
- * The lists (`Configuration.creatureTypes` / `creatureSizes`, v4 systems/14) hold the User's own
- * words — the workbook writes `humaniod` and `guargantian` — so a race names one by **spelling**
- * rather than by id, and the check is a comparison of strings rather than a reference lookup.
+ * The lists (`Configuration.creatureTypes` / `creatureSizes`, v4 systems/14) hold rows with stable
+ * ids since TICKET-RACE-05, and a race names one **by id** — so this is a dangling-reference check
+ * like `raceIssues` above it, rather than the spelling comparison it was.
  *
  * Three rules, and each is a decision:
  *
- * - **A finding, never a refusal.** Nothing derives from a type or a size, so a race naming one the
- *   list does not carry costs the ruleset nothing at play time. `warning` rather than `information`
- *   because it is a mismatch the User would want to fix — a race sized `smal` beside a list saying
- *   `small` is a typo, not a choice.
- * - **A ruleset with no list validates nothing.** Absent means none (not "none allowed"), which is
- *   the state every ruleset written before this ticket is in, and reporting every race against an
- *   empty vocabulary would bury the report in findings nobody asked for.
- * - **An absent field on a race is silent too.** The fields are additive-optional; saying nothing
- *   about a race's kind is a complete answer.
+ * - **A finding, never a refusal.** Nothing derives from a type or a size, so a race whose id names
+ *   no row costs the ruleset nothing at play time. `warning` rather than `information` because it
+ *   is a state the User would want to fix — a race pointing at a term somebody force-deleted shows
+ *   no kind at all on its card, and only a repoint clears it.
+ * - **An absent field on a race is silent.** The fields are additive-optional; saying nothing about
+ *   a race's kind is a complete answer.
+ * - **A present one is always checked, whether or not the ruleset has a list.** This is a rule
+ *   change from TICKET-RACE-03, which carved out *a ruleset with no list validates nothing*
+ *   because a race then held a **word**: against an empty vocabulary, a word might have been a
+ *   deliberate one-off rather than a mistake, and reporting every one of them would have buried the
+ *   report. An **id** has no such reading — it can only have come from a row that once existed — so
+ *   the ambiguity the carve-out existed for is gone, and a race holding an id against a ruleset
+ *   that has lost the whole list is precisely the case worth reporting.
  *
  * @param config - The ruleset to check
- * @returns One warning per race field naming something its list does not hold
+ * @returns One warning per race field naming a term the ruleset no longer holds
  */
 function raceIdentityIssues(config: Configuration): ValidationIssue[] {
   const vocabularies = [
-    { field: 'type', subject: 'creature type', allowed: config.creatureTypes ?? [] },
-    { field: 'size', subject: 'size', allowed: config.creatureSizes ?? [] },
+    { field: 'type', subject: 'creature type', list: CREATURE_LIST.TYPES },
+    { field: 'size', subject: 'size', list: CREATURE_LIST.SIZES },
   ] as const;
 
   const issues: ValidationIssue[] = [];
 
-  for (const { field, subject, allowed } of vocabularies) {
-    if (allowed.length === 0) continue;
-    const listed = new Set(allowed);
+  for (const { field, subject, list } of vocabularies) {
+    const terms = creatureTermsOf(config, list);
 
     for (const race of config.races) {
       const named = race[field];
-      if (named === undefined || listed.has(named)) continue;
+      if (named === undefined) continue;
+
+      const resolved = creatureTermName(terms, named);
+      if (resolved !== undefined) continue;
 
       issues.push({
         severity: 'warning',
         category: 'Reference Validation',
-        message: `Race "${race.name}" has ${subject} "${named}", which the ruleset's list does not offer`,
+        message: `Race "${race.name}" references non-existent ${subject}: ${named}`,
         entityType: 'race',
         entityId: race.id,
         entityName: race.name,

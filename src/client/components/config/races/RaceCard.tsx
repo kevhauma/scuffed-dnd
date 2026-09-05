@@ -5,11 +5,12 @@
  * six-core total). Every configured stat gets a cell, at 0 when the race says nothing about it,
  * so two races read as comparable blocks rather than as two differently-shaped lists.
  *
- * **Validates: Concept 04; Requirements 8.1, 8.2, 21.1-21.5**
+ * **Validates: Concept 04; Requirements 21.4, 21.5**
  */
 
 import { Fragment, useMemo } from 'react';
-import type { Race, Stat } from '#shared/types';
+import { creatureTermName } from '#shared/engine/creatureTerms';
+import type { CreatureTerm, Race, Stat } from '#shared/types';
 import { Card } from '../../ui/Card/Card';
 import { Highlight } from '../../ui/Highlight/Highlight';
 import { Menu } from '../../ui/Menu/Menu';
@@ -20,6 +21,10 @@ interface RaceCardProps {
   race: Race;
   /** The ruleset's stats, in display order */
   availableStats: Stat[];
+  /** The ruleset's creature sizes — what `race.size`'s id is resolved against */
+  creatureSizes: readonly CreatureTerm[];
+  /** The ruleset's creature types — what `race.type`'s id is resolved against */
+  creatureTypes: readonly CreatureTerm[];
   /**
    * What the page is filtered by; blank marks nothing (TICKET-POL-05).
    *
@@ -33,6 +38,8 @@ interface RaceCardProps {
 export function RaceCard({
   race,
   availableStats,
+  creatureSizes,
+  creatureTypes,
   searchTerm = '',
   onEdit,
   onDelete,
@@ -50,10 +57,19 @@ export function RaceCard({
    * (TICKET-POL-05) — the panel searches both, and a race found by typing `construct` has to show
    * where the word was. Keyed by which field it came from, since a ruleset may legitimately spell a
    * size and a kind the same.
+   *
+   * **Resolved from ids, and a dangling one shows nothing** (TICKET-RACE-05). The race holds a
+   * `CreatureTerm.id` now, so the word is read off the vocabulary at render time — which is what
+   * makes renaming `humaniod` relabel every card holding it without a single write. An id the
+   * ruleset no longer holds resolves to `undefined` and contributes no word: a uuid on a card is
+   * worse than a blank, and the *report* is where a dangling reference is named
+   * (`engine/validator.ts`), where it can be acted on.
    */
   const identityWords: { field: string; word: string }[] = [];
-  if (race.size) identityWords.push({ field: 'size', word: race.size });
-  if (race.type) identityWords.push({ field: 'type', word: race.type });
+  const sizeName = creatureTermName(creatureSizes, race.size);
+  const typeName = creatureTermName(creatureTypes, race.type);
+  if (sizeName !== undefined) identityWords.push({ field: 'size', word: sizeName });
+  if (typeName !== undefined) identityWords.push({ field: 'type', word: typeName });
 
   const totals = useMemo(() => {
     const all = availableStats.reduce((sum, stat) => sum + (race.statValues[stat.id] ?? 0), 0);

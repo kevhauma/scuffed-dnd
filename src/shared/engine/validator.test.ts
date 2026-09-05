@@ -32,7 +32,7 @@ function createMinimalConfig(): Configuration {
     id: 'test-config',
     name: 'Test Configuration',
     version: '1.0.0',
-    schemaVersion: 10,
+    schemaVersion: 11,
     stats: [
       stat('STR', 'Strength', 'STR'),
       stat('DEX', 'Dexterity', 'DEX'),
@@ -1537,7 +1537,7 @@ describe('validateConfiguration', () => {
     });
   });
 
-  describe('creature identity against the reference lists (TICKET-RACE-03)', () => {
+  describe('creature identity against the vocabularies (TICKET-RACE-05)', () => {
     /** A ruleset holding one race, so each case says only what it is about */
     function withRace(race: Partial<Configuration['races'][number]>): Configuration {
       const config = createMinimalConfig();
@@ -1545,10 +1545,16 @@ describe('validateConfiguration', () => {
       return config;
     }
 
-    it('should say nothing when the race names a word the list offers', () => {
-      const config = withRace({ type: 'humaniod', size: 'medium' });
-      config.creatureTypes = ['humaniod', 'construct'];
-      config.creatureSizes = ['small', 'medium'];
+    it('should say nothing when the race names a term the vocabulary holds', () => {
+      const config = withRace({ type: 'type-humaniod', size: 'size-medium' });
+      config.creatureTypes = [
+        { id: 'type-humaniod', name: 'humaniod' },
+        { id: 'type-construct', name: 'construct' },
+      ];
+      config.creatureSizes = [
+        { id: 'size-small', name: 'small' },
+        { id: 'size-medium', name: 'medium' },
+      ];
 
       const report = validateConfiguration(config);
 
@@ -1556,50 +1562,65 @@ describe('validateConfiguration', () => {
       expect(report.isValid).toBe(true);
     });
 
-    it('should warn when a race names a creature type the list does not offer', () => {
-      const config = withRace({ type: 'ooze' });
-      config.creatureTypes = ['humaniod', 'construct'];
+    it('should warn when a race names a creature type the vocabulary has lost', () => {
+      const config = withRace({ type: 'type-ooze' });
+      config.creatureTypes = [{ id: 'type-humaniod', name: 'humaniod' }];
 
       const report = validateConfiguration(config);
 
       expect(report.warnings).toHaveLength(1);
-      expect(report.warnings[0].message).toContain('creature type "ooze"');
+      expect(report.warnings[0].message).toContain('non-existent creature type: type-ooze');
       expect(report.warnings[0].entityId).toBe('race-1');
       // A finding, never a refusal: nothing derives from a creature type
       expect(report.isValid).toBe(true);
     });
 
     it('should warn about a size the same way, and about both at once', () => {
-      const config = withRace({ type: 'ooze', size: 'colossal' });
-      config.creatureTypes = ['humaniod'];
-      config.creatureSizes = ['small', 'medium'];
+      const config = withRace({ type: 'type-ooze', size: 'size-colossal' });
+      config.creatureTypes = [{ id: 'type-humaniod', name: 'humaniod' }];
+      config.creatureSizes = [{ id: 'size-small', name: 'small' }];
 
-      const messages = validateConfiguration(config).warnings.map((issue) => issue.message);
+      const report = validateConfiguration(config);
+      const messages = report.warnings.map((issue) => issue.message);
 
       expect(messages).toHaveLength(2);
-      expect(messages.some((message) => message.includes('size "colossal"'))).toBe(true);
+      const namesSize = messages.some((message) =>
+        message.includes('non-existent size: size-colossal')
+      );
+      expect(namesSize).toBe(true);
     });
 
-    it('should validate nothing when the ruleset names no lists', () => {
-      // Absent means *none*, not *none allowed* — which is every ruleset written before this ticket
-      const config = withRace({ type: 'ooze', size: 'colossal' });
+    it('should warn about an id held against a ruleset that names no vocabulary at all', () => {
+      // The carve-out TICKET-RACE-03 had — *a ruleset with no list validates nothing* — is
+      // deliberately **gone**. It existed because a race then held a word, which against an empty
+      // vocabulary might have been a one-off rather than a mistake; an id can only have come from a
+      // row that once existed, so a ruleset that has lost the whole list is the case worth reporting
+      const config = withRace({ type: 'type-ooze', size: 'size-colossal' });
 
-      expect(validateConfiguration(config).warnings).toEqual([]);
+      const report = validateConfiguration(config);
+      const messages = report.warnings.map((issue) => issue.message);
+
+      expect(messages).toHaveLength(2);
+      expect(report.isValid).toBe(true);
     });
 
-    it('should validate nothing when the ruleset holds an empty list', () => {
-      const config = withRace({ type: 'ooze' });
+    it('should warn about an id held against an empty vocabulary', () => {
+      const config = withRace({ type: 'type-ooze' });
       config.creatureTypes = [];
 
-      expect(validateConfiguration(config).warnings).toEqual([]);
+      const report = validateConfiguration(config);
+
+      expect(report.warnings).toHaveLength(1);
     });
 
     it('should say nothing about a race that states no identity at all', () => {
       const config = withRace({});
-      config.creatureTypes = ['humaniod'];
-      config.creatureSizes = ['medium'];
+      config.creatureTypes = [{ id: 'type-humaniod', name: 'humaniod' }];
+      config.creatureSizes = [{ id: 'size-medium', name: 'medium' }];
 
-      expect(validateConfiguration(config).warnings).toEqual([]);
+      const report = validateConfiguration(config);
+
+      expect(report.warnings).toEqual([]);
     });
   });
 

@@ -654,26 +654,69 @@ const CREATURE_FIRST_ROW = 3;
 /**
  * The vocabularies a race's `size` and `type` are picked from
  *
- * **The User's own words**, which is why they are stored as free strings rather than as a const
- * object in code: the workbook spells one size `guargantian` and one type `humaniod`, and a
- * hard-coded set would make the app disagree with the ruleset it is running.
+ * **The User's own words**, which is why nothing here corrects a spelling: the workbook writes one
+ * size `guargantian` and one kind `humaniod`, and a hard-coded set would make the app disagree with
+ * the ruleset it is running. What changed at TICKET-RACE-05 is only that each word is a **row** with
+ * a stable id, so a race points at the row and correcting the spelling relabels every race holding
+ * it.
+ *
+ * **No `description`.** The Naming tab has two columns of words and nothing beside them, and
+ * inventing a gloss for `Ooze` is exactly what D7 forbids. `description` is optional and absent
+ * means unsaid, so the rows are `{ id, name }` and nothing is invented to fill a field.
+ *
+ * **The two lists mint ids under different prefixes**, and that is load-bearing rather than tidy:
+ * the sheet's `swarm` appears on *both* lists, and `build-sheet-import.mjs`'s `collisions()` walks
+ * every element carrying an `id` across every array — so one prefix would make the merge throw on a
+ * duplicate that is the sheet's own deliberate overlap.
  *
  * @param naming - The Naming tab, as `readSheet` returned it
- * @returns The two reference lists, in the sheet's own order
+ * @returns The two vocabularies, in the sheet's own order
  */
 export function buildCreatureVocabularies(naming) {
-  const read = (column) => {
-    const words = [];
+  const read = (column, prefix) => {
+    const taken = new Set();
+    const terms = [];
     for (let row = CREATURE_FIRST_ROW; ; row++) {
       const word = cellAt(naming, row, column);
       if (word === '') break;
-      words.push(word);
+      const id = mintId(prefix, word, taken);
+      terms.push({ id, name: word });
     }
-    return words;
+    return terms;
   };
-  const creatureSizes = read(CREATURE_COLUMNS.size);
-  const creatureTypes = read(CREATURE_COLUMNS.type);
+  const creatureSizes = read(CREATURE_COLUMNS.size, 'creature-size');
+  const creatureTypes = read(CREATURE_COLUMNS.type, 'creature-type');
   return { creatureSizes, creatureTypes };
+}
+
+/**
+ * The id of the vocabulary row a race's cell names
+ *
+ * **Throws rather than guesses.** A race whose cell is a word the Naming tab does not list is either
+ * a typo in the workbook or a column that moved, and both are things to look at — where minting an
+ * orphan id, or silently dropping the field, would produce a corpus that imports clean and shows no
+ * kind on that race's card. `sheetImport.test.ts`'s whole-corpus referential report would catch the
+ * orphan afterwards; failing here names the race.
+ *
+ * Trimmed on both sides before matching: the race tab's `aasimar ` proves that cells in this
+ * workbook carry trailing spaces, and the vocabulary lists are read from a different tab.
+ *
+ * @param terms - One vocabulary, as {@link buildCreatureVocabularies} returned it
+ * @param cell - What the race tab's row holds
+ * @param subject - Which axis, for the message
+ * @param raceName - Whose row it is, for the message
+ * @returns The term's id, or `undefined` when the cell is blank
+ */
+function creatureTermId(terms, cell, subject, raceName) {
+  const word = cell.trim();
+  if (word === '') return undefined;
+
+  const found = terms.find((term) => term.name.trim() === word);
+  if (!found) {
+    throw new Error(`race '${raceName}' names a ${subject} '${word}' the Naming tab does not list`);
+  }
+
+  return found.id;
 }
 
 /**
@@ -682,10 +725,15 @@ export function buildCreatureVocabularies(naming) {
  * The tab is **transposed**: one column per race, one row per field. Rows 18–26 repeat the stat
  * block (the mother/father lookup copies) and are not read twice.
  *
+ * Its `type` and `size` are resolved to {@link CreatureTerm} **ids** since TICKET-RACE-05, against
+ * the vocabularies read off the Naming tab — which is why this takes them as a parameter and why
+ * they are built first.
+ *
  * @param rows - The race tab, as `readSheet` returned it
+ * @param vocabularies - What {@link buildCreatureVocabularies} returned
  * @returns The `races` array, in the sheet's own order
  */
-export function buildRaces(rows) {
+export function buildRaces(rows, vocabularies) {
   const statIds = [];
   for (let row = RACE_ROWS.firstStat; row <= RACE_ROWS.lastStat; row++) {
     const spelling = cellAt(rows, row, 1);
@@ -706,13 +754,15 @@ export function buildRaces(rows) {
     }
     const total = numberAt(rows, RACE_ROWS.total, column);
     const id = mintId('race', name.trim(), taken);
+    const typeCell = cellAt(rows, RACE_ROWS.type, column);
+    const sizeCell = cellAt(rows, RACE_ROWS.size, column);
     races.push({
       id,
       name,
       description: `Race scaling column ${columnName(column)}. Six-core total ${total}.`,
       statValues,
-      type: cellAt(rows, RACE_ROWS.type, column),
-      size: cellAt(rows, RACE_ROWS.size, column),
+      type: creatureTermId(vocabularies.creatureTypes, typeCell, 'creature type', name),
+      size: creatureTermId(vocabularies.creatureSizes, sizeCell, 'size', name),
       challengeRate: numberAt(rows, RACE_ROWS.challengeRate, column),
     });
   }
@@ -1571,12 +1621,21 @@ function writeRulesetFragments(sources, currencyTiers) {
   const statsLine = writeFragment('stats.json', statsFragment);
   written.push(statsLine);
 
-  const races = buildRaces(raceTab);
-  const { creatureSizes, creatureTypes } = buildCreatureVocabularies(naming);
+  // The vocabularies are built first because a race's `type` and `size` are resolved against them
+  // into ids (TICKET-RACE-05) — the words are no longer copied onto the race
+  const vocabularies = buildCreatureVocabularies(naming);
+  const { creatureSizes, creatureTypes } = vocabularies;
+  const races = buildRaces(raceTab, vocabularies);
   const racesFragment = fragment({
     feature: 'races',
     title: 'Races',
-    tickets: ['TICKET-RACE-01', 'TICKET-RACE-02', 'TICKET-RACE-03', 'TICKET-RACE-04'],
+    tickets: [
+      'TICKET-RACE-01',
+      'TICKET-RACE-02',
+      'TICKET-RACE-03',
+      'TICKET-RACE-04',
+      'TICKET-RACE-05',
+    ],
     concept: '04 · Races',
     ranges: [
       'Background Referenes Race scali!B3:AA17',
@@ -1588,8 +1647,9 @@ function writeRulesetFragments(sources, currencyTiers) {
       `${races.length} races, in the sheet's own order and spelling — 'aasimar ' keeps its trailing space and the tab keeps its own name's typo ('Referenes'). The old corpus had ten; fifteen are new.`,
       'The tab is **transposed**: one column per race, one row per field. Rows 18–26 repeat the stat block — presumably the mother/father lookup copies — and are read once, not twice.',
       "Each race carries three identity fields the old sheet never gave one: `type` (row 15), `size` (row 16) and `challengeRate` (row 17). Challenge rate is **0 for every playable race** — a creature-facing number waiting for a bestiary — and is recorded because the sheet has it (D1), read by nothing. The tab writes the label twice, 'Chalenge rate' at row 14 and 'challenge rate' at row 17; both are zero and the second is the one read.",
-      `\`type\` and \`size\` are the User's own words, picked from the two reference lists this fragment also carries — ${creatureSizes.length} sizes (Naming BD3:BD9) and ${creatureTypes.length} kinds (BG3:BG19), in the sheet's spellings, so 'humaniod', 'Ooze' and 'guargantian' stand as written. A race naming a word the lists do not hold is a validation **finding**, never a refusal, and a ruleset that names no vocabularies at all validates nothing.`,
-      `Two of the workbook's ${creatureTypes.length} kinds are in use by a playable race and the rest wait for a bestiary; the size list's 'swarm' is a kind on the type list as well, which is the sheet's own overlap rather than a merge error.`,
+      `\`type\` and \`size\` hold a **\`CreatureTerm\` id** since TICKET-RACE-05, resolved against the two vocabularies this fragment also carries — ${creatureSizes.length} sizes (Naming BD3:BD9) and ${creatureTypes.length} kinds (BG3:BG19). Each is a \`{ id, name }\` row in the sheet's own order and spelling, so 'humaniod', 'Ooze' and 'guargantian' stand as written and correcting one is now a rename rather than a re-typing of every race. **No \`description\`**: the Naming tab has the words and nothing beside them, and inventing a gloss is what D7 forbids.`,
+      `A race whose cell names a word the Naming tab does not list is a **build failure** naming the race, not a silently dropped field — cells are trimmed first, since the race tab's 'aasimar ' proves this workbook carries trailing spaces. A race holding an id no row carries is a validation **finding**, never a refusal.`,
+      `Two of the workbook's ${creatureTypes.length} kinds are in use by a playable race and the rest wait for a bestiary; the size list's 'swarm' is a kind on the type list as well, which is the sheet's own overlap rather than a merge error — and is why the two lists mint ids under different prefixes ('creature-size-swarm' and 'creature-type-swarm'), since the merge's collision check walks every id across every array.`,
       "Row 13 is the unlabelled **six-core total**, which re-confirms Concept 01's counts-toward-total rule: Ducklets 8+9+8+8+12+14 = 59, with Health, Mana and Speed excluded. It is carried in each race's description rather than stored, because it is derived.",
       "How many races a character has is **ruleset data**, not a constant in the engine: `const.race_count` in constants.json, defaulting to 2 — the sheet's answer and the app's default, not a rule (overview, ticket-review rulings). A pure-blood is the same race in both slots, which is how `Setup` A7:B9 writes the sample character.",
       'Stat blocks are absolute values keyed by stat id (TICKET-RACE-01), so this fragment needs stats.json loaded alongside it.',

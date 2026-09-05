@@ -33,7 +33,7 @@ const RULES = {
   id: 'config-1',
   name: 'Test',
   version: '1.0',
-  schemaVersion: 10,
+  schemaVersion: 11,
   stats: [
     {
       id: 'stat-wis',

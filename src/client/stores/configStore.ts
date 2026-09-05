@@ -11,6 +11,7 @@
  */
 
 import { create } from 'zustand';
+import { creatureTermsOf } from '#shared/engine/creatureTerms';
 import type { RegenerationReport } from '#shared/engine/curveGenerator';
 import {
   clearCurveOverride as clearCurveOverrideCell,
@@ -39,6 +40,8 @@ import type {
   Archetype,
   Configuration,
   Constant,
+  CreatureList,
+  CreatureTerm,
   CurrencyTier,
   Curve,
   CurveColumn,
@@ -57,6 +60,7 @@ import type {
   Spell,
   Stat,
 } from '#shared/types/config';
+import { CREATURE_LIST } from '#shared/types/config';
 import { ApiError } from '../services/api';
 import {
   cancelPendingSaves,
@@ -300,11 +304,36 @@ interface ConfigState {
   updateRace: (id: string, updates: Partial<Race>) => void;
   deleteRace: (id: string, options?: DeleteOptions) => EntityReference[];
 
-  // The creature reference lists a race's identity is picked from (v4 systems/14, TICKET-RACE-03)
-  /** Replace the sizes a race may be; an empty list clears the key rather than storing `[]` */
-  setCreatureSizes: (sizes: string[]) => void;
-  /** Replace the creature types a race may be; empty clears the key, as sizes do */
-  setCreatureTypes: (types: string[]) => void;
+  /**
+   * The creature vocabularies a race's identity is picked from (v4 systems/14, TICKET-RACE-05)
+   *
+   * **Four actions taking the list as a parameter, not eight named after one list each.** The two
+   * vocabularies are the same shape edited by the same table, and the list key is a value
+   * ({@link CREATURE_LIST}, whose members *are* the `Configuration` field names), so a store that
+   * grew `addCreatureType` beside `addCreatureSize` would be routing by name what it can route by
+   * value — and would be four more places for one of the pair to fall behind the other.
+   *
+   * These replace TICKET-RACE-03's `setCreatureSizes` / `setCreatureTypes`, which took the whole
+   * list every time because a word had no identity to address. A row has one.
+   */
+  addCreatureTerm: (list: CreatureList, term: CreatureTerm) => void;
+  /** Patch a term; an explicit `undefined` **clears** its description rather than emptying it */
+  updateCreatureTerm: (list: CreatureList, id: string, updates: Partial<CreatureTerm>) => void;
+  /** Guarded like every other delete — a race holding the term refuses it, naming the race */
+  deleteCreatureTerm: (
+    list: CreatureList,
+    id: string,
+    options?: DeleteOptions
+  ) => EntityReference[];
+  /**
+   * Put one vocabulary in the given order — `reorderStats`' contract, one entity over
+   *
+   * Ids not in the list keep their relative order at the end; unknown ids are ignored. There is no
+   * `order` field to renumber, because array order *is* the order here (see {@link CreatureTerm});
+   * what makes this a write rather than a view preference is that a size list is an axis —
+   * `tiny → gargantuan` — and the race form's pickers read the ruleset's sequence.
+   */
+  reorderCreatureTerms: (list: CreatureList, orderedIds: string[]) => void;
 
   // Archetypes CRUD (Concept 03, TICKET-ARC-01)
   addArchetype: (archetype: Archetype) => void;
@@ -426,14 +455,75 @@ function mergeClearingAbsent<T extends object>(entity: T, updates: Partial<T>): 
  *
  * The data model's rule for an optional collection is *absent means none and stays absent* — a
  * ruleset that names no creature sizes must round-trip without growing a `"creatureSizes": []`.
- * Emptying the list in the panel is therefore the same act as never having had one, and this is
- * where the two are made identical rather than at each caller.
+ * Deleting the last row is therefore the same act as never having had one, and this is where the
+ * two are made identical rather than at each caller.
+ *
+ * Generic since TICKET-RACE-05 turned the lists it was written for from `string[]` into rows: the
+ * rule is about a list being empty and has never been about what is in it.
  *
  * @param values - What the editor now holds
  * @returns The list, or `undefined` when it holds nothing — which {@link mergeClearingAbsent} deletes
  */
-function emptyToAbsent(values: string[]): string[] | undefined {
+function emptyToAbsent<T>(values: T[]): T[] | undefined {
   return values.length === 0 ? undefined : values;
+}
+
+/**
+ * Which delete kind guards each creature vocabulary (TICKET-RACE-05)
+ *
+ * A `Record` keyed by the list rather than a conditional, so a third vocabulary is a compile error
+ * here rather than a delete that silently walks the wrong references. The two kinds are separate
+ * because the fields that point at them are: a race's `type` cannot block a size's delete.
+ */
+const CREATURE_DELETE_KIND: Record<CreatureList, ReferenceTargetKind> = {
+  [CREATURE_LIST.TYPES]: REFERENCE_TARGET_KIND.CREATURE_TYPE,
+  [CREATURE_LIST.SIZES]: REFERENCE_TARGET_KIND.CREATURE_SIZE,
+};
+
+/**
+ * One vocabulary as the store reads it — a mutable copy of what `creatureTermsOf` answers
+ *
+ * **Absent-means-none is answered once, in the Kernel**, and this defers to it: the data-model rule
+ * is that a vocabulary is read through `creatureTermsOf` and never through a `?? []` at a call
+ * site, and a second module spelling that default is a second place for it to drift. What this adds
+ * is only the copy the four write actions need to patch — the spread belongs here rather than at
+ * each of them (TICKET-RACE-05 review, which found this answering the rule a second time).
+ *
+ * @param config - The ruleset being edited
+ * @param list - Which vocabulary
+ * @returns Its rows as a fresh array, empty when the ruleset names none
+ */
+function creatureTermsIn(config: Configuration, list: CreatureList): CreatureTerm[] {
+  const stored = creatureTermsOf(config, list);
+  return [...stored];
+}
+
+/**
+ * A configuration with one vocabulary replaced, empty spelled as absent
+ *
+ * @param config - The ruleset being edited
+ * @param list - Which vocabulary
+ * @param terms - What it should now hold
+ * @returns The patched configuration, with the key removed when nothing is left
+ */
+function withCreatureTerms(
+  config: Configuration,
+  list: CreatureList,
+  terms: CreatureTerm[]
+): Configuration {
+  const patched: Configuration = { ...config };
+  const stored = emptyToAbsent(terms);
+
+  // Written out rather than routed through `mergeClearingAbsent`, which takes a `Partial` object
+  // literal: a computed key whose name is a *union* of two literals types as an index signature,
+  // which `Partial<Configuration>` does not accept. The rule it applies is the same one.
+  if (stored === undefined) {
+    delete patched[list];
+  } else {
+    patched[list] = stored;
+  }
+
+  return patched;
 }
 
 /**
@@ -1417,29 +1507,66 @@ export const useConfigStore = create<ConfigState>((set, get) => ({
       races: config.races.filter((race) => race.id !== id),
     })),
 
-  // The creature reference lists (v4 systems/14, TICKET-RACE-03)
-  setCreatureSizes: (sizes: string[]) => {
+  // The creature vocabularies (v4 systems/14, TICKET-RACE-05)
+  addCreatureTerm: (list: CreatureList, term: CreatureTerm) => {
     const { config } = get();
     if (!config) return;
 
-    // Absent means none and stays absent — the `constants`/`curves` treatment — so emptying the
-    // list in the panel gives back the ruleset that never had one rather than one carrying `[]`
-    const stored = emptyToAbsent(sizes);
-    const patched = mergeClearingAbsent(config, { creatureSizes: stored });
+    // A term arrives from the editor with an unstated description explicitly `undefined` — which is
+    // how `updateCreatureTerm` is told to *clear* one. On the way in there is nothing to clear, so
+    // the empty key is dropped rather than stored: `addRace`'s and `addInlay`'s rule.
+    const seeded = mergeClearingAbsent(term, {});
+    const standing = creatureTermsIn(config, list);
 
-    const updated = autoSave(patched);
-    set({ config: updated });
+    const patched = withCreatureTerms(config, list, [...standing, seeded]);
+    set({ config: autoSave(patched) });
   },
 
-  setCreatureTypes: (types: string[]) => {
+  updateCreatureTerm: (list: CreatureList, id: string, updates: Partial<CreatureTerm>) => {
     const { config } = get();
     if (!config) return;
 
-    const stored = emptyToAbsent(types);
-    const patched = mergeClearingAbsent(config, { creatureTypes: stored });
+    // `mergeClearingAbsent` rather than a spread, `updateRace`'s reason: clearing the description in
+    // the editor arrives as `description: undefined`, and a spread would leave the key present and
+    // empty. **Renaming writes nothing else** — a race points at the id, so every race holding this
+    // term relabels on the next render with no write of its own, which is the whole reason the rows
+    // have ids.
+    const standing = creatureTermsIn(config, list);
+    const renamed = standing.map((term) =>
+      term.id === id ? mergeClearingAbsent(term, updates) : term
+    );
 
-    const updated = autoSave(patched);
-    set({ config: updated });
+    const patched = withCreatureTerms(config, list, renamed);
+    set({ config: autoSave(patched) });
+  },
+
+  deleteCreatureTerm: (list: CreatureList, id: string, options?: DeleteOptions) =>
+    guardedDelete(set, get, CREATURE_DELETE_KIND[list], id, options, (config) => {
+      const remaining = creatureTermsIn(config, list).filter((term) => term.id !== id);
+
+      // Deleting the last row gives back the ruleset that never named a vocabulary, rather than one
+      // carrying `[]` — the same act, so the same document (TICKET-RACE-03's rule, kept)
+      return withCreatureTerms(config, list, remaining);
+    }),
+
+  reorderCreatureTerms: (list: CreatureList, orderedIds: string[]) => {
+    const { config } = get();
+    if (!config) return;
+
+    const standing = creatureTermsIn(config, list);
+    const byId = new Map(standing.map((term) => [term.id, term]));
+    const named = orderedIds
+      .map((id) => byId.get(id))
+      .filter((term): term is CreatureTerm => term !== undefined);
+    // Anything the caller left out keeps its relative position, at the end — `reorderStats`'
+    // contract, so a partial list reorders what it names rather than dropping the rest
+    const namedIds = new Set(named.map((term) => term.id));
+    const rest = standing.filter((term) => !namedIds.has(term.id));
+
+    // Through `autoSave` like every other write: a reorder is a persisted change, not a view
+    // preference — the race form's pickers read this sequence
+    const patched = withCreatureTerms(config, list, [...named, ...rest]);
+    set({ config: autoSave(patched) });
   },
 
   // Archetypes CRUD (Concept 03, TICKET-ARC-01)

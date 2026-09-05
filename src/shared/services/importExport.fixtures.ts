@@ -19,7 +19,7 @@ export function makeValidConfiguration(): Configuration {
     id: 'test-config',
     name: 'Test Config',
     version: '1.0.0',
-    schemaVersion: 10,
+    schemaVersion: 11,
     stats: [
       {
         id: 'STR',

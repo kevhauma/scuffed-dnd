@@ -4,7 +4,7 @@
  * The stat block on the wire, and the creature identity fields beside it. Split out of
  * `importExport.test.ts` by TICKET-SPL-01; see that file's header for the split's rule.
  *
- * **Validates: Requirements 1.4, 1.5, 1.6; TICKET-RACE-01, TICKET-RACE-03**
+ * **Validates: Requirements 1.4, 1.5, 1.6; TICKET-RACE-01, TICKET-RACE-05**
  */
 
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -91,13 +91,13 @@ describe('Import/Export — races', () => {
     });
   });
 
-  describe('creature identity and the reference lists (TICKET-RACE-03)', () => {
+  describe('creature identity and the vocabularies (TICKET-RACE-05)', () => {
     const roundTrip = (config: Configuration): Configuration =>
       importConfiguration(serializeConfiguration(config));
 
-    it('should round-trip a v3-shape ruleset unchanged, so the fields cost nothing to not have', () => {
-      // Additive-optional throughout: no `type`, no `size`, no `challengeRate`, neither list — and
-      // nothing grows one on the way through. This is why the ticket needs no version bump.
+    it('should round-trip a ruleset that says nothing about creatures, so the fields cost nothing to not have', () => {
+      // Additive-optional throughout: no `type`, no `size`, no `challengeRate`, neither vocabulary
+      // — and nothing grows one on the way through
       const withRaces: Configuration = {
         ...validConfig,
         races: [{ id: 'dwarf', name: 'Dwarf', description: 'Stout', statValues: { 'id-str': 14 } }],
@@ -111,20 +111,27 @@ describe('Import/Export — races', () => {
       expect('creatureTypes' in imported).toBe(false);
     });
 
-    it('should round-trip the identity fields and both lists', () => {
+    it('should round-trip the identity fields and both vocabularies', () => {
       const withIdentity: Configuration = {
         ...validConfig,
         // The workbook's own spellings, kept: the sheet wins (overview D1)
-        creatureSizes: ['tiny', 'small', 'medium', 'guargantian'],
-        creatureTypes: ['humaniod', 'construct', 'Ooze'],
+        creatureSizes: [
+          { id: 'creature-size-tiny', name: 'tiny' },
+          { id: 'creature-size-small', name: 'small' },
+          { id: 'creature-size-guargantian', name: 'guargantian' },
+        ],
+        creatureTypes: [
+          { id: 'creature-type-humaniod', name: 'humaniod', description: 'People-shaped' },
+          { id: 'creature-type-ooze', name: 'Ooze' },
+        ],
         races: [
           {
             id: 'dwarf',
             name: 'Dwarf',
             description: 'Stout',
             statValues: { 'id-str': 14 },
-            type: 'humaniod',
-            size: 'small',
+            type: 'creature-type-humaniod',
+            size: 'creature-size-small',
             challengeRate: 0,
           },
         ],
@@ -135,6 +142,23 @@ describe('Import/Export — races', () => {
       expect(imported.races).toEqual(withIdentity.races);
       expect(imported.creatureSizes).toEqual(withIdentity.creatureSizes);
       expect(imported.creatureTypes).toEqual(withIdentity.creatureTypes);
+    });
+
+    it('should keep the vocabulary in the order the ruleset holds it', () => {
+      // Array order **is** display order, and a size list is an axis — a round trip that sorted
+      // would undo the User's own arrangement
+      const outOfAlphabeticalOrder: Configuration = {
+        ...validConfig,
+        creatureSizes: [
+          { id: 'creature-size-tiny', name: 'tiny' },
+          { id: 'creature-size-huge', name: 'huge' },
+          { id: 'creature-size-medium', name: 'medium' },
+        ],
+      };
+
+      const names = roundTrip(outOfAlphabeticalOrder).creatureSizes?.map((term) => term.name);
+
+      expect(names).toEqual(['tiny', 'huge', 'medium']);
     });
 
     it('should keep a challenge rate of 0, which is what every playable race has', () => {
@@ -157,31 +181,67 @@ describe('Import/Export — races', () => {
       const result = validateConfigurationShape(config);
 
       expect(result.isValid).toBe(false);
-      expect(result.errors).toContain('races[0].type must be a string when present');
+      expect(result.errors).toContain('races[0].type must be a creature type id when present');
     });
 
-    it('should refuse a reference list that is not a list of words', () => {
+    it('should refuse a vocabulary that is not a list of rows', () => {
       const notAList = validateConfigurationShape({ ...validConfig, creatureSizes: 'medium' });
-      const notWords = validateConfigurationShape({ ...validConfig, creatureTypes: [1, 2] });
+      const rowWithNoId = validateConfigurationShape({
+        ...validConfig,
+        creatureTypes: [{ name: 'humaniod' }],
+      });
 
-      expect(notAList.errors).toContain(
-        "Field 'creatureSizes' must be an array of creature sizes when present"
-      );
-      expect(notWords.errors).toContain(
-        "Field 'creatureTypes' must be an array of creature types when present"
-      );
+      expect(notAList.errors).toContain("Field 'creatureSizes' must be an array when present");
+      expect(rowWithNoId.errors).toContain('creatureTypes[0].id must be a non-empty string');
     });
 
-    it('should accept a race naming a word neither list offers — that is the validator’s finding', () => {
-      // The shape gate checks kinds; whether the word is in the ruleset's vocabulary is
-      // `engine/validator.ts`'s warning, because a mismatch still renders and still plays
+    it('should refuse the retired word list, naming what replaced it', () => {
+      // The keys survived the reshape and their contents did not, so presence cannot be the test —
+      // `RETIRED_FIELDS` carries a `retiredShape` for exactly these two (TICKET-RACE-05)
+      const oldShape = validateConfigurationShape({
+        ...validConfig,
+        creatureTypes: ['humaniod', 'construct'],
+      });
+
+      expect(oldShape.isValid).toBe(false);
+      expect(oldShape.errors).toContain(
+        "Field 'creatureTypes' carries a shape this build no longer reads — creature types are rows now: each is { id, name, description? }, and a race's 'type' holds the id (TICKET-RACE-05)"
+      );
+      // …and *only* that, rather than one "must be an object" per word underneath the sentence
+      // that already said where the words went
+      const aboutTheWords = oldShape.errors.filter((error) => error.startsWith('creatureTypes['));
+      expect(aboutTheWords).toEqual([]);
+    });
+
+    it('should accept the current shape rather than refusing every valid file', () => {
+      // The other half of the shape-aware retirement, and the one that would have been broken by a
+      // presence-only entry: the key is *current*, so a row list has to pass
+      const current = validateConfigurationShape({
+        ...validConfig,
+        creatureTypes: [{ id: 'creature-type-fey', name: 'fey' }],
+      });
+
+      expect(current).toEqual({ isValid: true, errors: [] });
+    });
+
+    it('should accept an empty vocabulary, which is neither shape', () => {
+      const empty = validateConfigurationShape({ ...validConfig, creatureSizes: [] });
+
+      expect(empty).toEqual({ isValid: true, errors: [] });
+    });
+
+    it('should accept a race naming an id no row carries — that is the validator’s finding', () => {
+      // The shape gate checks kinds; whether the id resolves is `engine/validator.ts`'s warning,
+      // because a dangling reference still renders and still plays
       const config: Configuration = {
         ...validConfig,
-        creatureTypes: ['humaniod'],
-        races: [{ id: 'x', name: 'X', description: '', statValues: {}, type: 'fey' }],
+        creatureTypes: [{ id: 'creature-type-humaniod', name: 'humaniod' }],
+        races: [{ id: 'x', name: 'X', description: '', statValues: {}, type: 'creature-type-fey' }],
       };
 
-      expect(validateConfigurationShape(config).isValid).toBe(true);
+      const result = validateConfigurationShape(config);
+
+      expect(result.isValid).toBe(true);
     });
   });
 });

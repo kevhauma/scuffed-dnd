@@ -18,9 +18,9 @@
  *
  * TICKET-MAT-04 sets it; TICKET-ITEM-03 and TICKET-RACE-05 copy it. Eight rules.
  *
- * **Five modules import these strings; three follow the whole idiom.** `MaterialLevelTable`,
- * `InlayTierTable` and — since TICKET-ITEM-03 — `ItemTable` do. `CurveGrid` and `FormulaPreview`
- * predate it and take the class strings only
+ * **Six modules import these strings; four follow the whole idiom.** `MaterialLevelTable`,
+ * `InlayTierTable`, `ItemTable` (TICKET-ITEM-03) and `CreatureTermTable` (TICKET-RACE-05) do.
+ * `CurveGrid` and `FormulaPreview` predate it and take the class strings only
  * — `CurveGrid` has no `<caption>` at all, and `FormulaPreview`'s caption is deliberately *visible*
  * and keeps its own tighter cell padding. Neither is a counter-example to rule 3; they are simply
  * not in the scheme, and bringing them in was out of MAT-04's scope.
@@ -34,8 +34,24 @@
  *    `<thead>` of `<th scope="col">` → `<tbody>`, one `<tr>` per row, the identifying cell as
  *    `<th scope="row">`, and the actions cell last and right-aligned holding a `ui/Menu` named for
  *    that row.
+ *
+ *    **One stated extension, from TICKET-RACE-05: the actions cell may carry loose ↑ ↓ ghost
+ *    buttons *before* the menu.** `CreatureTermTable` does, because a creature vocabulary's order is
+ *    an axis the User arranges — `tiny → gargantuan`, and the race form's pickers read that
+ *    sequence — so reordering is a first-class action on the row rather than an occasional one. It
+ *    stays outside the ⋮ for `StatCard`'s reason (TICKET-UI-02): a menu closes on each activation,
+ *    so moving a row three places would be three open-and-pick cycles, and the arrows are the
+ *    keyboard half of a drag handle. The rule is unchanged for a table whose rows have **no**
+ *    meaningful order — a material's rungs are sorted by their own number, and arrows there would
+ *    offer a move that means nothing.
  * 4. **An absent fact is an empty cell** — never a `0`, never a dash. A zero the User entered is a
  *    value and still reads as one.
+ *
+ *    **TICKET-RACE-05 is the first table to decline that carve-out on purpose**: a creature term
+ *    with no description gets an **empty** cell, because a term nobody described is a complete row
+ *    rather than unfinished work — the sheet's whole vocabulary has no descriptions, and there is
+ *    nothing for the User to act on. The carve-out's own test is what settles it, which is why the
+ *    test is written down rather than the answer.
  *
  *    **One stated carve-out, from TICKET-ITEM-03: an unset equipment slot reads `Unassigned`.** It
  *    is not an absent fact, it is *unfinished work* — all 830 imported templates are in that state,
@@ -60,8 +76,9 @@
  *    **This is a compromise, not a preference, and it binds only where a row has no identity of its
  *    own.** A `MaterialLevel` and an `InlayTier` are rungs inside their family's array; an `Item`
  *    has an `id`, which is also what its edit and delete handlers address, so `ItemTable` keys on
- *    `item.id` and gets the stable identity the rule was settling for the absence of. Reach for the
- *    stored index only when there is genuinely nothing better.
+ *    `item.id` and gets the stable identity the rule was settling for the absence of, and
+ *    `CreatureTermTable` does the same on `term.id` — giving those rows an identity is the whole of
+ *    what TICKET-RACE-05 is. Reach for the stored index only when there is genuinely nothing better.
  * 8. **Zero rows is the card's sentence, not the table's.** A header row over nothing is worse than
  *    a line of prose, so the card renders "No levels defined yet." *instead of* the table rather
  *    than the table rendering an empty state. `ConfigEmptyState` is the page-level answer and is

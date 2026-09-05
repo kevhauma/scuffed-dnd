@@ -5,22 +5,39 @@
  * (Concept 04, TICKET-RACE-01). The ruleset's stats decide what a block contains, so a race
  * cannot be edited before there are stats to be made of.
  *
- * The header also carries the ruleset's two **creature reference lists** (v4 systems/14,
- * TICKET-RACE-03) — the sizes and the creature types a race's identity is picked from. They live
- * here rather than on a section of their own because they exist for the pickers three fields below
- * them; a route whose only content is two word lists is a page nobody would visit.
+ * The header also carries the ruleset's two **creature vocabularies** (v4 systems/14,
+ * TICKET-RACE-05) — the sizes and the kinds a race's identity is picked from. They live here rather
+ * than on a section of their own because they exist for the pickers three fields below them; a route
+ * whose only content is two small tables is a page nobody would visit.
  *
- * **Validates: Concept 04; Requirements 8.1, 8.2, 8.5, 21.1-21.5**
+ * **They are tables since TICKET-RACE-05**, where they were chips with an `×` each. Each is
+ * `CreatureTermTable` — one component drawing both, because both lists hold the same
+ * `{ id, name, description? }` row — and each has its own dialog, driven by its own
+ * `useCreatureTerms`.
+ *
+ * **One guarded delete for the whole page.** `useRaceManager` owns it and lends its `attemptDelete`
+ * to both vocabularies, so a refused race delete and a refused term delete arrive in the shell's one
+ * `blocked` slot rather than in three dialogs that would have to take turns.
+ *
+ * **Validates: Concept 04; Requirements 8.1, 21.4, 21.5**
  */
 
+import { CREATURE_LIST } from '#shared/types';
 import { Button } from '../../ui/Button/Button';
+import { Text } from '../../ui/Text/Text';
 import { ConfigEmptyState } from '../shared/ConfigEmptyState';
 import { ConfigPanelShell, NoConfigurationNotice } from '../shared/ConfigPanelShell';
 import { noMatchesMessage } from '../shared/searchEmptyMessage';
+import { CreatureTermFormDialog } from './CreatureTermFormDialog';
+import { CreatureTermTable } from './CreatureTermTable';
 import { RaceCard } from './RaceCard';
 import { RaceFormDialog } from './RaceFormDialog';
-import { ReferenceListEditor } from './ReferenceListEditor';
+import { useCreatureTerms } from './useCreatureTerms';
 import { useRaceManager } from './useRaceManager';
+
+/** What one row of each vocabulary is called, singular — the dialog titles and delete labels */
+const TYPE_SUBJECT = 'Creature Type';
+const SIZE_SUBJECT = 'Creature Size';
 
 export function RacesConfigPanel() {
   const {
@@ -31,8 +48,7 @@ export function RacesConfigPanel() {
     availableStats,
     creatureSizes,
     creatureTypes,
-    setCreatureSizes,
-    setCreatureTypes,
+    attemptDelete,
     isDialogOpen,
     closeDialog,
     editingRaceId,
@@ -44,6 +60,9 @@ export function RacesConfigPanel() {
     blocked,
     dismissBlocked,
   } = useRaceManager();
+
+  const types = useCreatureTerms(CREATURE_LIST.TYPES, TYPE_SUBJECT, attemptDelete);
+  const sizes = useCreatureTerms(CREATURE_LIST.SIZES, SIZE_SUBJECT, attemptDelete);
 
   if (!config) {
     return <NoConfigurationNotice />;
@@ -66,22 +85,66 @@ export function RacesConfigPanel() {
       search={currentRaces.length > 0 ? search : undefined}
       headerExtra={
         <div className="mt-6 grid grid-cols-1 gap-6 border-t border-stone-200 pt-6 lg:grid-cols-2">
-          <ReferenceListEditor
-            title="Creature Types"
-            description="The kinds a race may be. Their spelling is yours."
-            placeholder="humaniod"
-            idPrefix="creature-type"
-            values={creatureTypes}
-            onChange={setCreatureTypes}
-          />
-          <ReferenceListEditor
-            title="Creature Sizes"
-            description="The sizes a race may be, smallest first."
-            placeholder="medium"
-            idPrefix="creature-size"
-            values={creatureSizes}
-            onChange={setCreatureSizes}
-          />
+          <section className="space-y-2">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <Text variant="h5" as="h3">
+                  Creature Types
+                </Text>
+                <Text variant="body-small-secondary" as="p">
+                  The kinds a race may be. Their spelling is yours, and renaming one relabels every
+                  race that holds it.
+                </Text>
+              </div>
+              <Button variant="secondary" onClick={types.handleAdd} className="shrink-0">
+                Add Type
+              </Button>
+            </div>
+            {/* Zero rows is the caller's sentence, never a header row over nothing — idiom rule 8 */}
+            {types.terms.length === 0 ? (
+              <Text variant="body-small-secondary" as="p">
+                No creature types defined yet.
+              </Text>
+            ) : (
+              <CreatureTermTable
+                subject="Creature types"
+                terms={types.terms}
+                onEdit={types.handleEdit}
+                onDelete={types.handleDelete}
+                onMove={types.handleMove}
+              />
+            )}
+          </section>
+
+          <section className="space-y-2">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <Text variant="h5" as="h3">
+                  Creature Sizes
+                </Text>
+                <Text variant="body-small-secondary" as="p">
+                  The sizes a race may be, smallest first — the order here is the order the race
+                  form offers them in.
+                </Text>
+              </div>
+              <Button variant="secondary" onClick={sizes.handleAdd} className="shrink-0">
+                Add Size
+              </Button>
+            </div>
+            {sizes.terms.length === 0 ? (
+              <Text variant="body-small-secondary" as="p">
+                No creature sizes defined yet.
+              </Text>
+            ) : (
+              <CreatureTermTable
+                subject="Creature sizes"
+                terms={sizes.terms}
+                onEdit={sizes.handleEdit}
+                onDelete={sizes.handleDelete}
+                onMove={sizes.handleMove}
+              />
+            )}
+          </section>
         </div>
       }
       blocked={blocked}
@@ -102,6 +165,8 @@ export function RacesConfigPanel() {
               key={race.id}
               race={race}
               availableStats={availableStats}
+              creatureSizes={creatureSizes}
+              creatureTypes={creatureTypes}
               searchTerm={search.term}
               onEdit={handleEdit}
               onDelete={handleDelete}
@@ -119,6 +184,24 @@ export function RacesConfigPanel() {
         creatureTypes={creatureTypes}
         onClose={closeDialog}
         onSave={handleSave}
+      />
+
+      <CreatureTermFormDialog
+        isOpen={types.isDialogOpen}
+        isEditing={types.isEditing}
+        subject={TYPE_SUBJECT}
+        form={types.form}
+        onClose={types.closeDialog}
+        onSave={types.handleSave}
+      />
+
+      <CreatureTermFormDialog
+        isOpen={sizes.isDialogOpen}
+        isEditing={sizes.isEditing}
+        subject={SIZE_SUBJECT}
+        form={sizes.form}
+        onClose={sizes.closeDialog}
+        onSave={sizes.handleSave}
       />
     </ConfigPanelShell>
   );

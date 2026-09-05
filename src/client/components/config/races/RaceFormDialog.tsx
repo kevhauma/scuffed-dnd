@@ -10,19 +10,19 @@
  * contains: a race cannot have an opinion about a stat that does not exist, and cannot decline to
  * have one about a stat that does.
  *
- * **Plus the creature identity the old sheet never gave a race** (v4 systems/04, TICKET-RACE-03):
- * type, size and challenge rate. The first two are *pickers* rather than free text boxes even
- * though the stored fields are free strings — the ruleset's reference lists are the vocabulary, and
- * a picker is what makes them worth keeping. A word the list does not offer is still shown and
- * still selected, because an imported ruleset may carry one and editing a race must not quietly
- * change its kind.
+ * **Plus the creature identity the old sheet never gave a race** (v4 systems/04, TICKET-RACE-05):
+ * type, size and challenge rate. The first two are `Combobox`es whose options come from the
+ * **ruleset** — TICKET-UI-03's provenance rule — and whose values are `CreatureTerm.id`s since
+ * TICKET-RACE-05, where they used to be the words themselves. An id the ruleset's vocabulary no
+ * longer holds is still shown and still selected, because an imported ruleset may carry one and
+ * dropping the option is how the next save silently erases the race's kind.
  *
- * **Validates: Concept 04; Requirements 8.1, 8.2, 21.1-21.5**
+ * **Validates: Concept 04; Requirements 8.1, 21.4, 21.5**
  */
 
 import { useId } from 'react';
 import { Controller, type UseFormReturn } from 'react-hook-form';
-import type { Stat } from '#shared/types';
+import type { CreatureTerm, Stat } from '#shared/types';
 import { Combobox, type ComboboxOption } from '../../ui/Combobox/Combobox';
 import { Dialog } from '../../ui/Dialog/Dialog';
 import { FormField } from '../../ui/FormField/FormField';
@@ -39,30 +39,36 @@ interface RaceFormDialogProps {
   form: UseFormReturn<RaceFormData>;
   /** The ruleset's stats, in display order — the block has exactly these rows */
   availableStats: Stat[];
-  /** The sizes the ruleset offers; empty means it has named none yet */
-  creatureSizes: string[];
-  /** The creature types the ruleset offers; empty means it has named none yet */
-  creatureTypes: string[];
+  /** The sizes the ruleset offers, in its own order; empty means it has named none yet */
+  creatureSizes: readonly CreatureTerm[];
+  /** The creature types the ruleset offers, in its own order; empty means none yet */
+  creatureTypes: readonly CreatureTerm[];
   onClose: () => void;
   onSave: () => void;
 }
 
 /**
- * A reference list as the picker's options, keeping a word the list no longer offers
+ * A vocabulary as the picker's options, keeping an id the list no longer holds
  *
- * The lists are the *vocabulary*, not a constraint — a ruleset imported from elsewhere may name a
- * creature type this one has never heard of, and `engine/validator.ts` reports that as a finding.
- * Dropping the option would turn "the ruleset disagrees with its own list" into "editing this race
- * silently changed its kind", so the stored word is offered alongside the listed ones and marked.
+ * The lists are the *vocabulary*, not a constraint — a ruleset imported from elsewhere, or one whose
+ * term somebody force-deleted, may hold an id this list has never had, and `engine/validator.ts`
+ * reports that as a finding. Dropping the option would turn "the ruleset disagrees with itself" into
+ * "editing this race silently changed its kind", so the stored id is offered alongside the real rows
+ * and marked. It is the **one** of `creatureTermName`'s three callers that wants the raw id, which
+ * is why that function has no `?? id` fallback of its own.
  *
- * @param listed - What the ruleset offers
- * @param current - What this race says, which may be none of them
+ * **The options are in the ruleset's order, not alphabetical** (TICKET-RACE-05): a size list is an
+ * axis the User arranged, and sorting it here would undo the reorder they just made.
+ *
+ * @param listed - What the ruleset offers, in its own order
+ * @param current - The id this race holds, which may name none of them
  * @returns The options, blank first
  */
-function identityOptions(listed: string[], current: string): ComboboxOption[] {
-  const offered = listed.map((word) => ({ value: word, label: word }));
+function identityOptions(listed: readonly CreatureTerm[], current: string): ComboboxOption[] {
+  const offered = listed.map((term) => ({ value: term.id, label: term.name }));
+  const isHeld = listed.some((term) => term.id === current);
   const unlisted =
-    current !== '' && !listed.includes(current)
+    current !== '' && !isHeld
       ? [{ value: current, label: `${current} (not in this ruleset's list)` }]
       : [];
 

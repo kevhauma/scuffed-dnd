@@ -33,7 +33,7 @@ export function makeSnapshot(overrides: Partial<Configuration> = {}): Configurat
     id: 'snapshot-1',
     name: 'Tuesday night, as it was',
     version: '1.0',
-    schemaVersion: 10,
+    schemaVersion: 11,
     stats: [
       {
         id: 'stat-might',

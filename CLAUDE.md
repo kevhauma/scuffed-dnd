@@ -189,15 +189,20 @@ acceptance criteria.
   `Select`. The rule is provenance, the exemptions are listed once in `Combobox`'s JSDoc, and
   `EquipmentSlotTile` is the single named exception to it.
 - **A list of near-identical rows is a real `<table>`, and its shell comes from
-  `config/shared/configTable.style.ts`** (TICKET-MAT-04; ITEM-03 and RACE-05 follow it). The module's
+  `config/shared/configTable.style.ts`** (TICKET-MAT-04; ITEM-03 and RACE-05 followed it — four
+  tables now). The module's
   docblock is the idiom and is the thing to read before writing the next one — eight rules, of which
   three bite: **columns are written out literally as JSX**, never a column-config array, because that
   is a `Table` primitive under the wrong folder and
   [D4](docs/v4.1_feedback/overview.md#d4--configuration-pages-converge-on-one-shape) forbids it; **an
   absent fact is an empty cell**, never a `0` and never a dash, while a zero the User *entered* is a
   value and still reads as one; and **rows are sorted for display but carry their stored index**,
-  which is what the edit and delete handlers address. The module names no column, which is what keeps
-  it a shell rather than a primitive.
+  which is what the edit and delete handlers address — *unless the row has an identity of its own*,
+  which since ITEM-03 and RACE-05 it usually does. The module names no column, which is what keeps
+  it a shell rather than a primitive, and each table records its readings there rather than
+  in its own folder: RACE-05 added **loose ↑ ↓ before the ⋮** as a stated extension for a list whose
+  order is an axis, and **declined** ITEM-03's `Unassigned` carve-out for a fact that is absent
+  rather than unfinished.
 - **Medieval theme tokens only** — `parchment-*`, `ink-*`, `stone-*`, `crimson`, `forest`,
   `royal`, `amber`, `font-heading`/`font-body`/`font-mono`, `shadow-parchment*`. A raw hex or a
   `bg-blue-500` is a bug.

@@ -314,10 +314,10 @@ Two families of judgement, both concrete here rather than generic.
   **repeated direct manipulation** (`↑`/`↓` reordering, which is also the keyboard half of a drag
   handle) — a menu closes on each activation, so burying either makes the accessible path worse.
 - **A list of near-identical rows is a `<Feature>Table.tsx` beside the card, drawing its shell from
-  `config/shared/configTable.style.ts`** (TICKET-MAT-04, and ITEM-03 / RACE-05 follow it). The
+  `config/shared/configTable.style.ts`** (TICKET-MAT-04, and ITEM-03 / RACE-05 followed it). The
   module's docblock is the idiom and is the thing to read before writing the next one; four of its
   eight rules are worth knowing before you get there. Note `CurveGrid` and `FormulaPreview` import
-  the shell but predate the idiom and do not follow it — five modules take the class strings, three
+  the shell but predate the idiom and do not follow it — six modules take the class strings, four
   follow the scheme. **Columns are written out literally as JSX** — never a
   column-config array, which is a `Table` primitive under the wrong folder and D4 forbids it.
   **An absent fact is an empty cell**, never a `0` and never a dash; a zero the User *entered* is a
@@ -337,6 +337,16 @@ Two families of judgement, both concrete here rather than generic.
   for a row with no identity of its own, so a table over entities keys on `entity.id`; and an unset
   *equipment slot* reads `Unassigned` rather than empty, because unfinished work is not an absent
   fact. Write the exception down where the rule is, or the next table copies a violation.
+
+  **TICKET-RACE-05 added a fourth reading and, more usefully, *declined* one.** Its actions cell
+  carries **loose ↑ ↓ before the ⋮** — a stated extension to the fixed-structure rule, for a table
+  whose order is an axis the User arranges (the race form's pickers read that sequence), and the
+  arrows stay outside the menu for `StatCard`'s reason above. And it **declined** the `Unassigned`
+  carve-out: a creature term with no description gets an empty cell, because that is a complete row
+  rather than unfinished work. The carve-out's own test — *would the User act on knowing this?* — is
+  what settles it, which is why the test is written down and not just the answer. One component
+  draws **both** vocabularies, which is not the banned column-config array either: they are the same
+  row shape about two axes, and the columns are still literal JSX.
 - **Measure before you memoize, and delete the memo the measurement does not justify.**
   TICKET-ITEM-03's item table is 830 rows × 52 columns, which is the strongest a-priori case for
   `React.memo` this codebase has had. The memo was built, made to *hit* — two `useCallback`s in

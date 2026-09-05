@@ -107,9 +107,20 @@ exactly: **bump `SUPPORTED_SCHEMA_VERSION` once for the milestone, ship no conve
 old shape meet `IncompatibleDataNotice`. It rests on the same fact — the corpus in
 [`docs/imports/`](../imports/README.md) regenerates the seed ruleset, so nothing unique is lost —
 and whichever of SPL-04 / RACE-05 lands first raises the number; the other inherits it.
+**RACE-05 landed it — `SUPPORTED_SCHEMA_VERSION` is 11**, and SPL-04 inherits it rather than raising
+its own.
 
 **`RETIRED_FIELDS` still earns its keep**: `manaCost` and the two `string[]` lists are named there,
 so a stale file says *"`manaCost` was replaced by `costs`"* rather than erroring on a shape.
+
+**And RACE-05 found the case that table could not express, so the table grew a column rather than a
+sibling.** `manaCost` is a **key** that goes away, which presence answers; `creatureTypes` and
+`creatureSizes` **keep their keys** and change what is inside them, so a presence-only entry would
+refuse every valid file. The entry now carries an optional `retiredShape` predicate — absent means
+presence is the whole test, present means only the old form is refused — and a shape refusal skips
+that collection's `ENTITY_SPECS` walk so the User gets the sentence naming the replacement rather
+than one complaint per stranded word. A second `RESHAPED_FIELDS` table was rejected as a second
+place to forget one.
 
 ### D7 — Every feature ships its sheet data, in full
 
@@ -168,8 +179,8 @@ the rename comes before everything so no ticket below is born writing the old na
 - [x] [TICKET-POL-05](./tickets/TICKET-POL-05-config-page-search.md) — A search box on every configuration page (D4, Req 21.4, 21.7) — before the three table tickets, so each table is built against a list that is already filtered rather than growing a second filter of its own. **Built and verified 2026-09-04, including the live browser pass** on the User's own 830-template corpus, and closed after a review round that found the `matchRanges` property test **vacuous** — its generator alphabet was entirely length-preserving under folding, so the source-index bug it exists to catch was unreachable from it (a combining mark is now in the alphabet, and the fix was mutation-proved). Two things the plan had not: the highlighter's home is `components/ui/Highlight/` rather than `src/shared/` (React is barred from the Kernel — the ticket's implementation note has the reasoning, and the criterion is amended), and **the debounce question is settled as *no*** with numbers on the ticket — the predicate costs 0.3 ms, the render costs 300, and the render is TICKET-ITEM-03's to fix
 - [x] [TICKET-MAT-04](./tickets/TICKET-MAT-04-level-tables.md) — Material levels and inlay tiers as tables (D4, Req 6.4–6.6, 10.4) — needs UI-02 and POL-05; the smallest of the three tables and the one that sets the column idiom the other two follow, now written down in [`config/shared/configTable.style.ts`](../../src/client/components/config/shared/configTable.style.ts) along with the two extensions it deliberately left to ITEM-03
 - [x] [TICKET-ITEM-03](./tickets/TICKET-ITEM-03-item-table.md) — The item catalog as a table, one column per skill (D4, Req 7.1–7.4) — needs UI-02, UI-03 and POL-05, and follows MAT-04's idiom; 830 templates over 48 columns is the milestone's one real scrolling problem. **Built and verified live 2026-09-05** on the User's own corpus: **277 ms** to draw all 830 × 52 in the production build against the card grid's 896 ms, so it shipped **uncapped and with no new dependency**. It paid both debts MAT-04 named (`ColumnHeader`, `drawnRowHeaders()`) and **corrected one of MAT-04's predictions**: no `ItemTable.head.tsx`, because the columns are `config.skills` rather than a developer-written list. Three things the plan had not: the shop is a *section* rather than a column, `React.memo` on the row was **built, measured at zero and removed** (with the `useCallback`s it needed), and the table found a latent `min-w-0` bug in `AppShell` that let any wide surface scroll the whole page sideways. `ItemCard` and `SkillBonusBadges` are gone
-- [ ] [TICKET-RACE-05](./tickets/TICKET-RACE-05-structured-creature-lists.md) — Creature types and sizes become rows, not words (D4, D6, Req 8.1–8.4) — needs UI-02; the third table, and the one that moves a persisted shape (`string[]` → rows), so it carries a fragment and may carry the milestone's version bump
-- [ ] [TICKET-SPL-04](./tickets/TICKET-SPL-04-spell-resource-costs.md) — A spell names what it costs (D3, D6, D7; v3 Req 41.2, 41.7) — independent of everything above; overturns v4.0's cast-time pool pick, carries a fragment, and may carry the version bump if it lands before RACE-05
+- [x] [TICKET-RACE-05](./tickets/TICKET-RACE-05-structured-creature-lists.md) — Creature types and sizes become rows, not words (D4, D6, Req 8.1, 18.5, 21.4, 21.5) — needs UI-02; the third table, and the one that moves a persisted shape (`string[]` → rows), so it carries a fragment and may carry the milestone's version bump
+- [ ] [TICKET-SPL-04](./tickets/TICKET-SPL-04-spell-resource-costs.md) — A spell names what it costs (D3, D6, D7; v3 Req 41.2, 41.7) — independent of everything above; overturns v4.0's cast-time pool pick, carries a fragment, and may carry the version bump if it lands before RACE-05 — **RACE-05 landed it: 10 → 11**, so this ticket inherits the number
 - [ ] [TICKET-ROLL-09](./tickets/TICKET-ROLL-09-dice-are-physical.md) — The sheet shows the dice, the table rolls them (D2; retires v1 Req 15, v3 Req 41's roll clause) — independent, and the milestone's largest change by lines removed; one of the two tickets here that reach into `src/server/`, and the only one that does so by deleting
 - [ ] [TICKET-CHAR-05](./tickets/TICKET-CHAR-05-sheet-skill-search.md) — Search the sheet's skills, with the match highlighted (Req 13.4, 21.4) — independent; reuses POL-05's highlight rather than minting a second one, which is the only reason it sits after it
 - [ ] [TICKET-STAT-05](./tickets/TICKET-STAT-05-vertical-stat-groups.md) — Stat groups stack, never sit side by side (Req 13.4, 21.5) — last because it is the smallest thing in the milestone: one layout decision in one component, dependent on nothing

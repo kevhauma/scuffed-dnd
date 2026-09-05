@@ -239,16 +239,15 @@ homes**, by
 [`createFreshConfiguration`](../../../src/shared/services/freshConfiguration.ts) in the Kernel, which
 both `useConfigStore.initializeConfig` and `POST /api/rulesets` call (v3 Req 33.3).
 
-A `Configuration` is: id, name, version, **`schemaVersion: 10`** (raised from 9 by TICKET-INV-05,
-which is v4.0's one bump — see the clean-break section below), timestamps,
+A `Configuration` is: id, name, version, **`schemaVersion: 11`** (9 → 10 was v4.0's one bump,
+TICKET-INV-05; 10 → 11 is v4.1's, TICKET-RACE-05 — see the clean-break section below), timestamps,
 plus the entity arrays — `stats`, `skills`,
 `materials`, `materialCategories`, `items`, `equipmentSlots`, `races`,
 `currencyTiers`, the optional `constants` (TICKET-CST-01), `curves` (TICKET-CRV-01),
 `archetypes` (TICKET-ARC-01), `diceLadders` (TICKET-ROLL-03), `rollDefinitions`
-(TICKET-ROLL-05), `inlays` (TICKET-INL-01) and `spells` (TICKET-SPL-01) — plus the two **word
-lists** `creatureSizes` and
-`creatureTypes` (TICKET-RACE-03), which are `string[]` rather than entity arrays and are described
-under `Race` below.
+(TICKET-ROLL-05), `inlays` (TICKET-INL-01), `spells` (TICKET-SPL-01), `passives` (TICKET-PAS-01) and
+the two **creature vocabularies** `creatureSizes` and `creatureTypes`, which were `string[]` until
+TICKET-RACE-05 made them `CreatureTerm[]` and are described under `Race` below.
 
 **`Skill` is the sheet's Skill since TICKET-SKL-02**: `{ id, name, description, statWeights:
 [{ statId, weight }], category? }`. It replaced v1's `SpecialitySkill` outright — no `code`, no
@@ -267,6 +266,10 @@ without growing an empty array; every reader writes `config.constants ?? []`.
 and `validateConfigurationShape()` errors when an imported file still carries one — importing a ruleset
 that plays differently from the one the User exported is worse than refusing it. Add to that map
 when you delete a persisted field, and bump `SUPPORTED_SCHEMA_VERSION` in the same change.
+
+**It retires a *shape* as well as a key since TICKET-RACE-05** — an entry may carry a
+`retiredShape` predicate for a key that survived a reshape. The rule and the reason are under `Race`
+below, with the two creature vocabularies that needed it.
 
 **A field retired from an *entity* goes on that collection's `EntitySpec.retired`** (TICKET-INV-05)
 — the same sentence one level down, keyed by field name and reported as `items[0].materialId is no
@@ -517,40 +520,75 @@ member of that race has, like the sheet's creature rows. Two rules follow, and b
   stands at save time).
 
 **A race also carries the creature identity the old sheet never gave it** (TICKET-RACE-03, v4
-systems/04): optional `type?`, `size?` and `challengeRate?`. Four rules:
+systems/04): optional `type?`, `size?` and `challengeRate?`. Five rules:
 
-- **`type` and `size` are free User strings, not references.** They are compared by *spelling*
-  against two optional reference lists on the `Configuration` — `creatureSizes?: string[]` and
-  `creatureTypes?: string[]` — which hold the User's own words, `humaniod` and `guargantian`
-  included. A race naming a word its ruleset's list does not offer is an `engine/validator.ts`
-  **warning**, never a refusal, and a ruleset with no list (or an empty one) validates nothing. The
-  editor still *offers* an off-list word as a selected option, so editing a race imported from
-  elsewhere cannot quietly change its kind.
-- **Both lists follow `constants`' absent-means-none rule**, and the store enforces it: emptying one
-  in the panel deletes the key rather than storing `[]` (`emptyToAbsent` in `configStore`), so a
-  ruleset that never named a vocabulary round-trips unchanged. They are two fields rather than one
-  `{ sizes, types }` container because *absent means none* has to be answerable per list.
+- **`type` and `size` are references by id since TICKET-RACE-05.** They hold a `CreatureTerm.id`
+  from `Configuration.creatureTypes` / `creatureSizes`, which are `CreatureTerm[]` —
+  `{ id, name, description? }` — where they used to be `string[]` of the User's own words. **That
+  reversed RACE-03's stated rule**, and the reason is that the rule could not be repaired: a race
+  stored the *word*, so correcting the workbook's `humaniod` orphaned every race that used it, and
+  rename-in-place without ids is data loss. The words are still the User's — `humaniod`,
+  `guargantian` and `Ooze` stand as written and nothing validates a spelling — what moved is only
+  what a race points at. A race holding an id no row carries is an `engine/validator.ts` **warning**,
+  never a refusal.
+- **The *ruleset with no list validates nothing* carve-out is gone with the words.** RACE-03 stayed
+  silent against an absent or empty vocabulary because a *word* off an empty list might have been a
+  deliberate one-off; an **id** can only have come from a row that once existed, so a present field
+  is always checked. Read a vocabulary through `creatureTermsOf` and resolve a name through
+  `creatureTermName` ([engine/creatureTerms.ts](../../../src/shared/engine/creatureTerms.ts)) — never
+  `config.creatureTypes ?? []` at a call site, and note there is deliberately **no `?? id`
+  fallback**: the card shows nothing for a dangling id, the validator quotes it, the race form offers
+  it labelled *not in this ruleset's list*.
+- **Both vocabularies follow `constants`' absent-means-none rule**, and the store enforces it:
+  deleting the last row deletes the key rather than storing `[]` (`emptyToAbsent` in `configStore`,
+  generic since RACE-05), so a ruleset that never named a vocabulary round-trips unchanged. They are
+  two fields rather than one `{ sizes, types }` container because *absent means none* has to be
+  answerable per list. **Order is array order** — a size list is an axis (`tiny → gargantuan`) — and
+  there is no `order` field, because nothing but the list itself reads the sequence.
 - **`challengeRate` is stored and built on nothing.** It is 0 for every playable race in the
   workbook — a creature-facing number waiting for a bestiary — so it is recorded because the sheet
   has it and read only by its own plumbing (the declaration, the shape gate, the race editor).
   `components/config/races/challengeRate.test.ts` scans `src/` and fails the day a fifth module
   names it. Copy that guard for the next field stored ahead of its mechanic.
 - **`updateRace` merges through `mergeClearingAbsent`**, like `updateStat`, so clearing an identity
-  field deletes the key; `addRace` runs the same cleaner so a race arrives without empty ones.
+  field deletes the key; `addRace` runs the same cleaner so a race arrives without empty ones. The
+  four vocabulary actions — `addCreatureTerm` / `updateCreatureTerm` / `deleteCreatureTerm` /
+  `reorderCreatureTerms`, each taking the list as a **parameter** rather than eight actions named
+  after one list each — do the same for a term's optional `description`.
 
-All three fields and both lists are **additive-optional**, so TICKET-RACE-03 needed no
-`SUPPORTED_SCHEMA_VERSION` bump. **The shape gate has two tables now** (`importExport.ts`):
-`ENTITY_SPECS` over the array-of-*entity* keys, and `REFERENCE_LIST_SUBJECTS` over the
-array-of-*string* keys, both derived from `Configuration` so adding either kind of collection without
-a check is a **type error** rather than silence. A new word list is a row in the second table.
+**The vocabularies are guarded entities now, which is the other half of the reshape.**
+`REFERENCE_TARGET_KIND` gained `creature-type` and `creature-size` and `dependencies.ts` walks the
+races that name one, so deleting a term three races hold is *refused* rather than reported
+afterwards. Two kinds rather than one, because the fields that point at them are two — and because
+the sheet's `swarm` is on **both** vocabularies, which is also why the corpus mints their ids under
+distinct prefixes (`creature-size-swarm` / `creature-type-swarm`): `build-sheet-import.mjs`'s
+`collisions()` walks every id across every array.
 
-**Two tables are not automatically exhaustive, and the third kind is guarded rather than assumed.**
-An array that is neither entities nor strings — a `number[]`, a `boolean[]`, a mixed union — matches
-neither key type and would ship unchecked, which is the hole CR-22's single `readonly unknown[]` key
-existed to close. `EveryCollectionIsChecked` is intersected onto `REFERENCE_LIST_SUBJECTS`'s type and
-turns that case into a required property no literal can satisfy, so the build fails **on the table**
-and the message names the offending key. If you add a third kind of collection, give it its own table
-and widen that union — do not delete the guard.
+**RACE-05 is v4.1's one `SUPPORTED_SCHEMA_VERSION` bump: 10 → 11**, under
+[v4.1 D6](../../../docs/v4.1_feedback/overview.md#d6--the-clean-break-continues-one-version-bump-no-conversions),
+which is v4.0's rule verbatim — bump once for the milestone, ship **no conversion**, and let every
+later ticket inherit the number. `challengeRate` and the three fields' optionality are unchanged;
+what moved is what the two vocabulary keys hold.
+
+**The shape gate has one table again** (`importExport.ts`). `REFERENCE_LIST_SUBJECTS` and
+`ReferenceListKey` existed only for the array-of-*string* keys; both vocabularies became entity
+arrays, that key type resolved to `never`, and the table went with it — the two are `ENTITY_SPECS`
+rows at `presence: 'optional'` now. `EveryCollectionIsChecked` was **re-homed onto `ENTITY_SPECS`**
+rather than deleted with the table that carried it, and it got *stronger* in the move:
+`UncheckedCollectionKey` is `Exclude<AnyCollectionKey, CollectionKey>`, so a future `string[]`,
+`number[]` or mixed-union collection now matches **no** table and fails the build naming the key,
+where before it would have quietly satisfied a table meant for two specific vocabularies. If you add
+a collection `EntitySpec` cannot describe, give it its own table and widen that union — do not delete
+the guard.
+
+**And `RETIRED_FIELDS` learned to retire a *shape* rather than only a key.** `creatureTypes` and
+`creatureSizes` kept their keys and changed their contents, so `config[field] !== undefined` — which
+is the whole test for a retired key — would have refused every valid file. Each entry may now carry
+an optional `retiredShape?: (value: unknown) => boolean`: absent means presence is the test, present
+means only the old form is refused. A shape refusal also **skips that collection's `ENTITY_SPECS`
+walk**, so an old-shape file gets the one sentence naming the replacement instead of it buried under
+one `creatureTypes[0] must be an object` per stranded word. Reach for that column when a key survives
+a reshape; a second table beside this one would be a second place to forget an entry.
 
 Race blocks are the composition's **`base` term** and they **blend, never stack** (TICKET-RACE-02):
 one race is its own block, more are `roundup(Σ / const.race_blend_divisor)` per stat, and a
@@ -608,7 +646,13 @@ raising its own — landing the milestone in pieces makes the tree briefly unrea
 either way, so a version per ticket would buy nothing. The rule *above* still governs the sweep: the
 bump is one line plus the four other places that spell it. **TICKET-INV-06 then deleted a
 *Character* field under that same 10** (`Inventory.miscItems`), which is the rule working rather than
-an exception to it — and note where the retirement is recorded: `RETIRED_FIELDS` and
+an exception to it. **v4.1 then did the same thing once more: TICKET-RACE-05 landed 10 → 11**
+([v4.1 D6](../../../docs/v4.1_feedback/overview.md#d6--the-clean-break-continues-one-version-bump-no-conversions)),
+turning the two creature vocabularies from `string[]` into rows, and TICKET-SPL-04 inherits that
+number rather than raising its own. 59 files spell the literal and **48 of them changed by exactly
+one line** — the same shape INV-05's sweep was, and the reason the rule says *one line plus the four
+other places that spell it*.
+Note also where a retirement is recorded: `RETIRED_FIELDS` and
 `EntitySpec.retired` are both **configuration** surfaces, so a character-side retirement is
 documented on the type and enforced only by `isReadableCharacter` / `uploadedCharacterErrors`. A
 stored `miscItems` is not refused, because refusing it would buy nothing: every build it named is in

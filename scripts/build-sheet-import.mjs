@@ -48,10 +48,15 @@ const REQUIRED_ARRAYS = [
  * Optional arrays — present only when a fragment supplies them, matching `Configuration`
  *
  * The last five arrived with v4.0: `inlays`, `spells` and `passives` are the milestone's three new
- * entities (systems/10, 13, 14), and `creatureSizes` / `creatureTypes` are the two reference lists
- * a race's identity fields are picked from (TICKET-RACE-03). The last two hold **plain strings**
- * rather than entities, which is why {@link collisions} skips anything without an `id` rather than
- * assuming every element is an object.
+ * entities (systems/10, 13, 14), and `creatureSizes` / `creatureTypes` are the two vocabularies a
+ * race's identity fields are picked from.
+ *
+ * **The last two held plain strings until TICKET-RACE-05 and hold `{ id, name }` rows now**, so they
+ * join {@link collisions}' global id check like every other entity array — which is exactly why the
+ * two lists mint their ids under different prefixes: the sheet's `swarm` is on both, and one prefix
+ * would make the merge throw on the workbook's own deliberate overlap. `collisions` still skips an
+ * element with no `id` rather than assuming every one is an object; nothing in the corpus is in that
+ * state any more, and the guard is one line.
  */
 const OPTIONAL_ARRAYS = [
   'constants',
@@ -150,7 +155,7 @@ export function buildConfiguration(entries) {
     // Must track `SUPPORTED_SCHEMA_VERSION` in src/types/config.ts, which this script cannot
     // import (it is TypeScript). `exampleRuleset.test.ts` asserts the two agree, so drift fails
     // the suite rather than producing a corpus the app then refuses to import.
-    schemaVersion: 10,
+    schemaVersion: 11,
     createdAt: EXPORTED_AT,
     updatedAt: EXPORTED_AT,
   };

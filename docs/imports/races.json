@@ -5,7 +5,8 @@
     "TICKET-RACE-01",
     "TICKET-RACE-02",
     "TICKET-RACE-03",
-    "TICKET-RACE-04"
+    "TICKET-RACE-04",
+    "TICKET-RACE-05"
   ],
   "concept": "04 · Races",
   "source": {
@@ -23,8 +24,9 @@
     "25 races, in the sheet's own order and spelling — 'aasimar ' keeps its trailing space and the tab keeps its own name's typo ('Referenes'). The old corpus had ten; fifteen are new.",
     "The tab is **transposed**: one column per race, one row per field. Rows 18–26 repeat the stat block — presumably the mother/father lookup copies — and are read once, not twice.",
     "Each race carries three identity fields the old sheet never gave one: `type` (row 15), `size` (row 16) and `challengeRate` (row 17). Challenge rate is **0 for every playable race** — a creature-facing number waiting for a bestiary — and is recorded because the sheet has it (D1), read by nothing. The tab writes the label twice, 'Chalenge rate' at row 14 and 'challenge rate' at row 17; both are zero and the second is the one read.",
-    "`type` and `size` are the User's own words, picked from the two reference lists this fragment also carries — 7 sizes (Naming BD3:BD9) and 17 kinds (BG3:BG19), in the sheet's spellings, so 'humaniod', 'Ooze' and 'guargantian' stand as written. A race naming a word the lists do not hold is a validation **finding**, never a refusal, and a ruleset that names no vocabularies at all validates nothing.",
-    "Two of the workbook's 17 kinds are in use by a playable race and the rest wait for a bestiary; the size list's 'swarm' is a kind on the type list as well, which is the sheet's own overlap rather than a merge error.",
+    "`type` and `size` hold a **`CreatureTerm` id** since TICKET-RACE-05, resolved against the two vocabularies this fragment also carries — 7 sizes (Naming BD3:BD9) and 17 kinds (BG3:BG19). Each is a `{ id, name }` row in the sheet's own order and spelling, so 'humaniod', 'Ooze' and 'guargantian' stand as written and correcting one is now a rename rather than a re-typing of every race. **No `description`**: the Naming tab has the words and nothing beside them, and inventing a gloss is what D7 forbids.",
+    "A race whose cell names a word the Naming tab does not list is a **build failure** naming the race, not a silently dropped field — cells are trimmed first, since the race tab's 'aasimar ' proves this workbook carries trailing spaces. A race holding an id no row carries is a validation **finding**, never a refusal.",
+    "Two of the workbook's 17 kinds are in use by a playable race and the rest wait for a bestiary; the size list's 'swarm' is a kind on the type list as well, which is the sheet's own overlap rather than a merge error — and is why the two lists mint ids under different prefixes ('creature-size-swarm' and 'creature-type-swarm'), since the merge's collision check walks every id across every array.",
     "Row 13 is the unlabelled **six-core total**, which re-confirms Concept 01's counts-toward-total rule: Ducklets 8+9+8+8+12+14 = 59, with Health, Mana and Speed excluded. It is carried in each race's description rather than stored, because it is derived.",
     "How many races a character has is **ruleset data**, not a constant in the engine: `const.race_count` in constants.json, defaulting to 2 — the sheet's answer and the app's default, not a rule (overview, ticket-review rulings). A pure-blood is the same race in both slots, which is how `Setup` A7:B9 writes the sample character.",
     "Stat blocks are absolute values keyed by stat id (TICKET-RACE-01), so this fragment needs stats.json loaded alongside it."
@@ -46,8 +48,8 @@
           "stat-mana": 100,
           "stat-speed": 20
         },
-        "type": "humaniod",
-        "size": "medium",
+        "type": "creature-type-humaniod",
+        "size": "creature-size-medium",
         "challengeRate": 0
       },
       {
@@ -65,8 +67,8 @@
           "stat-mana": 200,
           "stat-speed": 25
         },
-        "type": "humaniod",
-        "size": "medium",
+        "type": "creature-type-humaniod",
+        "size": "creature-size-medium",
         "challengeRate": 0
       },
       {
@@ -84,8 +86,8 @@
           "stat-mana": 500,
           "stat-speed": 20
         },
-        "type": "humaniod",
-        "size": "small",
+        "type": "creature-type-humaniod",
+        "size": "creature-size-small",
         "challengeRate": 0
       },
       {
@@ -103,8 +105,8 @@
           "stat-mana": 130,
           "stat-speed": 15
         },
-        "type": "humaniod",
-        "size": "small",
+        "type": "creature-type-humaniod",
+        "size": "creature-size-small",
         "challengeRate": 0
       },
       {
@@ -122,8 +124,8 @@
           "stat-mana": 70,
           "stat-speed": 30
         },
-        "type": "humaniod",
-        "size": "small",
+        "type": "creature-type-humaniod",
+        "size": "creature-size-small",
         "challengeRate": 0
       },
       {
@@ -141,8 +143,8 @@
           "stat-mana": 300,
           "stat-speed": 30
         },
-        "type": "humaniod",
-        "size": "medium",
+        "type": "creature-type-humaniod",
+        "size": "creature-size-medium",
         "challengeRate": 0
       },
       {
@@ -160,8 +162,8 @@
           "stat-mana": 130,
           "stat-speed": 25
         },
-        "type": "humaniod",
-        "size": "small",
+        "type": "creature-type-humaniod",
+        "size": "creature-size-small",
         "challengeRate": 0
       },
       {
@@ -179,8 +181,8 @@
           "stat-mana": 180,
           "stat-speed": 15
         },
-        "type": "humaniod",
-        "size": "medium",
+        "type": "creature-type-humaniod",
+        "size": "creature-size-medium",
         "challengeRate": 0
       },
       {
@@ -198,8 +200,8 @@
           "stat-mana": 110,
           "stat-speed": 25
         },
-        "type": "humaniod",
-        "size": "small",
+        "type": "creature-type-humaniod",
+        "size": "creature-size-small",
         "challengeRate": 0
       },
       {
@@ -217,8 +219,8 @@
           "stat-mana": 150,
           "stat-speed": 25
         },
-        "type": "humaniod",
-        "size": "medium",
+        "type": "creature-type-humaniod",
+        "size": "creature-size-medium",
         "challengeRate": 0
       },
       {
@@ -236,8 +238,8 @@
           "stat-mana": 200,
           "stat-speed": 15
         },
-        "type": "humaniod",
-        "size": "small",
+        "type": "creature-type-humaniod",
+        "size": "creature-size-small",
         "challengeRate": 0
       },
       {
@@ -255,8 +257,8 @@
           "stat-mana": 30,
           "stat-speed": 30
         },
-        "type": "humaniod",
-        "size": "medium",
+        "type": "creature-type-humaniod",
+        "size": "creature-size-medium",
         "challengeRate": 0
       },
       {
@@ -274,8 +276,8 @@
           "stat-mana": 60,
           "stat-speed": 25
         },
-        "type": "humaniod",
-        "size": "small",
+        "type": "creature-type-humaniod",
+        "size": "creature-size-small",
         "challengeRate": 0
       },
       {
@@ -293,8 +295,8 @@
           "stat-mana": 60,
           "stat-speed": 30
         },
-        "type": "humaniod",
-        "size": "medium",
+        "type": "creature-type-humaniod",
+        "size": "creature-size-medium",
         "challengeRate": 0
       },
       {
@@ -312,8 +314,8 @@
           "stat-mana": 100,
           "stat-speed": 20
         },
-        "type": "humaniod",
-        "size": "medium",
+        "type": "creature-type-humaniod",
+        "size": "creature-size-medium",
         "challengeRate": 0
       },
       {
@@ -331,8 +333,8 @@
           "stat-mana": 60,
           "stat-speed": 15
         },
-        "type": "humaniod",
-        "size": "medium",
+        "type": "creature-type-humaniod",
+        "size": "creature-size-medium",
         "challengeRate": 0
       },
       {
@@ -350,8 +352,8 @@
           "stat-mana": 100,
           "stat-speed": 25
         },
-        "type": "construct",
-        "size": "medium",
+        "type": "creature-type-construct",
+        "size": "creature-size-medium",
         "challengeRate": 0
       },
       {
@@ -369,8 +371,8 @@
           "stat-mana": 20,
           "stat-speed": 40
         },
-        "type": "humaniod",
-        "size": "large",
+        "type": "creature-type-humaniod",
+        "size": "creature-size-large",
         "challengeRate": 0
       },
       {
@@ -388,8 +390,8 @@
           "stat-mana": 100,
           "stat-speed": 20
         },
-        "type": "construct",
-        "size": "small",
+        "type": "creature-type-construct",
+        "size": "creature-size-small",
         "challengeRate": 0
       },
       {
@@ -407,8 +409,8 @@
           "stat-mana": 60,
           "stat-speed": 20
         },
-        "type": "fey",
-        "size": "small",
+        "type": "creature-type-fey",
+        "size": "creature-size-small",
         "challengeRate": 0
       },
       {
@@ -426,8 +428,8 @@
           "stat-mana": 80,
           "stat-speed": 30
         },
-        "type": "humaniod",
-        "size": "medium",
+        "type": "creature-type-humaniod",
+        "size": "creature-size-medium",
         "challengeRate": 0
       },
       {
@@ -445,8 +447,8 @@
           "stat-mana": 30,
           "stat-speed": 30
         },
-        "type": "Ooze",
-        "size": "large",
+        "type": "creature-type-ooze",
+        "size": "creature-size-large",
         "challengeRate": 0
       },
       {
@@ -464,8 +466,8 @@
           "stat-mana": 100,
           "stat-speed": 35
         },
-        "type": "celestial",
-        "size": "small",
+        "type": "creature-type-celestial",
+        "size": "creature-size-small",
         "challengeRate": 0
       },
       {
@@ -483,8 +485,8 @@
           "stat-mana": 360,
           "stat-speed": 25
         },
-        "type": "humaniod",
-        "size": "large",
+        "type": "creature-type-humaniod",
+        "size": "creature-size-large",
         "challengeRate": 0
       },
       {
@@ -502,38 +504,110 @@
           "stat-mana": 210,
           "stat-speed": 20
         },
-        "type": "humaniod",
-        "size": "medium",
+        "type": "creature-type-humaniod",
+        "size": "creature-size-medium",
         "challengeRate": 0
       }
     ],
     "creatureSizes": [
-      "tiny",
-      "small",
-      "medium",
-      "large",
-      "huge",
-      "guargantian",
-      "swarm"
+      {
+        "id": "creature-size-tiny",
+        "name": "tiny"
+      },
+      {
+        "id": "creature-size-small",
+        "name": "small"
+      },
+      {
+        "id": "creature-size-medium",
+        "name": "medium"
+      },
+      {
+        "id": "creature-size-large",
+        "name": "large"
+      },
+      {
+        "id": "creature-size-huge",
+        "name": "huge"
+      },
+      {
+        "id": "creature-size-guargantian",
+        "name": "guargantian"
+      },
+      {
+        "id": "creature-size-swarm",
+        "name": "swarm"
+      }
     ],
     "creatureTypes": [
-      "humaniod",
-      "undead",
-      "celestial",
-      "construct",
-      "beast",
-      "Devil",
-      "dragon",
-      "demon",
-      "fey",
-      "aberration",
-      "monstrosity",
-      "elemental",
-      "plant",
-      "fiend",
-      "gaint",
-      "Ooze",
-      "swarm"
+      {
+        "id": "creature-type-humaniod",
+        "name": "humaniod"
+      },
+      {
+        "id": "creature-type-undead",
+        "name": "undead"
+      },
+      {
+        "id": "creature-type-celestial",
+        "name": "celestial"
+      },
+      {
+        "id": "creature-type-construct",
+        "name": "construct"
+      },
+      {
+        "id": "creature-type-beast",
+        "name": "beast"
+      },
+      {
+        "id": "creature-type-devil",
+        "name": "Devil"
+      },
+      {
+        "id": "creature-type-dragon",
+        "name": "dragon"
+      },
+      {
+        "id": "creature-type-demon",
+        "name": "demon"
+      },
+      {
+        "id": "creature-type-fey",
+        "name": "fey"
+      },
+      {
+        "id": "creature-type-aberration",
+        "name": "aberration"
+      },
+      {
+        "id": "creature-type-monstrosity",
+        "name": "monstrosity"
+      },
+      {
+        "id": "creature-type-elemental",
+        "name": "elemental"
+      },
+      {
+        "id": "creature-type-plant",
+        "name": "plant"
+      },
+      {
+        "id": "creature-type-fiend",
+        "name": "fiend"
+      },
+      {
+        "id": "creature-type-gaint",
+        "name": "gaint"
+      },
+      {
+        "id": "creature-type-ooze",
+        "name": "Ooze"
+      },
+      {
+        "id": "creature-type-swarm",
+        "name": "swarm"
+      }
     ]
   }
 }

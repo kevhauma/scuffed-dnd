@@ -33,6 +33,23 @@
  * **TICKET-SPL-02 is the first time a row here has actually fired.** `Character.learnedSpellIds`
  * landed and this file went red on the same run, before the `spell` arm had been written — which is
  * the whole point of writing a row against a field that does not exist yet.
+ *
+ * ## TICKET-RACE-05's two kinds are deliberately **not** rows here, and that is not an oversight
+ *
+ * `creature-type` and `creature-size` are pointed at by `Race.type` and `Race.size`, whose field
+ * names are the bare words **`type`** and **`size`**. This file's mechanism is a substring scan of
+ * `shared/types/` source text for the field name, and `config.ts` contains the word `type` some
+ * hundreds of times — in `equipmentSlotType`, in every `@param`, in the word `typeof`. So a row here
+ * would report `names === true` from the first character of the file and `answers === true` from the
+ * arm's own parameter list, and it would pass **whatever the arm did** — including returning nothing.
+ * A check that cannot fail is worse than no check: it reads as coverage and is a blank.
+ *
+ * The guard those two kinds get instead is **behavioural**, in
+ * [`dependencies.test.ts`](./dependencies.test.ts): a race holding a term's id, the delete refused,
+ * the race named. That is a weaker guarantee in the one way this file exists to cover — it proves
+ * the arm works for the fixture rather than that somebody wrote the arm at all — and it is the
+ * strongest thing available for a field whose name is a common English word. Written down so the
+ * next reader adds the behavioural case rather than the vacuous row.
  */
 
 import { readFileSync } from 'node:fs';

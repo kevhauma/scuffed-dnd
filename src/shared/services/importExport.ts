@@ -124,7 +124,45 @@ export function serializeConfiguration(config: Configuration): string {
 }
 
 /**
- * Fields a previous shape carried that this one no longer has, and what replaced each
+ * The `string[]` a creature vocabulary used to be (TICKET-RACE-05)
+ *
+ * The old shape and the new one are both arrays under the same key, so the two are told apart by
+ * what is *in* them: a word list holds strings, a row list holds objects. Any string at all is
+ * enough — a half-converted file is not a file this build can read either — while an **empty** array
+ * is neither shape and is not refused here.
+ *
+ * @param value Whatever the file had under `creatureTypes` / `creatureSizes`
+ * @returns Whether it is the retired word list
+ */
+function isWordList(value: unknown): boolean {
+  return Array.isArray(value) && value.some(isText);
+}
+
+/**
+ * One retirement: what replaced the field, and — when the key survived — which shape is the old one
+ *
+ * Two kinds of retirement, one table (TICKET-RACE-05). Most are a **key** that went away, and for
+ * those the value's presence is the whole test. `creatureTypes` and `creatureSizes` are the other
+ * kind: the keys are still current, and what was retired is the `string[]` they used to hold.
+ * A presence-only entry for those would refuse every valid file, so the table carries the
+ * distinction rather than a second table beside it — which would be a second place to forget one.
+ */
+interface RetiredField {
+  /** What took the job over, completing the sentence after the dash */
+  replacement: string;
+  /**
+   * Whether a *present* value is the shape this build no longer reads
+   *
+   * Absent means the **key** is retired and presence is the whole test. Present means the key is
+   * still current under a new shape, and only the old form is refused — so this predicate has to
+   * answer *false* for anything the current shape permits, or the gate refuses the files it exists
+   * to accept.
+   */
+  retiredShape?: (value: unknown) => boolean;
+}
+
+/**
+ * Fields a previous shape carried that this one no longer reads, and what replaced each
  *
  * Reported as errors rather than ignored, for TICKET-IO-03's reason: a file carrying a retired
  * field was authored against rules this build no longer applies, and silently dropping it would
@@ -135,28 +173,77 @@ export function serializeConfiguration(config: Configuration): string {
  * collection's {@link EntitySpec.retired} instead, so the retirement sits beside the fields that
  * replaced it and is walked by the checker that was already walking the entries.
  */
-const RETIRED_FIELDS: Record<string, string> = {
-  mainSkillPointBudget:
-    "the point budget is now derived as level × const.points_per_level, so set the 'points_per_level' constant instead (TICKET-RES-02)",
-  focusStatBonusLevel:
-    'the focus stat is retired — an Archetype tags every stat main/sub/non and routes a spent point through the matching point_buy column, which is what replaced the flat bonus (TICKET-ARC-03)',
-  combatSkills:
-    "combat skills are retired — a roll is a 'rollDefinitions' entry now, an input formula fed down a dice ladder rather than a hand-typed pool with a bonus bolted on, so rebuild each one under Rolls (TICKET-ROLL-06)",
+const RETIRED_FIELDS: Record<string, RetiredField> = {
+  mainSkillPointBudget: {
+    replacement:
+      "the point budget is now derived as level × const.points_per_level, so set the 'points_per_level' constant instead (TICKET-RES-02)",
+  },
+  focusStatBonusLevel: {
+    replacement:
+      'the focus stat is retired — an Archetype tags every stat main/sub/non and routes a spent point through the matching point_buy column, which is what replaced the flat bonus (TICKET-ARC-03)',
+  },
+  combatSkills: {
+    replacement:
+      "combat skills are retired — a roll is a 'rollDefinitions' entry now, an input formula fed down a dice ladder rather than a hand-typed pool with a bonus bolted on, so rebuild each one under Rolls (TICKET-ROLL-06)",
+  },
+  // The two creature vocabularies kept their keys and changed their contents (TICKET-RACE-05), so
+  // these are shape retirements rather than key ones. A ruleset carrying an empty array is neither
+  // shape and passes through to `ENTITY_SPECS`, which accepts it: absent-means-none is a storage
+  // convention, and refusing `[]` would refuse a file that plays identically.
+  creatureTypes: {
+    replacement:
+      "creature types are rows now: each is { id, name, description? }, and a race's 'type' holds the id (TICKET-RACE-05)",
+    retiredShape: isWordList,
+  },
+  creatureSizes: {
+    replacement:
+      "creature sizes are rows now: each is { id, name, description? }, and a race's 'size' holds the id (TICKET-RACE-05)",
+    retiredShape: isWordList,
+  },
 };
 
 /**
  * Errors for any retired field the imported configuration still carries
  *
  * @param config The parsed configuration object
- * @returns One error per retired field present, empty when the file is on the current shape
+ * @returns One error per retirement the file trips, empty when it is on the current shape
  */
 function retiredFieldErrors(config: Record<string, unknown>): string[] {
-  return Object.entries(RETIRED_FIELDS)
-    .filter(([field]) => config[field] !== undefined)
-    .map(
-      ([field, replacement]) =>
-        `Field '${field}' is no longer part of a configuration — ${replacement}`
-    );
+  const retirements = Object.entries(RETIRED_FIELDS);
+
+  return retirements.flatMap(([field, { replacement, retiredShape }]) => {
+    const value = config[field];
+    if (value === undefined) return [];
+
+    if (retiredShape === undefined) {
+      return [`Field '${field}' is no longer part of a configuration — ${replacement}`];
+    }
+
+    const isOldShape = retiredShape(value);
+    if (!isOldShape) return [];
+
+    return [`Field '${field}' carries a shape this build no longer reads — ${replacement}`];
+  });
+}
+
+/**
+ * Whether {@link retiredFieldErrors} has already refused this field on its shape
+ *
+ * Only a **shape** retirement can collide with a collection spec — a retired *key* is not in
+ * {@link ENTITY_SPECS} at all — and when one does, walking the collection afterwards adds one
+ * `creatureTypes[0] must be an object` per word underneath the sentence that already said where the
+ * words went. So the collection walk skips it: the file is refused either way, and the useful
+ * refusal is the one naming the replacement rather than nineteen naming each word (TICKET-RACE-05).
+ *
+ * @param config The parsed configuration object
+ * @param field The collection about to be walked
+ * @returns Whether its value is the retired shape
+ */
+function carriesRetiredShape(config: Record<string, unknown>, field: string): boolean {
+  const retirement = RETIRED_FIELDS[field];
+  if (retirement?.retiredShape === undefined) return false;
+
+  return retirement.retiredShape(config[field]);
 }
 
 /**
@@ -681,42 +768,38 @@ type CollectionKey = {
 }[keyof Configuration];
 
 /**
- * The array-of-**word** keys — what {@link REFERENCE_LIST_SUBJECTS} describes (TICKET-RACE-03)
+ * A collection {@link ENTITY_SPECS} does not describe (CR-22, TICKET-RACE-05)
  *
- * The reference lists — creature sizes and creature types — are `string[]`, which
- * {@link EntitySpec} cannot describe: it walks *entities*, checking a field table against each
- * entry's properties, and a string has none. So they get their own one-line table below, derived
- * from the type the same way {@link CollectionKey} is.
+ * `CollectionKey` is exhaustive over arrays of **entities** and says nothing about any other kind: a
+ * `number[]`, a `boolean[]` or a `(string | number)[]` field satisfies `readonly object[]` in
+ * neither direction, would land in no table, and would ship **unchecked and silently** — precisely
+ * the hole the single `readonly unknown[]` key existed to close. So the union is proven rather than
+ * assumed.
  *
- * `readonly object[]` above is what splits the two — an array of entities satisfies it and an array
- * of strings does not — so neither table can claim a key belonging to the other.
+ * **It got stronger at TICKET-RACE-05.** There used to be a second table, `REFERENCE_LIST_SUBJECTS`,
+ * over the array-of-*string* keys, and this exclusion had to allow for it. Both word lists became
+ * lists of `CreatureTerm` rows, that key type resolved to `never`, and the table went with it — so a
+ * future `string[]` collection is now something no table describes and this catches, where before it
+ * would have quietly satisfied a table meant for two specific vocabularies.
  */
-type ReferenceListKey = {
-  [K in keyof Configuration]-?: NonNullable<Configuration[K]> extends readonly string[] ? K : never;
-}[keyof Configuration];
-
-/**
- * A collection kind neither table describes (CR-22)
- *
- * Splitting `CollectionKey` in two made each half exhaustive over its own kind and neither
- * exhaustive over the whole: a future `number[]`, `boolean[]` or `(string | number)[]` field
- * satisfies neither `readonly object[]` nor `readonly string[]`, would land in no table, and would
- * ship **unchecked and silently** — precisely the hole the single `readonly unknown[]` key existed
- * to close. So the union is proven rather than assumed.
- */
-type UncheckedCollectionKey = Exclude<AnyCollectionKey, CollectionKey | ReferenceListKey>;
+type UncheckedCollectionKey = Exclude<AnyCollectionKey, CollectionKey>;
 
 /**
  * The proof, carried by a table that is actually read
  *
  * Nothing when every array is described — `X & unknown` is `X`, so the table below types exactly as
  * it reads. The moment one is not, this becomes a **required property no literal can satisfy**, and
- * the compile error lands on {@link REFERENCE_LIST_SUBJECTS} naming the offending key. Attached to a
- * real declaration rather than left as a lone `const _assert`, which would be an unused local and a
- * third entry in the typecheck baseline.
+ * the compile error lands on {@link ENTITY_SPECS} naming the offending key. Attached to a real
+ * declaration rather than left as a lone `const _assert`, which would be an unused local and a third
+ * entry in the typecheck baseline.
  *
- * The fix, when it fires: describe the new kind with a third table and widen this union, or give the
- * field a shape one of the existing two can check.
+ * **It rides on `ENTITY_SPECS` since TICKET-RACE-05**, having ridden on `REFERENCE_LIST_SUBJECTS`
+ * until that table stopped existing. Re-homed rather than deleted with it: the proof is about
+ * `Configuration` having no undescribed array, which is a fact about the type rather than about
+ * whichever table happened to be carrying the assertion.
+ *
+ * The fix, when it fires: describe the new kind with a second table and widen this union, or give
+ * the field a shape `ENTITY_SPECS` can check — which, for anything with an identity, means rows.
  */
 type EveryCollectionIsChecked = [UncheckedCollectionKey] extends [never]
   ? unknown
@@ -729,7 +812,7 @@ type EveryCollectionIsChecked = [UncheckedCollectionKey] extends [never]
  * wording stays per-field rather than being generated from a type name — "must be a dice ladder
  * id" tells a User where to look and "must be a string" does not.
  */
-const ENTITY_SPECS: Record<CollectionKey, EntitySpec> = {
+const ENTITY_SPECS: Record<CollectionKey, EntitySpec> & EveryCollectionIsChecked = {
   stats: {
     presence: 'required',
     fields: {
@@ -888,14 +971,43 @@ const ENTITY_SPECS: Record<CollectionKey, EntitySpec> = {
         'must be an object keyed by stat id',
         'must be a finite number'
       ),
-      // The identity fields (v4 systems/04, TICKET-RACE-03). All three are additive-optional, so a
-      // ruleset written before them imports untouched. `type` and `size` are checked for being
-      // strings and nothing more — *which* string is the ruleset's own reference lists' business,
-      // and disagreeing with them is `engine/validator.ts`'s warning rather than a refusal here.
-      type: mayBe(isText, 'must be a string when present'),
-      size: mayBe(isText, 'must be a string when present'),
+      // The identity fields (v4 systems/04, TICKET-RACE-05). All three are additive-optional, so a
+      // ruleset that says nothing about its creatures imports untouched. `type` and `size` hold a
+      // `CreatureTerm.id` since RACE-05 and are checked for being non-empty strings — whether the id
+      // names a row the ruleset still holds is `engine/validator.ts`'s warning rather than a refusal
+      // here, exactly as a material tier's stat id is. Empty is refused where it was not before: a
+      // word could legitimately be blank-ish, an id cannot, and `''` names no row and never will.
+      type: mayBe(isNonEmptyText, 'must be a creature type id when present'),
+      size: mayBe(isNonEmptyText, 'must be a creature size id when present'),
       // Stored because the sheet has it and built on nothing; 0 for every playable race
       challengeRate: mayBe(isFiniteNumber, 'must be a finite number when present'),
+    },
+  },
+
+  // The two creature vocabularies (v4 systems/14, TICKET-RACE-05). Rows rather than the `string[]`
+  // they were, which is what lets a race point at one by id and a rename relabel every race holding
+  // it — and which is why they are `ENTITY_SPECS` rows now rather than a second table of their own.
+  // Optional and absent-means-none, so a ruleset that names no vocabulary imports untouched.
+  //
+  // **Nothing checks the words themselves.** Duplicates and casing are the User's business — the
+  // workbook carries `humaniod`, and its size list and its type list both hold `swarm` — which is
+  // the situation `Stat.group` and `Skill.category` are already in. A duplicate **id** is
+  // `engine/validator.ts`'s `duplicateIdIssues` report, like every other entity's.
+  creatureTypes: {
+    presence: 'optional',
+    fields: {
+      id: must(isNonEmptyText, 'must be a non-empty string'),
+      name: must(isText, 'must be a string'),
+      description: mayBe(isText, 'must be a string when present'),
+    },
+  },
+
+  creatureSizes: {
+    presence: 'optional',
+    fields: {
+      id: must(isNonEmptyText, 'must be a non-empty string'),
+      name: must(isText, 'must be a string'),
+      description: mayBe(isText, 'must be a string when present'),
     },
   },
 
@@ -1013,45 +1125,6 @@ const ENTITY_SPECS: Record<CollectionKey, EntitySpec> = {
 };
 
 /**
- * What each reference list is called in a message (v4 systems/14, TICKET-RACE-03)
- *
- * One row per {@link ReferenceListKey}, so a word list added to `Configuration` without a subject
- * here is a type error — and {@link EveryCollectionIsChecked} on the same declaration makes a
- * collection of a *third* kind one too, rather than something that ships unchecked.
- *
- * Both lists are optional and **absent means none**, so a ruleset that names neither imports
- * exactly as it did before they existed. A *present* one has to be an array of strings: the entries
- * are the vocabulary a race's `type` and `size` are compared against, and a number in there would
- * make the comparison quietly never match.
- *
- * Duplicates and casing are deliberately not checked. They are the User's own words — the workbook
- * itself carries `humaniod` — and two spellings of one idea is the same situation `Stat.group` and
- * `Skill.category` are already in: theirs to keep or fix.
- */
-const REFERENCE_LIST_SUBJECTS: Record<ReferenceListKey, string> & EveryCollectionIsChecked = {
-  creatureSizes: 'creature sizes',
-  creatureTypes: 'creature types',
-};
-
-/**
- * The reference lists as they arrived
- *
- * @param config - The parsed configuration object
- * @returns One error per list that is present and not a list of strings
- */
-function referenceListErrors(config: Record<string, unknown>): string[] {
-  const lists = Object.entries(REFERENCE_LIST_SUBJECTS);
-
-  return lists.flatMap(([field, subject]) => {
-    const rule = mayBe(
-      (value) => Array.isArray(value) && value.every(isText),
-      `must be an array of ${subject} when present`
-    );
-    return rule(config[field], `Field '${field}'`);
-  });
-}
-
-/**
  * One collection as it arrived, against its spec
  *
  * Whether it is there at all, whether it is an array, and then its entries. An absent *required*
@@ -1163,9 +1236,6 @@ export function validateConfigurationShape(data: unknown): ValidationResult {
   // The one non-collection shape on the configuration (TICKET-INV-03)
   errors.push(...equipmentLayoutShapeErrors(config));
 
-  // …and the two lists that are collections of plain words rather than of entities (TICKET-RACE-03)
-  errors.push(...referenceListErrors(config));
-
   const specs = Object.entries(ENTITY_SPECS) as [CollectionKey, EntitySpec][];
 
   // Required array fields
@@ -1179,6 +1249,8 @@ export function validateConfigurationShape(data: unknown): ValidationResult {
   // collection cannot be checked for presence and then forgotten for content — which is exactly
   // what happened to four of them (CR-03).
   for (const [field, spec] of specs) {
+    if (carriesRetiredShape(config, field)) continue;
+
     errors.push(...collectionErrors(config[field], field, spec));
   }
 
