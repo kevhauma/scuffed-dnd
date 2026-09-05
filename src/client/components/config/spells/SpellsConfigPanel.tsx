@@ -11,16 +11,22 @@
  * says how many matched rather than how many are on screen. Without that the section is four hundred
  * cards and a scrollbar, which is a list nobody can find anything in.
  *
+ * **The search box itself is the shell's since TICKET-POL-05**, along with every other section's;
+ * this panel's private one is gone. What is left here is the half that is genuinely about a
+ * four-hundred-row list — the *showing x–y of z* line, which stays in `headerExtra` because it is
+ * the only caller that has one. Promoting it to a shell slot is the obvious extension the day a
+ * second section wants it, and not before.
+ *
  * `useSpellManager` decides what the page holds; this renders it.
  *
  * **Validates: v4 systems/13; Requirements 21.1-21.5**
  */
 
 import { Button } from '../../ui/Button/Button';
-import { FormField } from '../../ui/FormField/FormField';
 import { Text } from '../../ui/Text/Text';
 import { ConfigEmptyState } from '../shared/ConfigEmptyState';
 import { ConfigPanelShell, NoConfigurationNotice } from '../shared/ConfigPanelShell';
+import { noMatchesMessage } from '../shared/searchEmptyMessage';
 import { SpellCard } from './SpellCard';
 import { SpellFormDialog } from './SpellFormDialog';
 import { useSpellManager } from './useSpellManager';
@@ -32,7 +38,7 @@ export function SpellsConfigPanel() {
     matchingCount,
     pagedSpells,
     search,
-    handleSearchChange,
+    searchTerm,
     currentPage,
     pageCount,
     firstShown,
@@ -66,19 +72,13 @@ export function SpellsConfigPanel() {
           Add Spell
         </Button>
       }
+      search={hasSpells ? search : undefined}
       headerExtra={
         hasSpells && (
-          <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
-            <FormField
-              label="Search"
-              placeholder="Search spells by name"
-              className="w-64"
-              value={search}
-              onChange={(event) => handleSearchChange(event.target.value)}
-            />
+          <div className="mt-4 flex flex-wrap items-end justify-end gap-4">
             <Text variant="body-small-secondary">
               {matchingCount === 0
-                ? `No spells match "${search.trim()}" of ${spells.length}`
+                ? `${noMatchesMessage('spells', searchTerm)} of ${spells.length}`
                 : `Showing ${firstShown}–${lastShown} of ${matchingCount}`}
             </Text>
           </div>
@@ -94,7 +94,7 @@ export function SpellsConfigPanel() {
       {hasSpells && matchingCount === 0 && (
         // A search that matches nothing is a different sentence from a ruleset with no spells, and
         // conflating the two tells a User their compendium is empty when it is merely filtered
-        <ConfigEmptyState message={`No spells match "${search.trim()}".`} />
+        <ConfigEmptyState message={noMatchesMessage('spells', searchTerm)} />
       )}
 
       {matchingCount > 0 && (
@@ -103,6 +103,7 @@ export function SpellsConfigPanel() {
             <SpellCard
               key={spell.id}
               spell={spell}
+              searchTerm={searchTerm}
               onEdit={handleEditSpell}
               onDelete={handleDeleteSpell}
             />

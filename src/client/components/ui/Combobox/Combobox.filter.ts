@@ -10,33 +10,23 @@
  * cleverness that can decide a User's own vocabulary is a typo and hide the row they are looking
  * for. A filter that only ever narrows on what is literally there cannot do that.
  *
- * **Folding is case and accents, and stops there.** `NFD` splits an accented letter into its base
- * and its mark, the mark is dropped, and the result is lowercased — so `olv` finds `Ölvir` and
- * `OLV` finds it too. `toLowerCase` rather than `toLocaleLowerCase`: the corpus and the typing are
- * both ruleset text rather than prose in the reader's language, and a locale-sensitive fold makes
- * matching depend on the browser's language setting, which is a bug nobody can reproduce.
+ * **Folding moved out at TICKET-POL-05, and the move is the point.** `foldForSearch` was written
+ * here; a search box over a configuration page and a filter inside a dropdown must agree about
+ * whether `olv` finds `Ölvir`, and one shared function is the only way to guarantee that rather
+ * than to hope for it. It now lives in `Highlight.match.ts`, beside the highlighter that has to
+ * mark the same spans this filter keeps, and what it does is documented there.
  *
  * No `Validates:` line: v1.0's requirements say nothing about searching a list, and Requirement 21
  * is about what the component *library* holds and how it is styled. A substring matcher implements
  * neither, and citing one because it is nearby is how `spec-navigator` ends up quoting a fiction.
  */
 
+import { foldForSearch } from '../Highlight/Highlight.match';
+
 /** One entry a `Combobox` may offer — the stored value, and how a User reads it */
 export interface ComboboxOption {
   value: string;
   label: string;
-}
-
-/**
- * A label reduced to what matching cares about
- *
- * @param text - Any label or filter term
- * @returns The same text without diacritics and in lower case
- */
-export function foldForSearch(text: string): string {
-  const decomposed = text.normalize('NFD');
-  const stripped = decomposed.replace(/\p{Diacritic}/gu, '');
-  return stripped.toLowerCase();
 }
 
 /**

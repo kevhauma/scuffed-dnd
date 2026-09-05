@@ -9,6 +9,7 @@
 import type { CurrencyTier } from '#shared/types';
 import { Button } from '../../ui/Button/Button';
 import { Card } from '../../ui/Card/Card';
+import { Highlight } from '../../ui/Highlight/Highlight';
 import { Menu } from '../../ui/Menu/Menu';
 import { Text } from '../../ui/Text/Text';
 import { editAndDelete } from '../shared/rowActionItems';
@@ -17,6 +18,8 @@ interface CurrencyTierCardProps {
   tier: CurrencyTier;
   isFirst: boolean;
   isLast: boolean;
+  /** What the page is filtered by, marked in the name; blank marks nothing (TICKET-POL-05) */
+  searchTerm?: string;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
   onMoveUp: () => void;
@@ -27,6 +30,7 @@ export function CurrencyTierCard({
   tier,
   isFirst,
   isLast,
+  searchTerm = '',
   onEdit,
   onDelete,
   onMoveUp,
@@ -52,7 +56,7 @@ export function CurrencyTierCard({
               Order: {tier.order}
             </Text>
             <Text variant="h5" as="h3">
-              {tier.name}
+              <Highlight text={tier.name} term={searchTerm} />
             </Text>
           </div>
 

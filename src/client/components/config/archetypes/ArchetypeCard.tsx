@@ -14,6 +14,7 @@
 import type { Archetype, Stat } from '#shared/types';
 import { groupStatsByAffinity } from '../../shared/affinityGroups';
 import { Card } from '../../ui/Card/Card';
+import { Highlight } from '../../ui/Highlight/Highlight';
 import { Menu } from '../../ui/Menu/Menu';
 import { Text } from '../../ui/Text/Text';
 import { editAndDelete } from '../shared/rowActionItems';
@@ -22,17 +23,25 @@ export interface ArchetypeCardProps {
   archetype: Archetype;
   /** The ruleset's stats, in display order */
   availableStats: Stat[];
+  /** What the page is filtered by, marked in the name; blank marks nothing (TICKET-POL-05) */
+  searchTerm?: string;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
 }
 
-export function ArchetypeCard({ archetype, availableStats, onEdit, onDelete }: ArchetypeCardProps) {
+export function ArchetypeCard({
+  archetype,
+  availableStats,
+  searchTerm = '',
+  onEdit,
+  onDelete,
+}: ArchetypeCardProps) {
   return (
     <Card variant="bordered" className="p-4">
       <div className="flex justify-between items-start mb-3">
         <div className="flex-1">
           <Text variant="h5" as="h3" className="mb-1">
-            {archetype.name}
+            <Highlight text={archetype.name} term={searchTerm} />
           </Text>
           {archetype.description && (
             <Text variant="body-small-secondary" as="p" className="mb-2">

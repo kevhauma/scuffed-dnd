@@ -13,6 +13,7 @@
 import { Button } from '../../ui/Button/Button';
 import { ConfigEmptyState } from '../shared/ConfigEmptyState';
 import { ConfigPanelShell, NoConfigurationNotice } from '../shared/ConfigPanelShell';
+import { noMatchesMessage } from '../shared/searchEmptyMessage';
 import { RollDefinitionCard } from './RollDefinitionCard';
 import { RollDefinitionFormDialog } from './RollDefinitionFormDialog';
 import { useRollManager } from './useRollManager';
@@ -21,6 +22,8 @@ export function RollsConfigPanel() {
   const {
     config,
     currentRolls,
+    matchingRolls,
+    search,
     availableLadders,
     availableSkillCodes,
     ladderFor,
@@ -54,18 +57,26 @@ export function RollsConfigPanel() {
           ? ['No dice ladders configured yet. A roll decomposes down a ladder, so add one first.']
           : undefined
       }
+      search={currentRolls.length > 0 ? search : undefined}
       blocked={blocked}
       onCloseBlocked={dismissBlocked}
     >
-      {currentRolls.length === 0 ? (
+      {currentRolls.length === 0 && (
         <ConfigEmptyState message="No rolls configured yet. Click 'Add Roll' to create your first roll." />
-      ) : (
+      )}
+
+      {currentRolls.length > 0 && matchingRolls.length === 0 && (
+        <ConfigEmptyState message={noMatchesMessage('rolls', search.term)} />
+      )}
+
+      {matchingRolls.length > 0 && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {currentRolls.map((roll) => (
+          {matchingRolls.map((roll) => (
             <RollDefinitionCard
               key={roll.id}
               roll={roll}
               ladder={ladderFor(roll.ladderId)}
+              searchTerm={search.term}
               onEdit={handleEdit}
               onDelete={handleDelete}
             />

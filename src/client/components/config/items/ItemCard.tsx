@@ -16,6 +16,7 @@
 import type { EquipmentSlot, Item, Skill } from '#shared/types';
 import { SkillBonusBadges } from '../../shared/SkillBonusBadges';
 import { Card } from '../../ui/Card/Card';
+import { Highlight } from '../../ui/Highlight/Highlight';
 import { Menu } from '../../ui/Menu/Menu';
 import { Text } from '../../ui/Text/Text';
 import { editAndDelete } from '../shared/rowActionItems';
@@ -25,11 +26,25 @@ interface ItemCardProps {
   equipmentSlots: EquipmentSlot[];
   /** The ruleset's skills, for spelling the template's own bonuses (TICKET-ITEM-01) */
   skills: Skill[];
+  /**
+   * What the page is filtered by; blank marks nothing (TICKET-POL-05).
+   *
+   * Marked in **both** fields the panel searches — the name and the category — because a template
+   * that survived on its category and shows no mark reads as a row the filter forgot about.
+   */
+  searchTerm?: string;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
 }
 
-export function ItemCard({ item, equipmentSlots, skills, onEdit, onDelete }: ItemCardProps) {
+export function ItemCard({
+  item,
+  equipmentSlots,
+  skills,
+  searchTerm = '',
+  onEdit,
+  onDelete,
+}: ItemCardProps) {
   const equipmentSlot = item.equipmentSlotType
     ? equipmentSlots.find((s) => s.type === item.equipmentSlotType)
     : null;
@@ -40,7 +55,7 @@ export function ItemCard({ item, equipmentSlots, skills, onEdit, onDelete }: Ite
       <div className="flex justify-between items-start mb-3">
         <div className="flex-1">
           <Text variant="body" className="font-semibold">
-            {item.name}
+            <Highlight text={item.name} term={searchTerm} />
           </Text>
           {item.description && (
             <Text variant="body-small-secondary" as="p" className="mt-1">
@@ -65,7 +80,7 @@ export function ItemCard({ item, equipmentSlots, skills, onEdit, onDelete }: Ite
           <div className="flex items-center gap-2">
             <Text variant="body-small-secondary">Category:</Text>
             <span className="text-xs px-2 py-1 bg-stone-100 border border-stone-200 rounded">
-              {item.categoryId}
+              <Highlight text={item.categoryId} term={searchTerm} />
             </span>
           </div>
         )}

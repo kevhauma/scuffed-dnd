@@ -1,9 +1,15 @@
 /**
  * Spell Manager Hook
  *
- * Owns the spells panel's store selectors, its dialog's form state, the CRUD handlers — and the two
- * things no other config manager needs, because no other entity arrives four hundred at a time:
- * **a search box and a page** (v4 systems/13, TICKET-SPL-01). The panel renders; this decides.
+ * Owns the spells panel's store selectors, its dialog's form state, the CRUD handlers — and the one
+ * thing no other config manager needs, because no other entity arrives four hundred at a time: **a
+ * page** (v4 systems/13, TICKET-SPL-01). The panel renders; this decides.
+ *
+ * **The search stopped being this hook's own at TICKET-POL-05.** This panel grew one first, because
+ * 418 spells forced the question two years of nine-row sections never did; every other section then
+ * turned out to want the same thing, so the box moved to `ConfigPanelShell` and the term to
+ * `useSearch`. What was deleted here is the state, the handler and the private `matchesSearch` —
+ * three things that were one idea — and what stayed is the half that really is only about spells.
  *
  * **The list is narrowed and then paged, in that order**, so a search reports how many spells match
  * rather than how many are on the page in front of you, and typing a letter always lands on the
@@ -16,6 +22,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import type { Spell } from '#shared/types';
 import { useConfigStore } from '../../../stores/configStore';
+import { useSearch } from '../../shared/useSearch';
 import { useEntityDialog } from '../shared/useEntityDialog';
 import { useGuardedDelete } from '../shared/useGuardedDelete';
 
@@ -73,12 +80,6 @@ function toFormText(stored: string | number | undefined): string {
   return stored === undefined ? UNSTATED : String(stored);
 }
 
-/** How the list is narrowed: a case-insensitive substring of the spell's name */
-function matchesSearch(spell: Spell, query: string): boolean {
-  const spelled = spell.name.toLowerCase();
-  return spelled.includes(query);
-}
-
 export function useSpellManager() {
   const config = useConfigStore((state) => state.config);
   const addSpell = useConfigStore((state) => state.addSpell);
@@ -90,14 +91,27 @@ export function useSpellManager() {
   const spellForm = useForm<SpellFormData>({ defaultValues: EMPTY_SPELL_FORM });
   const dialog = useEntityDialog(spellForm);
 
-  const [search, setSearch] = useState(UNSTATED);
+  const search = useSearch();
   const [page, setPage] = useState(0);
 
   const spells = config?.spells ?? [];
+  const matching = spells.filter((spell) => search.matches(spell.name));
 
-  const query = search.trim().toLowerCase();
-  const matching =
-    query === UNSTATED ? spells : spells.filter((spell) => matchesSearch(spell, query));
+  /**
+   * The search as the shell should drive it: typing narrows the list, so the page it was on stops
+   * meaning anything and the reader is put back at the first one.
+   *
+   * The one thing this panel needs that the shared state cannot know, wrapped at the one place
+   * that knows it. Clamping alone would land a narrowing term on the *last* page of the new
+   * result, which is a correct page and the wrong one to be looking at.
+   */
+  const pagedSearch = {
+    term: search.term,
+    setTerm: (next: string) => {
+      search.setTerm(next);
+      setPage(0);
+    },
+  };
 
   // Clamped rather than merely stored: deleting the last spell on the last page would otherwise
   // leave the list on a page that no longer exists, showing nothing and offering no way back
@@ -106,12 +120,6 @@ export function useSpellManager() {
   const currentPage = Math.min(page, pageCount - 1);
   const firstIndex = currentPage * SPELLS_PER_PAGE;
   const pagedSpells = matching.slice(firstIndex, firstIndex + SPELLS_PER_PAGE);
-
-  /** Typing narrows the list, so the page it was on stops meaning anything */
-  const handleSearchChange = (value: string) => {
-    setSearch(value);
-    setPage(0);
-  };
 
   const handleAddSpell = () => {
     dialog.openForAdd(EMPTY_SPELL_FORM);
@@ -168,8 +176,10 @@ export function useSpellManager() {
     matchingCount: matching.length,
     /** The page's worth, which is what the panel draws */
     pagedSpells,
-    search,
-    handleSearchChange,
+    /** The term, for the count line and the highlight in each card */
+    searchTerm: search.term,
+    /** What the shell's box is wired to — the setter that also returns to the first page */
+    search: pagedSearch,
     /** 0-based, clamped to a page that exists */
     currentPage,
     pageCount,

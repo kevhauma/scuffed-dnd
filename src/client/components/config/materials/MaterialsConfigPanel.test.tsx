@@ -25,6 +25,7 @@ vi.mock('../../../services/storage', () => ({
 
 import { useConfigStore } from '../../../stores/configStore';
 import { chooseFromCombobox, comboboxOptions } from '../../ui/Combobox/Combobox.fixtures';
+import { isShown, markedText } from '../../ui/Highlight/Highlight.fixtures';
 import { clickRowAction } from '../shared/rowActions.fixtures';
 import { MaterialsConfigPanel } from './MaterialsConfigPanel';
 
@@ -212,5 +213,85 @@ describe('MaterialsConfigPanel', () => {
     // The panel's own guidance says it too, so this matches the dialog's wording specifically
     expect(screen.getByText(/A derived stat takes its value from its formula/)).toBeDefined();
     expect(screen.getByRole('button', { name: 'Add Bonus' })).toHaveProperty('disabled', true);
+  });
+
+  describe('search over two levels (TICKET-POL-05)', () => {
+    /** Two families, so a term can hit one category by name and the other by a material inside it */
+    function renderCatalogue() {
+      useConfigStore.setState({
+        config: createConfig({
+          materialCategories: [
+            { id: 'cloth', name: 'Cloth', description: '' },
+            { id: 'metal', name: 'Metal', description: '' },
+          ],
+          materials: [
+            { id: 'fur', name: 'Fur', description: '', categoryId: 'cloth', levels: [] },
+            { id: 'silk', name: 'Silk', description: '', categoryId: 'cloth', levels: [] },
+            { id: 'iron', name: 'Iron Ore', description: '', categoryId: 'metal', levels: [] },
+          ],
+        }),
+        isLoaded: true,
+      });
+
+      render(<MaterialsConfigPanel />);
+    }
+
+    /**
+     * Type into the page's search box
+     *
+     * @param text - What the User types
+     */
+    function searchFor(text: string) {
+      const box = screen.getByLabelText('Search materials');
+      fireEvent.change(box, { target: { value: text } });
+    }
+
+    it('should keep a category whose own name matches, with every material in it', () => {
+      // Narrowing a family you asked for by name would be the search arguing with itself
+      renderCatalogue();
+      searchFor('cloth');
+
+      const cloth = isShown('Cloth');
+      const fur = isShown('Fur');
+      const silk = isShown('Silk');
+      const metal = isShown('Metal');
+      expect(cloth).toBe(true);
+      expect(fur).toBe(true);
+      expect(silk).toBe(true);
+      expect(metal).toBe(false);
+    });
+
+    it('should keep a category for the sake of a material inside it, and narrow to that material', () => {
+      renderCatalogue();
+      searchFor('silk');
+
+      const cloth = isShown('Cloth');
+      const silk = isShown('Silk');
+      const fur = isShown('Fur');
+      const metal = isShown('Metal');
+      expect(cloth).toBe(true);
+      expect(silk).toBe(true);
+      expect(fur).toBe(false);
+      expect(metal).toBe(false);
+    });
+
+    it('should mark the level the match was found at', () => {
+      renderCatalogue();
+      searchFor('iron');
+
+      const marked = markedText();
+      expect(marked).toEqual(['Iron']);
+    });
+
+    it('should say a search matched nothing rather than that the ruleset is empty', () => {
+      renderCatalogue();
+      searchFor('zzzz');
+
+      // Both nouns: the predicate keeps a category on its own name *or* on a material inside it,
+      // so naming only materials would describe half the filter (TICKET-POL-05 review)
+      const message = screen.getByText('No materials or categories match "zzzz".');
+      expect(message).toBeDefined();
+      expect(screen.queryByText(/No material categories configured yet/)).toBeNull();
+    });
   });
 });

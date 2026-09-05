@@ -35,6 +35,7 @@ import { validateFormulaChange } from '#shared/engine/formula/formulaChange';
 import { FORMULA_OWNER, scopeFor } from '#shared/engine/formula/scoping';
 import type { Stat, StatRounding } from '#shared/types';
 import { useConfigStore } from '../../../stores/configStore';
+import { useSearch } from '../../shared/useSearch';
 import { useEntityDialog } from '../shared/useEntityDialog';
 import { useGuardedDelete } from '../shared/useGuardedDelete';
 
@@ -152,6 +153,23 @@ export function useStatManager() {
   // Sorted here as well as in the store's `reorderStats`, so an imported ruleset whose `order`
   // values disagree with its array order still lists the way the User arranged it
   const currentStats = [...(config?.stats ?? [])].sort((a, b) => a.order - b.order);
+
+  const search = useSearch();
+  /**
+   * Which stats the search leaves standing, **paired with where they really sit** (TICKET-POL-05)
+   *
+   * A stat is reorderable — by drag and by its own arrows — and every one of those operations is
+   * expressed as a position in the whole list. So a filtered view cannot renumber: `Move up` on the
+   * third visible row has to move the third *stat*, not the third survivor, or a search turns the
+   * arrows into a different feature. Keeping the true index beside each match is what lets the panel
+   * render fewer cards without the ordering losing its meaning.
+   *
+   * The abbreviation is searched as well as the name because it is what a formula spells: somebody
+   * hunting the stat behind `WIS` in a formula is typing `WIS`, not `Wisdom`.
+   */
+  const matchingStats = currentStats
+    .map((stat, index) => ({ stat, index }))
+    .filter(({ stat }) => search.matches(stat.name, stat.abbreviation));
   // What a derived stat's formula may name in the flat space. Taken from `scopeFor` rather than
   // mapped by hand so the editor's completions and `FormulaPreview`'s validation read the same
   // table — today they would agree either way, but a new row in `LEGACY_CODE_SCOPES` should not
@@ -187,8 +205,13 @@ export function useStatManager() {
   /**
    * Put the stat at `from` at position `to`, and persist the whole ordering
    *
-   * @param from - The stat's current position in the displayed list
-   * @param to - Where it should land
+   * Both indices are positions in the **whole** ordered list, never among a search's survivors
+   * (TICKET-POL-05): the panel pairs each stat with its index *before* filtering, so a filtered
+   * page reorders the row the User is looking at rather than the one that happens to sit at that
+   * position in what is left.
+   *
+   * @param from - The stat's position in the whole list
+   * @param to - Where it should land, in the whole list
    */
   const handleReorder = (from: number, to: number) => {
     if (to < 0 || to >= currentStats.length || from === to) return;
@@ -223,7 +246,9 @@ export function useStatManager() {
    * the panel spreads what it is given and holds no state of its own, which is the rule every
    * other config panel follows.
    *
-   * @param index - The card's position in the displayed list
+   * @param index - The card's position in the **whole** list, not among a search's survivors
+   *   (TICKET-POL-05) — this is the path that genuinely depends on the pairing, since unlike the
+   *   arrows it does not re-derive the index by id
    * @returns The drag props for that card, plus whether it is the one being dragged
    */
   const dragHandlers = (index: number) => ({
@@ -367,6 +392,8 @@ export function useStatManager() {
     dismissBlocked,
     config,
     currentStats,
+    matchingStats,
+    search,
     availableSkillCodes,
     isDialogOpen: dialog.isOpen,
     closeDialog: dialog.close,

@@ -23,6 +23,7 @@ import type {
 } from '#shared/types';
 import { Button } from '../../ui/Button/Button';
 import { Card } from '../../ui/Card/Card';
+import { Highlight } from '../../ui/Highlight/Highlight';
 import { Menu } from '../../ui/Menu/Menu';
 import { Select } from '../../ui/Select/Select';
 import { Text } from '../../ui/Text/Text';
@@ -36,6 +37,13 @@ interface CurveCardProps {
   usages: EntityReference[];
   /** What the last regeneration in this session did, if there was one */
   report?: RegenerationReport;
+  /**
+   * What the page is filtered by; blank marks nothing (TICKET-POL-05).
+   *
+   * Marked in the display name and in the identifier a formula spells, which are the two fields
+   * the panel searches.
+   */
+  searchTerm?: string;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
   onRegenerate: (id: string) => void;
@@ -69,6 +77,7 @@ export function CurveCard({
   curve,
   usages,
   report,
+  searchTerm = '',
   onEdit,
   onDelete,
   onRegenerate,
@@ -89,10 +98,11 @@ export function CurveCard({
       <div className="flex items-start justify-between gap-4 mb-3">
         <div className="flex-1">
           <Text variant="h5" as="h3" className="mb-1">
-            {curve.displayName}
+            <Highlight text={curve.displayName} term={searchTerm} />
           </Text>
           <Text variant="highlight" as="span">
-            curve.{curve.name}
+            curve.
+            <Highlight text={curve.name} term={searchTerm} />
           </Text>
         </div>
 

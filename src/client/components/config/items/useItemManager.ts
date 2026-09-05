@@ -26,6 +26,8 @@ import { useForm } from 'react-hook-form';
 import type { Item, SkillModifier } from '#shared/types';
 import { useConfigStore } from '../../../stores/configStore';
 import { groupByLabel } from '../../shared/labelledGroups';
+import { useSearch } from '../../shared/useSearch';
+import { noMatchesMessage } from '../shared/searchEmptyMessage';
 import { useGuardedDelete } from '../shared/useGuardedDelete';
 import type { RowOption } from '../shared/ValueRowsField';
 
@@ -82,6 +84,44 @@ function sparseSkillBonuses(rows: SkillModifier[]): SkillModifier[] | undefined 
   return kept.length === 0 ? undefined : kept;
 }
 
+/** The category value standing for "don't narrow by category at all" */
+/**
+ * The category picker's "no narrowing" value
+ *
+ * Exported so the panel's picker and this hook's tests reference the constant rather than
+ * re-typing `'all'` — the sentinel is the kind of literal that drifts silently once it is spelled
+ * in three places (TICKET-POL-05 review).
+ */
+export const EVERY_CATEGORY = 'all';
+
+/**
+ * What an empty list means, given which of the two narrowings is on (TICKET-POL-05)
+ *
+ * The Items page is the one section with **two** filters, so "no items" has four different causes
+ * and only one of them is *this ruleset has no items*. Telling a User their catalog is empty when
+ * they have typed three letters into a search box is the failure CR-43 already fixed once for the
+ * category picker; a second narrowing doubles the branches rather than adding one.
+ *
+ * @param categoryFilter - The chosen category, or {@link EVERY_CATEGORY}
+ * @param term - What the User has typed, verbatim
+ * @returns The sentence the empty card should carry
+ */
+export function itemsEmptyMessage(categoryFilter: string, term: string): string {
+  const wanted = term.trim();
+  const narrowed = categoryFilter !== EVERY_CATEGORY;
+
+  if (narrowed && wanted !== '') {
+    return `No items in category "${categoryFilter}" match "${wanted}".`;
+  }
+  if (narrowed) {
+    return `No items in category "${categoryFilter}".`;
+  }
+  if (wanted !== '') {
+    return noMatchesMessage('items', wanted);
+  }
+  return "No items configured yet. Click 'Add Item' to create your first item.";
+}
+
 export function useItemManager() {
   const config = useConfigStore((state) => state.config);
   const addItem = useConfigStore((state) => state.addItem);
@@ -92,7 +132,8 @@ export function useItemManager() {
 
   const [isItemDialogOpen, setIsItemDialogOpen] = useState(false);
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
-  const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [categoryFilter, setCategoryFilter] = useState<string>(EVERY_CATEGORY);
+  const search = useSearch();
 
   const itemForm = useForm<ItemFormData>({ defaultValues: EMPTY_ITEM_FORM });
 
@@ -108,9 +149,15 @@ export function useItemManager() {
   // Get unique categories from items
   const itemCategories = Array.from(new Set(items.map((item) => item.categoryId).filter(Boolean)));
 
-  // Filter items by category
-  const filteredItems =
-    categoryFilter === 'all' ? items : items.filter((item) => item.categoryId === categoryFilter);
+  // The two narrowings **compose**, in that order (TICKET-POL-05): pick a category, then type to
+  // find something inside it. The search reads the category as well as the name, so a User who
+  // never touches the picker can still get to a category by typing its word — the picker narrows
+  // and the box finds, and neither is a second copy of the other.
+  const inCategory =
+    categoryFilter === EVERY_CATEGORY
+      ? items
+      : items.filter((item) => item.categoryId === categoryFilter);
+  const filteredItems = inCategory.filter((item) => search.matches(item.name, item.categoryId));
 
   const handleAddItem = () => {
     setEditingItemId(null);
@@ -181,6 +228,9 @@ export function useItemManager() {
     itemCategories,
     categoryFilter,
     setCategoryFilter,
+    search,
+    /** Which of the two narrowings emptied the list, as the sentence to show */
+    emptyMessage: itemsEmptyMessage(categoryFilter, search.term),
     isItemDialogOpen,
     setIsItemDialogOpen,
     editingItemId,

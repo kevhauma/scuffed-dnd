@@ -18,23 +18,26 @@
 
 import type { Passive } from '#shared/types';
 import { Card } from '../../ui/Card/Card';
+import { Highlight } from '../../ui/Highlight/Highlight';
 import { Menu } from '../../ui/Menu/Menu';
 import { Text } from '../../ui/Text/Text';
 import { editAndDelete } from '../shared/rowActionItems';
 
 interface PassiveCardProps {
   passive: Passive;
+  /** What the catalog is filtered by, marked in the name; blank marks nothing (TICKET-POL-05) */
+  searchTerm?: string;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
 }
 
-export function PassiveCard({ passive, onEdit, onDelete }: PassiveCardProps) {
+export function PassiveCard({ passive, searchTerm = '', onEdit, onDelete }: PassiveCardProps) {
   return (
     <Card variant="elevated" className="p-3">
       <div className="flex justify-between items-start gap-2">
         <div className="flex-1">
           <Text variant="body" className="font-semibold">
-            {passive.name}
+            <Highlight text={passive.name} term={searchTerm} />
           </Text>
 
           {/* An absent effect is a state, not a blank — `SpellCard`'s rule for the same field */}

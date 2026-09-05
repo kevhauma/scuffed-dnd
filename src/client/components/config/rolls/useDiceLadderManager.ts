@@ -12,6 +12,7 @@
 import { useForm } from 'react-hook-form';
 import type { DiceLadder } from '#shared/types';
 import { useConfigStore } from '../../../stores/configStore';
+import { useSearch } from '../../shared/useSearch';
 import { useEntityDialog } from '../shared/useEntityDialog';
 import { useGuardedDelete } from '../shared/useGuardedDelete';
 
@@ -64,6 +65,9 @@ export function useDiceLadderManager() {
   const dialog = useEntityDialog(form);
 
   const currentLadders = config?.diceLadders ?? [];
+
+  const search = useSearch();
+  const matchingLadders = currentLadders.filter((ladder) => search.matches(ladder.name));
 
   /**
    * The form's own refusal for a size list, ahead of the validator's report
@@ -138,6 +142,8 @@ export function useDiceLadderManager() {
     // (CR-16) — without a ruleset there is nothing for `addDiceLadder` to add to
     config,
     currentLadders,
+    matchingLadders,
+    search,
     isDialogOpen: dialog.isOpen,
     closeDialog: dialog.close,
     editingLadderId: dialog.editingId,

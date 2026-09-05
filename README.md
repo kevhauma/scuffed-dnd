@@ -75,12 +75,14 @@ yarn start
 ### Configuration Mode
 - Keep one ruleset in this browser, or several on your account — the two are shown side by side and
   never merged
+- **Search any section from its own header**, with the matched letters highlighted in whatever
+  survives — every page, from ten stats to eight hundred item templates
 - Define custom skills, weighted against the stats they grow from — a formula reaches one by name
 - Create stats with formula-based calculations
 - Build materials with bonuses and tiers
 - Catalogue gem inlays — families of socketable stones, in tiers of stat grants
-- Keep a spell compendium — cost, range and effect text per spell, searchable and paged so it stays
-  usable at four hundred of them
+- Keep a spell compendium — cost, range and effect text per spell, paged so it stays usable at four
+  hundred of them
 - Catalogue passive abilities — resistances, immunities and senses, whose effect text may compute
   from the holder's own stats and skills
 - Design items and equipment systems

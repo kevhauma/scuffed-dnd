@@ -37,6 +37,7 @@ import { useItemManager } from './useItemManager';
 export function ItemsConfigPanel() {
   const {
     config,
+    items,
     filteredItems,
     shopGroups,
     equipmentSlots,
@@ -45,6 +46,8 @@ export function ItemsConfigPanel() {
     itemCategories,
     categoryFilter,
     setCategoryFilter,
+    search,
+    emptyMessage,
     isItemDialogOpen,
     setIsItemDialogOpen,
     editingItemId,
@@ -79,6 +82,9 @@ export function ItemsConfigPanel() {
             ]
           : []),
       ]}
+      // Judged on the whole catalog rather than on what survives the two filters, so the box
+      // cannot disappear under the User's cursor (TICKET-POL-05)
+      search={items.length > 0 ? search : undefined}
       blocked={blocked}
       onCloseBlocked={dismissBlocked}
     >
@@ -113,15 +119,10 @@ export function ItemsConfigPanel() {
 
         {/* Items List */}
         {filteredItems.length === 0 ? (
-          // The shared card, with the message parameterised (CR-43) — the filter changes what
-          // "empty" means here, which is a different sentence rather than a different component
-          <ConfigEmptyState
-            message={
-              categoryFilter === 'all'
-                ? "No items configured yet. Click 'Add Item' to create your first item."
-                : `No items in category "${categoryFilter}".`
-            }
-          />
+          // The shared card, with the message parameterised (CR-43) — a filter changes what
+          // "empty" means here, which is a different sentence rather than a different component.
+          // Which of the two filters emptied it is `itemsEmptyMessage`'s answer (TICKET-POL-05)
+          <ConfigEmptyState message={emptyMessage} />
         ) : (
           <div className="space-y-6">
             {shopGroups.map((shop) => (
@@ -141,6 +142,7 @@ export function ItemsConfigPanel() {
                       item={item}
                       equipmentSlots={equipmentSlots}
                       skills={skills}
+                      searchTerm={search.term}
                       onEdit={handleEditItem}
                       onDelete={handleDeleteItem}
                     />

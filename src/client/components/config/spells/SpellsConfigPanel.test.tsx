@@ -27,6 +27,7 @@ vi.mock('../../../services/storage', () => ({
 
 import { useCharacterStore } from '../../../stores/characterStore';
 import { useConfigStore } from '../../../stores/configStore';
+import { isShown, markedText } from '../../ui/Highlight/Highlight.fixtures';
 import { clickRowAction } from '../shared/rowActions.fixtures';
 import { SpellsConfigPanel } from './SpellsConfigPanel';
 
@@ -217,7 +218,20 @@ describe('SpellsConfigPanel', () => {
       search('spell 41');
 
       expect(screen.getByText('Showing 1–9 of 9')).toBeDefined();
-      expect(screen.getByText('Spell 410')).toBeDefined();
+
+      // The name is split across a `<mark>` and a text node once the term matches part of it
+      // (TICKET-POL-05), so the row is asked for by its concatenation rather than by a plain string
+      const shown = isShown('Spell 410');
+      expect(shown).toBe(true);
+    });
+
+    it('should mark the matched letters in the rows a search leaves standing', () => {
+      render(<SpellsConfigPanel />);
+
+      search('spell 417');
+
+      const marked = markedText();
+      expect(marked).toEqual(['Spell 417']);
     });
 
     it('should say a search matched nothing rather than that the compendium is empty', () => {

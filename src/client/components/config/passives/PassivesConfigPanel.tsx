@@ -21,6 +21,7 @@
 import { Button } from '../../ui/Button/Button';
 import { ConfigEmptyState } from '../shared/ConfigEmptyState';
 import { ConfigPanelShell, NoConfigurationNotice } from '../shared/ConfigPanelShell';
+import { noMatchesMessage } from '../shared/searchEmptyMessage';
 import { PassiveCard } from './PassiveCard';
 import { PassiveFormDialog } from './PassiveFormDialog';
 import { usePassiveManager } from './usePassiveManager';
@@ -29,6 +30,8 @@ export function PassivesConfigPanel() {
   const {
     config,
     passives,
+    matchingPassives,
+    search,
     isPassiveDialogOpen,
     closePassiveDialog,
     editingPassiveId,
@@ -54,17 +57,25 @@ export function PassivesConfigPanel() {
           Add Passive
         </Button>
       }
+      search={passives.length > 0 ? search : undefined}
       blocked={blocked}
       onCloseBlocked={dismissBlocked}
     >
-      {passives.length === 0 ? (
+      {passives.length === 0 && (
         <ConfigEmptyState message="No passive abilities configured yet. Click 'Add Passive' to start the catalog." />
-      ) : (
+      )}
+
+      {passives.length > 0 && matchingPassives.length === 0 && (
+        <ConfigEmptyState message={noMatchesMessage('passive abilities', search.term)} />
+      )}
+
+      {matchingPassives.length > 0 && (
         <div className="space-y-2">
-          {passives.map((passive) => (
+          {matchingPassives.map((passive) => (
             <PassiveCard
               key={passive.id}
               passive={passive}
+              searchTerm={search.term}
               onEdit={handleEditPassive}
               onDelete={handleDeletePassive}
             />

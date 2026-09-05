@@ -74,6 +74,51 @@ describe('ConfigPanelShell', () => {
     expect(screen.queryAllByRole('note')).toHaveLength(0);
   });
 
+  it('should render a search box, named for its section, when a section passes one', () => {
+    const setTerm = vi.fn();
+    render(
+      <ConfigPanelShell
+        title="Passive Abilities"
+        description=""
+        search={{ term: 'resist', setTerm }}
+      />
+    );
+
+    // Named for the section rather than plain "Search": fourteen of these exist, and a screen
+    // reader announcing fourteen identical boxes says nothing about which list is being narrowed
+    const box: HTMLInputElement = screen.getByLabelText('Search passive abilities');
+    expect(box.value).toBe('resist');
+    expect(box.type).toBe('search');
+
+    fireEvent.change(box, { target: { value: 'immun' } });
+    expect(setTerm).toHaveBeenCalledWith('immun');
+  });
+
+  it('should render no search box for a section that passes none', () => {
+    // The equipment figure is the case: an arrangement of slots, not a list to narrow
+    render(<ConfigPanelShell title="Equipment Display" description="" />);
+
+    expect(screen.queryByLabelText(/^Search/)).toBeNull();
+  });
+
+  it('should render the search box beside the actions rather than in place of them', () => {
+    render(
+      <ConfigPanelShell
+        title="Items"
+        description=""
+        search={{ term: '', setTerm: vi.fn() }}
+        actions={
+          <Button variant="primary" onClick={vi.fn()}>
+            Add Item
+          </Button>
+        }
+      />
+    );
+
+    expect(screen.getByLabelText('Search items')).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Add Item' })).toBeDefined();
+  });
+
   it('should render the header extra inside the header, above the children', () => {
     render(
       <ConfigPanelShell

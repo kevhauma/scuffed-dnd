@@ -9,6 +9,7 @@
 import { useForm } from 'react-hook-form';
 import type { EquipmentSlot } from '#shared/types';
 import { useConfigStore } from '../../../stores/configStore';
+import { useSearch } from '../../shared/useSearch';
 import { useEntityDialog } from '../shared/useEntityDialog';
 import { useGuardedDelete } from '../shared/useGuardedDelete';
 
@@ -37,6 +38,11 @@ export function useEquipmentSlotManager() {
   const dialog = useEntityDialog(form);
 
   const equipmentSlots = config?.equipmentSlots || [];
+
+  const search = useSearch();
+  // The `type` as well as the name: a slot's type is what an item's record names it by, so somebody
+  // arriving from a template's `main_hand` is holding the type rather than the display name
+  const matchingSlots = equipmentSlots.filter((slot) => search.matches(slot.name, slot.type));
 
   const handleAdd = () => {
     dialog.openForAdd({
@@ -90,6 +96,8 @@ export function useEquipmentSlotManager() {
     dismissBlocked,
     config,
     equipmentSlots,
+    matchingSlots,
+    search,
     isDialogOpen: dialog.isOpen,
     closeDialog: dialog.close,
     editingSlotType: dialog.editingId,

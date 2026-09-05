@@ -14,6 +14,7 @@ import { Button } from '../../ui/Button/Button';
 import { Text } from '../../ui/Text/Text';
 import { ConfigEmptyState } from '../shared/ConfigEmptyState';
 import { ConfigPanelShell, NoConfigurationNotice } from '../shared/ConfigPanelShell';
+import { noMatchesMessage } from '../shared/searchEmptyMessage';
 import { CurveCard } from './CurveCard';
 import { CurveColumnDialog } from './CurveColumnDialog';
 import { CurveFormDialog } from './CurveFormDialog';
@@ -23,6 +24,8 @@ export function CurvesConfigPanel() {
   const {
     config,
     curves,
+    matchingCurves,
+    search,
     usages,
     reports,
     generatorVariables,
@@ -74,19 +77,27 @@ export function CurvesConfigPanel() {
           </Text>
         </div>
       }
+      search={curves.length > 0 ? search : undefined}
       blocked={blocked}
       onCloseBlocked={dismissBlocked}
     >
-      {curves.length === 0 ? (
+      {curves.length === 0 && (
         <ConfigEmptyState message="No curves configured yet. Click 'Add Curve' to create your first one." />
-      ) : (
+      )}
+
+      {curves.length > 0 && matchingCurves.length === 0 && (
+        <ConfigEmptyState message={noMatchesMessage('curves', search.term)} />
+      )}
+
+      {matchingCurves.length > 0 && (
         <ul className="space-y-4">
-          {curves.map((curve) => (
+          {matchingCurves.map((curve) => (
             <li key={curve.id}>
               <CurveCard
                 curve={curve}
                 usages={usages.get(curve.id) ?? []}
                 report={reports[curve.id]}
+                searchTerm={search.term}
                 onEdit={handleEditCurve}
                 onDelete={handleDeleteCurve}
                 onRegenerate={handleRegenerate}

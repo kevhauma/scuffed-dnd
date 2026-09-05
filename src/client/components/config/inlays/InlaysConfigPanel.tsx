@@ -14,9 +14,11 @@
  */
 
 import { Button } from '../../ui/Button/Button';
+import { Highlight } from '../../ui/Highlight/Highlight';
 import { Text } from '../../ui/Text/Text';
 import { ConfigEmptyState } from '../shared/ConfigEmptyState';
 import { ConfigPanelShell, NoConfigurationNotice } from '../shared/ConfigPanelShell';
+import { noMatchesMessage } from '../shared/searchEmptyMessage';
 import { InlayCard } from './InlayCard';
 import { InlayFormDialog } from './InlayFormDialog';
 import { InlayTierFormDialog } from './InlayTierFormDialog';
@@ -26,6 +28,8 @@ export function InlaysConfigPanel() {
   const {
     config,
     inlays,
+    matchingInlays,
+    search,
     inlayGroups,
     stats,
     modifiableStats,
@@ -69,18 +73,25 @@ export function InlaysConfigPanel() {
             ]
           : undefined
       }
+      search={inlays.length > 0 ? search : undefined}
       blocked={blocked}
       onCloseBlocked={dismissBlocked}
     >
-      {inlays.length === 0 ? (
+      {inlays.length === 0 && (
         <ConfigEmptyState message="No inlays configured yet. Click 'Add Inlay' to create your first gem family." />
-      ) : (
+      )}
+
+      {inlays.length > 0 && matchingInlays.length === 0 && (
+        <ConfigEmptyState message={noMatchesMessage('inlays', search.term)} />
+      )}
+
+      {matchingInlays.length > 0 && (
         <div className="space-y-6">
           {inlayGroups.map((group) => (
             <div key={group.label ?? ''} className="space-y-2">
               {group.label && (
                 <Text variant="h5" as="h3">
-                  {group.label}
+                  <Highlight text={group.label} term={search.term} />
                 </Text>
               )}
               {group.members.map((inlay) => (
@@ -88,6 +99,7 @@ export function InlaysConfigPanel() {
                   key={inlay.id}
                   inlay={inlay}
                   stats={stats}
+                  searchTerm={search.term}
                   onEdit={handleEditInlay}
                   onDelete={handleDeleteInlay}
                   onAddTier={handleAddTier}

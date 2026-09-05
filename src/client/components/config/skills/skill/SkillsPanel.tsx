@@ -13,6 +13,7 @@
 import { Button } from '../../../ui/Button/Button';
 import { ConfigEmptyState } from '../../shared/ConfigEmptyState';
 import { ConfigPanelShell, NoConfigurationNotice } from '../../shared/ConfigPanelShell';
+import { noMatchesMessage } from '../../shared/searchEmptyMessage';
 import { SkillCard } from './SkillCard';
 import { SkillFormDialog } from './SkillFormDialog';
 import { useSkillManager } from './useSkillManager';
@@ -21,6 +22,8 @@ export function SkillsPanel() {
   const {
     config,
     currentSkills,
+    matchingSkills,
+    search,
     weightableStats,
     isDialogOpen,
     closeDialog,
@@ -47,18 +50,29 @@ export function SkillsPanel() {
           Add Skill
         </Button>
       }
+      // Judged on the whole list, not the match: a box that vanished on the first keystroke that
+      // matched nothing would leave the User filtered with no way to clear it (TICKET-POL-05)
+      search={currentSkills.length > 0 ? search : undefined}
       blocked={blocked}
       onCloseBlocked={dismissBlocked}
     >
-      {currentSkills.length === 0 ? (
+      {currentSkills.length === 0 && (
         <ConfigEmptyState message="No skills configured yet. Click 'Add' to create your first skill." />
-      ) : (
+      )}
+
+      {currentSkills.length > 0 && matchingSkills.length === 0 && (
+        // A search that matched nothing is a different sentence from a ruleset with no skills
+        <ConfigEmptyState message={noMatchesMessage('skills', search.term)} />
+      )}
+
+      {matchingSkills.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {currentSkills.map((skill) => (
+          {matchingSkills.map((skill) => (
             <SkillCard
               key={skill.id}
               skill={skill}
               stats={weightableStats}
+              searchTerm={search.term}
               onEdit={handleEdit}
               onDelete={handleDelete}
             />

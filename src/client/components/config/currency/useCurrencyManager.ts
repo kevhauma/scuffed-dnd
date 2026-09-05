@@ -9,6 +9,7 @@
 import { useForm } from 'react-hook-form';
 import type { CurrencyTier } from '#shared/types';
 import { useConfigStore } from '../../../stores/configStore';
+import { useSearch } from '../../shared/useSearch';
 import { useEntityDialog } from '../shared/useEntityDialog';
 import { useGuardedDelete } from '../shared/useGuardedDelete';
 
@@ -35,6 +36,18 @@ export function useCurrencyManager() {
 
   // Get sorted currency tiers
   const currentTiers = [...(config?.currencyTiers || [])].sort((a, b) => a.order - b.order);
+
+  const search = useSearch();
+  /**
+   * The tiers the search leaves standing, **paired with where they really sit**
+   *
+   * `StatsConfigPanel`'s rule for the same reason: a tier's arrows move it by position in the whole
+   * ladder, and *first* and *last* decide whether an arrow is offered at all. Renumbering under a
+   * filter would let a User "move up" a tier that is already the lowest.
+   */
+  const matchingTiers = currentTiers
+    .map((tier, index) => ({ tier, index }))
+    .filter(({ tier }) => search.matches(tier.name));
 
   const handleAdd = () => {
     dialog.openForAdd({
@@ -112,6 +125,8 @@ export function useCurrencyManager() {
     dismissBlocked,
     config,
     currentTiers,
+    matchingTiers,
+    search,
     isDialogOpen: dialog.isOpen,
     closeDialog: dialog.close,
     editingTierId: dialog.editingId,

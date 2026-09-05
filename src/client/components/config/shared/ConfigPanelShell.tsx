@@ -18,11 +18,23 @@
  * single section needs — those arrive as `children`, `actions` or `headerExtra`. A shell with a
  * boolean per panel would hide the differences rather than share the frame.
  *
+ * **The search box is the one thing that went the other way, and the reason is worth stating**
+ * (TICKET-POL-05). The rule above bans a prop named after *one* caller; a search box is the
+ * opposite case — fifteen of the sixteen sections want the identical control in the identical
+ * place, and the sixteenth is a figure rather than a list (`EquipmentLayoutPanel` says so in its own
+ * header). Left to `headerExtra` it would be fifteen hand-written boxes and a sixteenth that
+ * drifted in width, label or placement, which is precisely the `BaseSkillPanel` divergence this
+ * shell was written to end. So the shell owns the box, its placeholder and its layout; the panel
+ * owns the term and what "matches" means for its own rows. See
+ * {@link ConfigPanelShellProps.search}.
+ *
  * **Validates: Requirements 21.4, 21.5, 21.7**
  */
 
 import type { ReactNode } from 'react';
+import type { SearchState } from '../../shared/useSearch';
 import { Card } from '../../ui/Card/Card';
+import { Input } from '../../ui/Input/Input';
 import { Text } from '../../ui/Text/Text';
 import { BlockedDeleteDialog } from './BlockedDeleteDialog';
 import type { BlockedDelete } from './useGuardedDelete';
@@ -64,6 +76,22 @@ export interface ConfigPanelShellProps {
    * owns the box and the caller owns only the sentence.
    */
   prerequisites?: string[];
+  /**
+   * The section's search box — the term and the setter, or nothing (TICKET-POL-05).
+   *
+   * One object rather than two flat props, because neither half means anything without the other
+   * and a shell handed only a term would draw a box nobody could type in. It is a `Pick` of
+   * `useSearch`'s own state, so a panel writes `search={search}` and passes its whole search along.
+   *
+   * **Pass it only when there is something to search**, and judge that on the **unfiltered** list.
+   * A box over a section with no rows is a control with nothing behind it; a box shown on the
+   * *filtered* count disappears under the User's cursor at the first keystroke that matches
+   * nothing, which is a trap rather than a tidy-up.
+   *
+   * There is no `placeholder` prop: the shell writes one from {@link ConfigPanelShellProps.title},
+   * so fourteen sections spell their own hint the same way and none of them spells it at all.
+   */
+  search?: Pick<SearchState, 'term' | 'setTerm'>;
   /** Section-specific content inside the header card, below the title row */
   headerExtra?: ReactNode;
   /** A delete the store refused, or null (TICKET-REF-02) */
@@ -77,15 +105,18 @@ export function ConfigPanelShell({
   description,
   actions,
   prerequisites,
+  search,
   headerExtra,
   blocked = null,
   onCloseBlocked,
   children,
 }: ConfigPanelShellProps) {
+  const searchLabel = `Search ${title.toLowerCase()}`;
+
   return (
     <div className="space-y-6">
       <Card className="p-6">
-        <div className="flex justify-between items-start gap-4 mb-4">
+        <div className="flex flex-wrap justify-between items-start gap-4 mb-4">
           <div>
             <Text variant="h4" as="h2" className="mb-2">
               {title}
@@ -93,8 +124,28 @@ export function ConfigPanelShell({
             <Text variant="body-secondary">{description}</Text>
           </div>
           {/* `shrink-0`: the description is the elastic half of this row. Without it the actions
-              took the squeeze and "Add Stat" broke across two lines. */}
-          {actions && <div className="flex shrink-0 gap-2">{actions}</div>}
+              took the squeeze and "Add Stat" broke across two lines. The search box joins them on
+              that side rather than between the title and the actions, so a long section name and a
+              two-button add group cannot squeeze it to nothing; `flex-wrap` above drops the whole
+              group onto its own line on a narrow viewport instead of stacking the buttons. */}
+          {(search || actions) && (
+            <div className="flex shrink-0 items-center gap-2">
+              {search && (
+                <Input
+                  type="search"
+                  // The placeholder is the visible affordance and an `aria-label` is what a screen
+                  // reader gets, because a placeholder is not a label. Named for the section, so
+                  // fourteen of these stay distinguishable — `Menu`'s rule for the same reason.
+                  aria-label={searchLabel}
+                  placeholder={searchLabel}
+                  value={search.term}
+                  onChange={(event) => search.setTerm(event.target.value)}
+                  className="w-56"
+                />
+              )}
+              {actions}
+            </div>
+          )}
         </div>
 
         {prerequisites?.map((prerequisite) => (

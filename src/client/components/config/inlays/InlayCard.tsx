@@ -17,6 +17,7 @@ import type { Inlay, Stat } from '#shared/types';
 import { StatModifierBadges } from '../../shared/StatModifierBadges';
 import { Button } from '../../ui/Button/Button';
 import { Card } from '../../ui/Card/Card';
+import { Highlight } from '../../ui/Highlight/Highlight';
 import { Menu } from '../../ui/Menu/Menu';
 import { Text } from '../../ui/Text/Text';
 import { editAndDelete } from '../shared/rowActionItems';
@@ -25,6 +26,8 @@ interface InlayCardProps {
   inlay: Inlay;
   /** The ruleset's stats, for spelling each tier bonus's target */
   stats: Stat[];
+  /** What the catalog is filtered by, marked in the name; blank marks nothing (TICKET-POL-05) */
+  searchTerm?: string;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
   onAddTier: (inlayId: string) => void;
@@ -35,6 +38,7 @@ interface InlayCardProps {
 export function InlayCard({
   inlay,
   stats,
+  searchTerm = '',
   onEdit,
   onDelete,
   onAddTier,
@@ -66,7 +70,7 @@ export function InlayCard({
               {isExpanded ? '▼' : '▶'}
             </Button>
             <Text variant="body" className="font-semibold">
-              {inlay.name}
+              <Highlight text={inlay.name} term={searchTerm} />
             </Text>
             <Text variant="body-small-secondary" className="ml-2">
               ({tierCount} tier{tierCount === 1 ? '' : 's'})

@@ -17,6 +17,7 @@
 import { useForm } from 'react-hook-form';
 import type { Skill, StatWeight } from '#shared/types';
 import { useConfigStore } from '../../../../stores/configStore';
+import { useSearch } from '../../../shared/useSearch';
 import { useEntityDialog } from '../../shared/useEntityDialog';
 import { useGuardedDelete } from '../../shared/useGuardedDelete';
 
@@ -39,7 +40,13 @@ export function useSkillManager() {
   const form = useForm<SkillFormData>({ defaultValues: EMPTY_FORM });
   const dialog = useEntityDialog(form);
 
+  const search = useSearch();
+
   const currentSkills = config?.skills ?? [];
+  // Forty-eight rows in the seeded ruleset, matched on the one thing a skill has to be found by
+  // (TICKET-POL-05). The description is deliberately not searched: it is a sentence, so including
+  // it makes a common word match half the list and the highlight land nowhere the User can see.
+  const matchingSkills = currentSkills.filter((skill) => search.matches(skill.name));
 
   /** Every stat, in the User's order — any of them may govern a skill, derived ones included */
   const weightableStats = [...(config?.stats ?? [])].sort((a, b) => a.order - b.order);
@@ -93,7 +100,11 @@ export function useSkillManager() {
 
   return {
     config,
+    /** Every skill the ruleset holds, which is what decides whether a search box is worth drawing */
     currentSkills,
+    /** The skills the search leaves standing, which is what the page draws */
+    matchingSkills,
+    search,
     weightableStats,
     isDialogOpen: dialog.isOpen,
     closeDialog: dialog.close,

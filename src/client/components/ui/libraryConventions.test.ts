@@ -10,11 +10,12 @@
  * styling, the presence of a `.style.ts`, or the completeness of the barrel, none of which
  * dependency-cruiser can see. The two are complementary rather than overlapping.
  *
- * **The last block looks *outside* `ui/`, which the rest of the file does not** (TICKET-UI-02).
- * Requirement 21.4 — feature components use the library exclusively — is a library rule whose
- * evidence lives in its consumers, so there is nowhere else it could be asserted; and it was true
- * with zero exceptions on the day it was written, which is the only moment a rule like that is
- * cheap to start enforcing.
+ * **The last two blocks look *outside* `ui/`, which the rest of the file does not** (TICKET-UI-02,
+ * TICKET-POL-05). Requirement 21.4 — feature components use the library exclusively — is a library
+ * rule whose evidence lives in its consumers, so there is nowhere else it could be asserted; and it
+ * was true with zero exceptions on the day it was written, which is the only moment a rule like
+ * that is cheap to start enforcing. The markup-string case is there on the same argument, and
+ * scans both roots because the primitive is where that temptation actually arises.
  *
  * **Validates: Requirements 21.2, 21.3, 21.4, 21.6, 21.7, 22.1, 22.4**
  */
@@ -262,6 +263,36 @@ describe('feature components compose the library', () => {
     for (const { where, source } of featureSources()) {
       expect(source, `${where} hand-rolls a menu — compose ui/Menu`).not.toMatch(
         /role=['"{]?\s*['"]?menu/
+      );
+    }
+  });
+});
+
+describe('the client builds elements, never markup strings', () => {
+  // React's raw-markup escape hatch, barred across the whole client the day it had zero uses —
+  // the same argument the two cases above make for `<button>` and `role="menu"`, and the same
+  // moment to make it (TICKET-POL-05).
+  //
+  // The trigger is `Highlight`, which puts elements around a matched substring. The obvious way to
+  // write that is to build a string with a `<mark>` in it and set it as HTML — which would take
+  // every name in the ruleset, all of it User-authored text, and evaluate it as markup. The
+  // library version slices the string and returns React children instead.
+  //
+  // Both roots are scanned rather than only the features, because on this one the temptation lives
+  // in a primitive rather than in a panel. A component that genuinely needs the escape hatch some
+  // day changes this rule out loud rather than adding itself to an exemption list.
+  it('should never set a string as a node’s HTML', () => {
+    const inLibrary = sourceFiles.map((file) => {
+      const source = readFileSync(file, 'utf8');
+      return { where: relative(file), source };
+    });
+    const inFeatures = featureSources();
+    const everywhere = [...inLibrary, ...inFeatures];
+
+    expect(everywhere.length).toBeGreaterThan(100);
+    for (const { where, source } of everywhere) {
+      expect(source, `${where} sets markup as a string — build React children instead`).not.toMatch(
+        /dangerouslySetInnerHTML/
       );
     }
   });

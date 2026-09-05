@@ -52,6 +52,7 @@ export * from './ErrorChip/ErrorChip';
 export * from './FormField/FormField';
 export * from './FormulaEditor/FormulaEditor';
 export * from './Glyph/Glyph';
+export * from './Highlight/Highlight';
 export * from './Input/Input';
 export * from './Label/Label';
 export * from './Menu/Menu';

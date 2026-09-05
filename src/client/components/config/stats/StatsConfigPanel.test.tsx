@@ -26,6 +26,7 @@ vi.mock('../../../services/storage', () => ({
 }));
 
 import { useConfigStore } from '../../../stores/configStore';
+import { isShown, markedText } from '../../ui/Highlight/Highlight.fixtures';
 import { clickRowAction } from '../shared/rowActions.fixtures';
 import { StatsConfigPanel } from './StatsConfigPanel';
 
@@ -330,6 +331,92 @@ describe('StatsConfigPanel', () => {
       fireEvent.change(dialog().getByLabelText(/^Maximum/), { target: { value: '50' } });
 
       expect(dialog().queryByText(/no ceiling/)).toBeNull();
+    });
+  });
+
+  describe('search (TICKET-POL-05)', () => {
+    /**
+     * Type into the page's search box
+     *
+     * @param text - What the User types
+     */
+    function searchFor(text: string) {
+      const box = screen.getByLabelText('Search stats');
+      fireEvent.change(box, { target: { value: text } });
+    }
+
+    it('should narrow by name', () => {
+      render(<StatsConfigPanel />);
+      searchFor('mana');
+
+      const mana = isShown('Mana');
+      const strength = isShown('Strength');
+      expect(mana).toBe(true);
+      expect(strength).toBe(false);
+    });
+
+    it('should narrow by abbreviation, which is what a formula spells', () => {
+      // The heading carries the name and the abbreviation together, so the mark is what says the
+      // abbreviation is why this row survived
+      render(<StatsConfigPanel />);
+      searchFor('APT');
+
+      const marked = markedText();
+      expect(marked).toEqual(['APT']);
+      expect(screen.queryByRole('button', { name: /^Actions for Strength/ })).toBeNull();
+    });
+
+    it('should mark both places a term appears in one card', () => {
+      // `MAN` is inside `Mana` and *is* its abbreviation — both are real matches, and marking only
+      // one of them would misreport why the row is there
+      render(<StatsConfigPanel />);
+      searchFor('MAN');
+
+      const marked = markedText();
+      expect(marked).toEqual(['Man', 'MAN']);
+    });
+
+    it('should keep reordering meaning the same thing under a filter', () => {
+      // The trap this case exists for: a filtered list renumbers, so `Move up` on the second
+      // *survivor* would move whichever stat happened to be second overall. The arrows act on a
+      // stat's real position, so `Attacks per turn` — third overall — swaps with `Mana`, the stat
+      // above it in the whole list, even though `Strength` is not on screen at all.
+      render(<StatsConfigPanel />);
+      searchFor('a');
+
+      const strengthShown = isShown('Strength STR');
+      expect(strengthShown).toBe(false);
+
+      const before = useConfigStore.getState().config?.stats ?? [];
+      const orderedBefore = [...before].sort((first, second) => first.order - second.order);
+      const namesBefore = orderedBefore.map((stat) => stat.name);
+      expect(namesBefore).toEqual(['Strength', 'Mana', 'Attacks per turn']);
+
+      const moveUp = screen.getByRole('button', { name: 'Move Attacks per turn up' });
+      fireEvent.click(moveUp);
+
+      const after = useConfigStore.getState().config?.stats ?? [];
+      const orderedAfter = [...after].sort((first, second) => first.order - second.order);
+      const namesAfter = orderedAfter.map((stat) => stat.name);
+      expect(namesAfter).toEqual(['Strength', 'Attacks per turn', 'Mana']);
+    });
+
+    it('should still offer *up* on the first stat on screen when it is not the first overall', () => {
+      // `Mana` is second overall and first among this term's survivors; a renumbered list would
+      // have taken its up-arrow away and stranded it below a stat it can no longer pass
+      render(<StatsConfigPanel />);
+      searchFor('a');
+
+      const moveUp: HTMLButtonElement = screen.getByRole('button', { name: 'Move Mana up' });
+      expect(moveUp.disabled).toBe(false);
+    });
+
+    it('should say a search matched nothing rather than that the ruleset is empty', () => {
+      render(<StatsConfigPanel />);
+      searchFor('zzzz');
+
+      expect(screen.getByText('No stats match "zzzz".')).toBeDefined();
+      expect(screen.queryByText(/No stats configured yet/)).toBeNull();
     });
   });
 });

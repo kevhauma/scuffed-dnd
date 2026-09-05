@@ -16,6 +16,7 @@
 import type { Stat } from '#shared/types';
 import { Button } from '../../ui/Button/Button';
 import { Card } from '../../ui/Card/Card';
+import { Highlight } from '../../ui/Highlight/Highlight';
 import { Menu } from '../../ui/Menu/Menu';
 import { Text } from '../../ui/Text/Text';
 import { editAndDelete } from '../shared/rowActionItems';
@@ -30,6 +31,13 @@ export interface StatCardProps {
   canMoveUp: boolean;
   /** False for the last stat */
   canMoveDown: boolean;
+  /**
+   * What the page is filtered by; blank marks nothing (TICKET-POL-05).
+   *
+   * Marked in the abbreviation as well as the name, because the panel searches both — a stat found
+   * by typing `WIS` and showing no mark reads as a row the filter let through by accident.
+   */
+  searchTerm?: string;
 }
 
 /**
@@ -62,13 +70,17 @@ export function StatCard({
   onMove,
   canMoveUp,
   canMoveDown,
+  searchTerm = '',
 }: StatCardProps) {
   return (
     <Card variant="bordered" className="p-4">
       <div className="flex justify-between items-start mb-3">
         <div className="flex-1">
           <Text variant="h5" as="h3" className="mb-1">
-            {stat.name} <span className="font-mono text-ink-500">{stat.abbreviation}</span>
+            <Highlight text={stat.name} term={searchTerm} />{' '}
+            <span className="font-mono text-ink-500">
+              <Highlight text={stat.abbreviation} term={searchTerm} />
+            </span>
           </Text>
           {stat.description && (
             <Text variant="body-small-secondary" as="p" className="mb-2">

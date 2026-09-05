@@ -5,11 +5,15 @@
  * proving the filter does **not** get clever: `humaniod` is findable as spelled, and no
  * normalisation step is allowed to decide it meant `humanoid`.
  *
+ * The `foldForSearch` cases left with the function at TICKET-POL-05 and are now in
+ * `Highlight.match.test.ts`. What stays here is what this module still decides: which options a
+ * term leaves standing, and in what order.
+ *
  * No `Validates:` line, for the reason its subject carries: no v1.0 requirement covers searching.
  */
 
 import { describe, expect, it } from 'vitest';
-import { type ComboboxOption, filterOptions, foldForSearch } from './Combobox.filter';
+import { type ComboboxOption, filterOptions } from './Combobox.filter';
 
 const CATALOGUE: ComboboxOption[] = [
   { value: 'axe', label: 'Battleaxe' },
@@ -19,23 +23,6 @@ const CATALOGUE: ComboboxOption[] = [
   { value: 'olvir', label: 'Ölvir the Elder' },
   { value: 'creme', label: 'Crème Brûlée Potion' },
 ];
-
-describe('foldForSearch', () => {
-  it('should lower the case', () => {
-    const folded = foldForSearch('Battleaxe');
-    expect(folded).toBe('battleaxe');
-  });
-
-  it('should strip diacritics without dropping the letters under them', () => {
-    const folded = foldForSearch('Crème Brûlée');
-    expect(folded).toBe('creme brulee');
-  });
-
-  it('should leave punctuation and spacing alone, so a label matches as it is written', () => {
-    const folded = foldForSearch('Iron Ore 10 — Battleaxe');
-    expect(folded).toBe('iron ore 10 — battleaxe');
-  });
-});
 
 describe('filterOptions', () => {
   it('should return every option when the filter is empty', () => {

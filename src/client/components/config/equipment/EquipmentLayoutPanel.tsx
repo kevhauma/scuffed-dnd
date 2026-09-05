@@ -9,6 +9,12 @@
  * Layout and composition only; every decision lives in `useEquipmentLayoutBuilder`, and every write
  * goes through a `configStore` action.
  *
+ * **This is the one configuration section with no search box** (TICKET-POL-05). What it draws is a
+ * *figure* — a grid whose cells have positions — rather than a list, and hiding cells that do not
+ * match a term would leave holes in the body the User is arranging. Its slots are searchable one
+ * card up, in `EquipmentSlotsConfigPanel` on the same route, which is where finding one is actually
+ * the question being asked.
+ *
  * **Validates: Requirements 7.5, 12.1, 12.2, 21.1-21.5, 22.1-22.6**
  */
 

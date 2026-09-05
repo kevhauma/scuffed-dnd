@@ -12,6 +12,7 @@ import { useForm } from 'react-hook-form';
 import type { Archetype, StatAffinity } from '#shared/types';
 import { DEFAULT_STAT_AFFINITY } from '#shared/types';
 import { useConfigStore } from '../../../stores/configStore';
+import { useSearch } from '../../shared/useSearch';
 import { useEntityDialog } from '../shared/useEntityDialog';
 import { useGuardedDelete } from '../shared/useGuardedDelete';
 
@@ -36,6 +37,11 @@ export function useArchetypeManager() {
   const dialog = useEntityDialog(form);
 
   const currentArchetypes = config?.archetypes ?? [];
+
+  const search = useSearch();
+  const matchingArchetypes = currentArchetypes.filter((archetype) =>
+    search.matches(archetype.name)
+  );
   const availableStats = [...(config?.stats ?? [])].sort((a, b) => a.order - b.order);
 
   /** A dense tagging over every configured stat, so the form has a row for each */
@@ -99,6 +105,8 @@ export function useArchetypeManager() {
     dismissBlocked,
     config,
     currentArchetypes,
+    matchingArchetypes,
+    search,
     availableStats,
     isDialogOpen: dialog.isOpen,
     closeDialog: dialog.close,

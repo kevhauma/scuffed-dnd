@@ -10,6 +10,7 @@
 
 import type { DiceLadder, RollDefinition } from '#shared/types';
 import { Card } from '../../ui/Card/Card';
+import { Highlight } from '../../ui/Highlight/Highlight';
 import { Menu } from '../../ui/Menu/Menu';
 import { Text } from '../../ui/Text/Text';
 import { editAndDelete } from '../shared/rowActionItems';
@@ -18,18 +19,26 @@ export interface RollDefinitionCardProps {
   roll: RollDefinition;
   /** The ladder this roll names, or undefined when it points at one that is gone */
   ladder?: DiceLadder;
+  /** What the page is filtered by, marked in the name; blank marks nothing (TICKET-POL-05) */
+  searchTerm?: string;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
 }
 
-export function RollDefinitionCard({ roll, ladder, onEdit, onDelete }: RollDefinitionCardProps) {
+export function RollDefinitionCard({
+  roll,
+  ladder,
+  searchTerm = '',
+  onEdit,
+  onDelete,
+}: RollDefinitionCardProps) {
   return (
     <Card variant="bordered" className="p-4">
       <div className="flex justify-between items-start mb-3">
         <div className="flex-1">
           <div className="flex items-baseline gap-2 mb-1">
             <Text variant="h5" as="h3">
-              {roll.name}
+              <Highlight text={roll.name} term={searchTerm} />
             </Text>
             {roll.category && (
               <Text variant="body-small-secondary" className="capitalize">

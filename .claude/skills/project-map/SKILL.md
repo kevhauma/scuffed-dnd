@@ -1143,14 +1143,16 @@ And two are the operator's doors into the built artefact — plain runners, not 
 
 **`ui/` — base primitives.** One folder per component holding `Name.tsx`, `Name.style.ts`,
 `Name.test.tsx`. Current set: Button, Input, Select, Textarea, Checkbox, Card, Label, Text,
-FormField, Dialog, Menu, Combobox, FormulaEditor, ValidationReport, ErrorChip — **read `ui/index.ts`
-for the live list**. They carry intrinsic styling only (colors, typography, padding, borders,
-states); margin, flex/grid, and positioning arrive from the caller's `className`.
+FormField, Dialog, Menu, Combobox, Highlight, FormulaEditor, ValidationReport, ErrorChip — **read
+`ui/index.ts` for the live list**. They carry intrinsic styling only (colors, typography, padding,
+borders, states); margin, flex/grid, and positioning arrive from the caller's `className`.
 `libraryConventions.test.ts` enforces all of that by walking the folder, so a new primitive is
 covered without editing the test — **and since TICKET-UI-02 it also looks *outside* `ui/`**, failing
 on any feature component that renders a raw `<button>`, a raw `<select>` (added by TICKET-UI-03) or
 a hand-rolled `role="menu"` (Requirement 21.4, whose evidence can only live in the library's
-consumers).
+consumers). **TICKET-POL-05 added a fourth outward-looking case**: nothing under `components/` or
+`routes/` — the library included — may hand the DOM a string of markup, which was true with zero
+exceptions the day it was written and is what keeps `Highlight` building React children.
 
 **A component may be split into dotted parts.** `Name.tsx` is the component; `Name.<part>.tsx` or
 `Name.<part>.ts` is a piece of it — `Combobox.sheet.tsx`, `Combobox.filter.ts`,
@@ -1208,9 +1210,36 @@ across configuration, creation and play. Four things worth knowing:
   silently does nothing — the same trap `Button`'s `xs` documents. `EquipmentLayoutCell`'s board
   tile is the caller that needed it.
 
-Its parts: `Combobox.sheet.tsx` (the open popover, which holds no state), `Combobox.filter.ts` (the
-case- and accent-insensitive matcher), `Combobox.placement.ts` (which way it opens), and
+Its parts: `Combobox.sheet.tsx` (the open popover, which holds no state), `Combobox.filter.ts`
+(which options a term leaves standing — it **imports** its fold from `Highlight.match.ts` since
+TICKET-POL-05 rather than owning one), `Combobox.placement.ts` (which way it opens), and
 `Combobox.fixtures.ts` (the open-filter-press driver the panel suites use to pick from one).
+
+**`Highlight`** (TICKET-POL-05) marks every occurrence of a search term inside a piece of text —
+`<Highlight text={skill.name} term={term} />` — and is **the only `<mark>`-producing module in the
+tree**. TICKET-CHAR-05 imports it as it stands for the sheet's skill rows. Four things worth knowing:
+
+- **It takes the field you searched, not the row**, so it is indifferent to what kind of entity the
+  string came from. A row that matched on two fields renders two of these.
+- **An empty term, or one that matches nothing, renders the bare string with no elements at all**,
+  which is what let fourteen cards adopt it without a single existing test changing.
+- **A plain-string `getByText` stops finding a marked row.** Testing Library's default matcher reads
+  an element's own text nodes rather than its `textContent`, so a filtered assertion must ask for the
+  concatenation — `Highlight.fixtures.ts` exports `isShown(text)` and `markedText()` for exactly
+  that, and four panel suites use them.
+- **It has no root element and so no `className`**, which is how it satisfies Requirement 21.3 by
+  construction; its style file exports `markStyles` rather than `baseStyles` and says why.
+
+Its parts: `Highlight.match.ts` (`foldForSearch`, moved here from `Combobox.filter.ts` so a page
+search and a dropdown filter cannot disagree; plus `matchesTerm` and `matchRanges`, which map folded
+offsets back through accents to the text as written) and `Highlight.fixtures.ts`.
+
+**`shared/useSearch.ts`** is the other half: the term a search box holds, plus
+`matches(...fields)` — *does the term appear in any of these strings*. Every configuration section
+calls it in its `useXManager`, hands the state to `ConfigPanelShell` (which draws the box) and names
+its own fields. **There is deliberately no shared predicate**: a skill matches on its name, an item
+on its name and category, a constant on its name and its *value*. The term is `useState` and is
+never persisted.
 
 **`config/shared/rowActionItems.ts`** is the pair every card's menu ends with — `editAndDelete({
 onEdit, onDelete })`. Extracted on arrival rather than after the fact, because sixteen identical
@@ -1238,8 +1267,9 @@ four-part shape:
 - `useXManager.ts` — the hook holding store selectors, `react-hook-form` state, and handlers
 
 **A panel's frame comes from `ConfigPanelShell`** (`config/shared/`, TICKET-DX-05) — the header
-card with its title, description and `actions`, the amber `prerequisites` notes, and the
-`BlockedDeleteDialog`. All thirteen config components compose it, so a new section is
+card with its title, description, `actions` and, since TICKET-POL-05, its **search box**; the amber
+`prerequisites` notes; and the `BlockedDeleteDialog`. All sixteen config components compose it, so a
+new section is
 `if (!config) return <NoConfigurationNotice />` plus one `<ConfigPanelShell>` — never a
 hand-written header. **Two entities on one route means two panels composed at the route**
 (`/config/items`, `/config/skills`, `/config/rolls`), each with its own shell and its own
@@ -1253,6 +1283,17 @@ item names a slot — reads it from the config and points at the panel that owns
 a list rather than a shell prop, because a section can have more than one list) and
 `NoConfigurationNotice`. Panel-specific content goes in `headerExtra` or `children`; **don't add a
 prop per panel.**
+
+**`search` is the one prop that went the other way, and the distinction is the rule rather than an
+exception to it** (TICKET-POL-05). The ban is on a prop named after *one* caller; fifteen of the
+sixteen sections want the identical control in the identical place, and the sixteenth
+(`EquipmentLayoutPanel`) is a figure rather than a list and says so in its own header. Left to
+`headerExtra` it would have been fifteen hand-written boxes and a sixteenth that drifted — the
+`BaseSkillPanel` divergence the shell exists to end. It takes the term and the setter as one object
+(`Pick<SearchState, 'term' | 'setTerm'>`, so a panel writes `search={search}`), derives the
+placeholder and `aria-label` from `title`, and is passed **only when there is something to search,
+judged on the unfiltered list** — judging on the filtered one makes the box vanish under the User's
+cursor.
 
 `config/index.ts` re-exports all of it. **`skills/shared/` is gone** (CR-37): there is one kind of
 skill left, so `BaseSkillPanel.tsx` — a one-caller render-prop wrapper over `ConfigPanelShell` —

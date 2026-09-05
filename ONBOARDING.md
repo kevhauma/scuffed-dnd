@@ -241,6 +241,10 @@ formula with `String.includes` — ask the parser.
   from the **ruleset** is a searchable `Combobox`; one whose options come from **the code** — a
   closed enum like a rounding mode — stays a `Select`. `Combobox`'s JSDoc carries the rule and its
   one exemption.
+- **Every configuration page has a search box, and it belongs to the frame.** `ConfigPanelShell`
+  draws it; the panel's `useXManager` calls `useSearch()` and decides only *what matches* for its own
+  rows. The matched letters are marked by `ui/Highlight` — the one `<mark>` in the tree, shared with
+  the character sheet's skill search.
 - Each configuration domain follows the same **four-part shape** — copy it for new domains:
   - `XConfigPanel.tsx` — layout and composition only, no logic
   - `XCard.tsx` — renders one entity
@@ -402,6 +406,12 @@ carrying a user story, the as-is / to-be, and acceptance criteria.
   `overflow-y-auto` body — a native `<select>`'s popup escapes the document, an absolutely
   positioned sheet does not. `Combobox` measures the room and flips upward; anything else that opens
   low in a long form has the same problem to solve.
+- **`getByText('Battleaxe')` stops finding a row once a search marks part of its name.** Testing
+  Library's default matcher reads an element's **own** text nodes rather than its `textContent`, so a
+  name split across a `<mark>` and a text node matches nothing — the row is intact and the query is
+  not. Ask for the concatenation instead; `ui/Highlight/Highlight.fixtures.ts` exports `isShown` and
+  `markedText` for it (learned at TICKET-POL-05, which is also why an *unfiltered* `Highlight`
+  renders no elements at all — so nothing you write today breaks when a page grows a search).
 - **One known open bug** (found by integration testing, ticketed separately): a main skill that a
   character never allocated is missing from the formula context, so *adding* a main skill to a
   ruleset breaks every existing character's sheet with an `Undefined variable` error.

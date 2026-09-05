@@ -17,6 +17,7 @@ import { Button } from '../../ui/Button/Button';
 import { Text } from '../../ui/Text/Text';
 import { ConfigEmptyState } from '../shared/ConfigEmptyState';
 import { ConfigPanelShell, NoConfigurationNotice } from '../shared/ConfigPanelShell';
+import { noMatchesMessage } from '../shared/searchEmptyMessage';
 import { StatCard } from './StatCard';
 import { StatFormDialog } from './StatFormDialog';
 import { useStatManager } from './useStatManager';
@@ -25,6 +26,8 @@ export function StatsConfigPanel() {
   const {
     config,
     currentStats,
+    matchingStats,
+    search,
     availableSkillCodes,
     isDialogOpen,
     closeDialog,
@@ -55,6 +58,7 @@ export function StatsConfigPanel() {
           Add Stat
         </Button>
       }
+      search={currentStats.length > 0 ? search : undefined}
       headerExtra={
         currentStats.length > 1 && (
           <Text variant="muted">
@@ -65,11 +69,20 @@ export function StatsConfigPanel() {
       blocked={blocked}
       onCloseBlocked={dismissBlocked}
     >
-      {currentStats.length === 0 ? (
+      {currentStats.length === 0 && (
         <ConfigEmptyState message="No stats configured yet. Click 'Add Stat' to create your first stat." />
-      ) : (
+      )}
+
+      {currentStats.length > 0 && matchingStats.length === 0 && (
+        <ConfigEmptyState message={noMatchesMessage('stats', search.term)} />
+      )}
+
+      {matchingStats.length > 0 && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {currentStats.map((stat, index) => {
+          {/* `index` is the stat's place in the **whole** list, not in what survived the search —
+              reordering means the same thing filtered as unfiltered, or the arrows would move a
+              different stat depending on what was typed (TICKET-POL-05) */}
+          {matchingStats.map(({ stat, index }) => {
             const { isDragging, ...drag } = dragHandlers(index);
             return (
               // The wrapper carries no role: dragging is the mouse path, and the card's own
@@ -77,6 +90,7 @@ export function StatsConfigPanel() {
               <div key={stat.id} {...drag} className={isDragging ? 'opacity-50' : ''}>
                 <StatCard
                   stat={stat}
+                  searchTerm={search.term}
                   onEdit={handleEdit}
                   onDelete={handleDelete}
                   onMove={handleMove}

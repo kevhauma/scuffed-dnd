@@ -8,9 +8,10 @@
  * **Validates: Concept 04; Requirements 8.1, 8.2, 21.1-21.5**
  */
 
-import { useMemo } from 'react';
+import { Fragment, useMemo } from 'react';
 import type { Race, Stat } from '#shared/types';
 import { Card } from '../../ui/Card/Card';
+import { Highlight } from '../../ui/Highlight/Highlight';
 import { Menu } from '../../ui/Menu/Menu';
 import { Text } from '../../ui/Text/Text';
 import { editAndDelete } from '../shared/rowActionItems';
@@ -19,17 +20,41 @@ interface RaceCardProps {
   race: Race;
   /** The ruleset's stats, in display order */
   availableStats: Stat[];
+  /**
+   * What the page is filtered by; blank marks nothing (TICKET-POL-05).
+   *
+   * Marked in the name and in the identity line, which are the three fields the panel searches.
+   */
+  searchTerm?: string;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
 }
 
-export function RaceCard({ race, availableStats, onEdit, onDelete }: RaceCardProps) {
+export function RaceCard({
+  race,
+  availableStats,
+  searchTerm = '',
+  onEdit,
+  onDelete,
+}: RaceCardProps) {
   /**
    * The block's total, and the total over just the stats the ruleset counts
    *
    * `countsTowardTotal` is the six-core rule Concept 01 confirms — it is what makes "human 60,
    * elf 64" checkable against the sheet rather than a number only this app agrees with.
    */
+  /**
+   * The identity words this race states, in the order the card reads them
+   *
+   * Built as a list rather than joined into one string so each word can be marked on its own
+   * (TICKET-POL-05) — the panel searches both, and a race found by typing `construct` has to show
+   * where the word was. Keyed by which field it came from, since a ruleset may legitimately spell a
+   * size and a kind the same.
+   */
+  const identityWords: { field: string; word: string }[] = [];
+  if (race.size) identityWords.push({ field: 'size', word: race.size });
+  if (race.type) identityWords.push({ field: 'type', word: race.type });
+
   const totals = useMemo(() => {
     const all = availableStats.reduce((sum, stat) => sum + (race.statValues[stat.id] ?? 0), 0);
     const counted = availableStats
@@ -43,7 +68,7 @@ export function RaceCard({ race, availableStats, onEdit, onDelete }: RaceCardPro
       <div className="flex justify-between items-start mb-3">
         <div className="flex-1">
           <Text variant="h5" as="h3" className="mb-1">
-            {race.name}
+            <Highlight text={race.name} term={searchTerm} />
           </Text>
           {race.description && (
             <Text variant="body-small-secondary" as="p" className="mb-2">
@@ -53,9 +78,17 @@ export function RaceCard({ race, availableStats, onEdit, onDelete }: RaceCardPro
           {/* The creature identity, when the race states any of it (TICKET-RACE-03). The challenge
               rate is deliberately **not** here: it is stored because the workbook has it and built
               on nothing, so the editor is its one reader. */}
-          {(race.type || race.size) && (
+          {identityWords.length > 0 && (
             <Text variant="body-small-secondary" as="p" className="mb-2">
-              {[race.size, race.type].filter(Boolean).join(' · ')}
+              {/* `Fragment` rather than a `<span>` wrapper: with no term `Highlight` renders bare
+                  text, so the line stays a run of text nodes and reads exactly as the joined
+                  string it replaced — which is what keeps an unfiltered card unchanged */}
+              {identityWords.map(({ field, word }, index) => (
+                <Fragment key={field}>
+                  {index > 0 && ' · '}
+                  <Highlight text={word} term={searchTerm} />
+                </Fragment>
+              ))}
             </Text>
           )}
         </div>

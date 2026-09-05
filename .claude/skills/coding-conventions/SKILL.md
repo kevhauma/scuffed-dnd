@@ -320,14 +320,40 @@ Two families of judgement, both concrete here rather than generic.
   **never add a prop per panel.** The shell exists because eight panels copied the frame and
   `BaseSkillPanel` had already drifted from them (h3 against h4); a shell with a boolean per caller
   would hide that kind of difference instead of sharing the frame.
-- **A panel whose entity arrives in the hundreds narrows before it draws** (TICKET-SPL-01). Most
-  config sections list everything, because a ruleset has nine stats and a couple of dozen materials;
-  the spell compendium has 418 rows, and a flat list of them is a section nobody can find anything
-  in. The shape is a search box in `headerExtra` plus a page slice, both decided in the hook —
-  **filter first, then page**, so the header counts the whole match rather than the page, and typing
-  resets to page 1. Copy
-  [useSpellManager.ts](../../../src/client/components/config/spells/useSpellManager.ts); a panel with
-  four rows does not need it and should not grow it.
+  **The one prop that went the other way says where the line is** (TICKET-POL-05): `search` is a
+  first-class slot because *fifteen of the sixteen* sections want the identical control in the
+  identical place, which is the opposite of a prop named after one caller — and `headerExtra` would
+  have meant fifteen hand-written boxes and a sixteenth that drifted. Ask *how many callers want
+  exactly this?* rather than *is a new prop allowed?*; one is a flag, most-of-them is the frame.
+- **A configuration section's search goes through the shell's slot; the panel owns only the
+  predicate** (TICKET-POL-05). The manager hook calls `useSearch()` from `components/shared/`,
+  filters its own list with `search.matches(...fields)`, and hands the state to the shell — which
+  draws the box, names it after the section, and is passed one **only when there is something to
+  search, judged on the *unfiltered* list**. There is deliberately **no shared predicate**: a skill
+  matches on its name, an item on its name and category, a constant on its name and its *value*.
+  Two rules travel with it. A list whose rows are **reorderable** filters over
+  `(entity, trueIndex)` pairs so the arrows keep acting on real positions (`useStatManager`,
+  `useCurrencyManager`) — renumbering under a filter turns *move up* into a different feature. And a
+  filtered-empty list says a **different sentence** from an unconfigured one; where two narrowings
+  can compose, which of them emptied it is a named function with its own test
+  (`itemsEmptyMessage`).
+- **Marking a matched substring is `ui/Highlight`, and there is exactly one of them.**
+  `<Highlight text={field} term={term} />` takes the field that was searched rather than the row,
+  renders the bare string when nothing matches, and builds React children — never a markup string,
+  which `libraryConventions.test.ts` now refuses across `components/` and `routes/` both. What
+  "matches" means lives once in `Highlight.match.ts`, which `Combobox.filter.ts` imports, so a page
+  search and a dropdown filter cannot disagree about whether `olv` finds `Ölvir`. **A test asserting
+  on a marked row must ask for the concatenation** — Testing Library's default matcher reads an
+  element's own text nodes, so `getByText('Battleaxe')` finds nothing once a mark splits the word;
+  `Highlight.fixtures.ts`'s `isShown` / `markedText` are the drivers.
+- **A panel whose entity arrives in the hundreds pages as well as narrowing** (TICKET-SPL-01).
+  **Every** section narrows now — the search box is the shell's, for all of them (TICKET-POL-05) —
+  but the spell compendium's 418 rows also want a page slice, and that half is still
+  `useSpellManager`'s alone. **Filter first, then page**, so the header counts the whole match rather
+  than the page, and **typing returns to page 1**: the manager wraps the shared setter to reset the
+  page, because clamping alone would land a narrowing term on the *last* page of the new result.
+  Copy [useSpellManager.ts](../../../src/client/components/config/spells/useSpellManager.ts) for the
+  paging; a panel with four rows needs none of it.
 - **Panels don't hold logic.** Store selectors, `react-hook-form` state, and handlers live in the
   `useXManager` hook; the panel destructures the hook and renders. **Every configuration domain now
   follows this** — the last exception, `FocusStatConfig`, was brought into line by TICKET-DX-03 and

@@ -17,6 +17,7 @@
 import { useForm } from 'react-hook-form';
 import type { Passive } from '#shared/types';
 import { useConfigStore } from '../../../stores/configStore';
+import { useSearch } from '../../shared/useSearch';
 import { useEntityDialog } from '../shared/useEntityDialog';
 import { useGuardedDelete } from '../shared/useGuardedDelete';
 
@@ -47,6 +48,11 @@ export function usePassiveManager() {
   const dialog = useEntityDialog(passiveForm);
 
   const passives = config?.passives ?? [];
+
+  const search = useSearch();
+  // By name only: a passive's effect is a sentence, and searching sentences makes a common word
+  // match half the catalog with the highlight landing somewhere off screen (TICKET-POL-05)
+  const matchingPassives = passives.filter((passive) => search.matches(passive.name));
 
   const handleAddPassive = () => {
     dialog.openForAdd(EMPTY_PASSIVE_FORM);
@@ -85,6 +91,8 @@ export function usePassiveManager() {
   return {
     config,
     passives,
+    matchingPassives,
+    search,
     isPassiveDialogOpen: dialog.isOpen,
     closePassiveDialog: dialog.close,
     editingPassiveId: dialog.editingId,

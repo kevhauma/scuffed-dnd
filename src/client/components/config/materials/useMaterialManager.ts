@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import type { Material, MaterialCategory, MaterialLevel, StatModifier } from '#shared/types';
 import { useConfigStore } from '../../../stores/configStore';
+import { useSearch } from '../../shared/useSearch';
 import { useGuardedDelete } from '../shared/useGuardedDelete';
 
 export interface CategoryFormData {
@@ -76,6 +77,32 @@ export function useMaterialManager() {
   });
 
   const categories = config?.materialCategories || [];
+
+  const search = useSearch();
+  /**
+   * The categories worth drawing, each with the materials worth drawing inside it (TICKET-POL-05)
+   *
+   * **This section is two levels deep, and a flat filter would answer the wrong question.** A User
+   * typing `iron` wants the material, which lives inside a category; a User typing `metals` wants
+   * the family. So a category survives on either count, and *which* rule it survived on decides what
+   * it holds: a category matched **by its own name** keeps every material in it — narrowing a group
+   * you asked for by name would be the search arguing with itself — while one that survived because
+   * a material matched shows only the materials that did.
+   *
+   * The materials are read here rather than in the panel because the panel already reads
+   * `config.materials` to fill each card, and having two places decide what a category contains is
+   * how the count in a heading starts disagreeing with the rows under it.
+   */
+  const allMaterials = config?.materials || [];
+  const matchingCategories = categories
+    .map((category) => {
+      const inCategory = allMaterials.filter((material) => material.categoryId === category.id);
+      const byName = search.matches(category.name);
+      const matchedMaterials = inCategory.filter((material) => search.matches(material.name));
+      const materials = byName ? inCategory : matchedMaterials;
+      return { category, materials, isMatch: byName || matchedMaterials.length > 0 };
+    })
+    .filter((entry) => entry.isMatch);
 
   /**
    * Every stat, in the order the User arranged them
@@ -272,6 +299,8 @@ export function useMaterialManager() {
     dismissBlocked,
     config,
     categories,
+    matchingCategories,
+    search,
     stats,
     modifiableStats,
     currencyTiers,

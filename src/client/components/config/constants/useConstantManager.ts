@@ -26,6 +26,7 @@ import {
 } from '#shared/engine/dependencies';
 import type { Constant } from '#shared/types';
 import { useConfigStore } from '../../../stores/configStore';
+import { useSearch } from '../../shared/useSearch';
 import { useEntityDialog } from '../shared/useEntityDialog';
 import { useGuardedDelete } from '../shared/useGuardedDelete';
 
@@ -60,6 +61,21 @@ export function useConstantManager() {
   const dialog = useEntityDialog(form);
 
   const constants = useMemo(() => config?.constants ?? [], [config]);
+
+  const search = useSearch();
+  /**
+   * The constants the search leaves standing (TICKET-POL-05)
+   *
+   * **Three fields, and the third is the interesting one.** A constant is found by its display
+   * name, by the identifier a formula spells (`const.bonus_divider`) — and by *what it is worth*,
+   * because half of what a User comes to this page to ask is "which of these is the 3?". Rebalancing
+   * is the whole point of the section, so the value is a first-class thing to search on rather than
+   * a curiosity. The number is bound to a string first, per the no-nested-calls rule.
+   */
+  const matchingConstants = constants.filter((constant) => {
+    const written = `${constant.value}`;
+    return search.matches(constant.displayName, constant.name, written);
+  });
 
   /**
    * Which formulas name each constant, keyed by id
@@ -144,6 +160,8 @@ export function useConstantManager() {
   return {
     config,
     constants,
+    matchingConstants,
+    search,
     usages,
     isDialogOpen: dialog.isOpen,
     closeDialog: dialog.close,

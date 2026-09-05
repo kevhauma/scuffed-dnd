@@ -1,8 +1,9 @@
 # Test Status
 
-_Last verified: 2026-09-03 (`npx vitest run`) at **TICKET-UI-03 — every dropdown is searchable**,
-the current count-setter at **4481** across 272 files. The
+_Last verified: 2026-09-04 (`npx vitest run`) at **TICKET-POL-05 — a search box on every
+configuration page**, the current count-setter at **4550** across 276 files. The
 checkpoints before it were
+**TICKET-UI-03 — every dropdown is searchable** at 4481,
 **TICKET-CHAR-06 — My Characters, and the game each one is in** at 4433,
 **TICKET-NAV-04 — the account badge becomes an avatar with a menu** at 4408,
 **TICKET-UI-02 — card and row actions behind a ⋮ menu** at 4386,
@@ -67,12 +68,12 @@ CR-08, CR-20) at 1674._
 
 ## Summary
 
-- **Total tests**: 4481
-- **Passing**: 4481 (100%)
+- **Total tests**: 4550
+- **Passing**: 4550 (100%)
 - **Skipped**: 0
 - **Failing**: 0
 
-Split across **272 files**: `server` in node, everything else in happy-dom.
+Split across **276 files**: `server` in node, everything else in happy-dom.
 
 > **This block had gone three checkpoints stale** (it read 3863 / 232 files, last true at DM-03)
 > and was corrected at LIVE-01. A summary that disagrees with the header of the very file whose job
@@ -319,6 +320,87 @@ Split across **272 files**: `server` in node, everything else in happy-dom.
 > gap is not a regression — nothing was failing at either number — it is a checkpoint that was
 > written from a partial run. PLY-01's delta is stated against the measured 2827, and the rule this
 > corrects is worth writing down: **re-measure the baseline, don't quote the last row.**
+
+## TICKET-POL-05 — +69 tests, +4 files (4481 → 4550), and one contract that had to be measured twice
+
+**The four new files carry +43**: `Highlight.match.test.ts` (**21**), `useSearch.test.ts` (**9**),
+`Highlight.test.tsx` (**7**) and `useItemManager.test.ts` (**6** — the four causes of an empty Items
+page, as arithmetic). The remaining **+26** breaks down as **+25** in five panel suites where a
+predicate had to be pinned rather than assumed — `ItemsConfigPanel.test.tsx` **+7**,
+`ConstantsConfigPanel.test.tsx` **+7**, `StatsConfigPanel.test.tsx` **+6**,
+`MaterialsConfigPanel.test.tsx` **+4**, `SpellsConfigPanel.test.tsx` **+1** — plus
+`ConfigPanelShell.test.tsx` **+3** (the slot rendering, not rendering, and sitting beside the
+actions), `libraryConventions.test.ts` **+1**, and **−3** in `Combobox.filter.test.ts`, whose
+`foldForSearch` cases went with the function to `Highlight.match.test.ts`.
+
+Fifteen sections gained a search box and only five gained cases, which is the right shape for an
+adoption: the box and the term are the shell's and are tested once, and what each panel owns is one
+line naming its own fields.
+
+**Three cases replace an assertion that would have been green against broken code**, which is the
+half worth copying:
+
+- **`matchRanges` has a `fast-check` property**, because the bug it guards is invisible in ASCII.
+  Folding *changes a string's length* — `NFD` splits an accented letter and the strip drops the mark
+  — so a range computed in folded space and applied to what the User reads marks the wrong letters.
+  Every hand-written Latin case passes either way; one explicitly decomposed `e` + U+0301 case and
+  the property (every returned range slices back to something folding equal to the term) do not.
+
+  **The property had to be corrected at review, and the correction is the lesson.** As first
+  written its generator alphabet was `a B x é Ö ü n · space · 1 · -`, every token of which folds one
+  UTF-16 unit to one — `é` is the precomposed U+00E9 — so folded offsets always equalled source
+  offsets and the bug was *unreachable from the generator*. Measured, not argued: a `matchRanges`
+  returning folded coordinates with no source-index map survives **200,000 samples** of that
+  alphabet with zero violations, and fails within a single run once `String.fromCodePoint(0x301)`
+  joins the alphabet. A property test over an alphabet that cannot express the defect is a test that
+  reads like a guard and is not one.
+- **"should render the bare text, with no elements"** is the case fourteen cards depend on and
+  nothing else would have caught. An unfiltered `Highlight` has to leave the DOM byte-identical, or
+  every existing panel test changes — the whole adoption cost turns on it, and a version that always
+  wrapped its text would pass every *filtered* case.
+- **The Stats reorder pair.** A filtered list renumbers, so *Move up* on the second survivor would
+  move whichever stat happened to be second overall. The case searches `a` (which hides `Strength`),
+  moves `Attacks per turn`, and asserts against the **store's** order — an assertion on what is on
+  screen would have passed against the renumbered version.
+
+**One test taught the ticket something rather than the other way round.** `Highlight.test.tsx`'s
+first draft asserted that a marked row *stays findable* by `getByText('Battleaxe')`. It does not:
+Testing Library's default matcher reads an element's **own** text nodes, not its `textContent`, so a
+name split across a `<mark>` and a text node matches nothing. The row is intact and the query is
+broken — a distinction that would otherwise have been discovered by whoever writes CHAR-05. The case
+now pins **both halves** (the plain string finds nothing, the concatenation finds the row), the
+component's JSDoc states it as the one surprise in the contract, and `Highlight.fixtures.ts` exists
+so the four suites that needed it say it once. `ONBOARDING.md` §9 carries it as a gotcha.
+
+**The debounce question was measured, and the measurement changed the answer's *reason*.** The
+predicate over all 830 templates × 2 fields costs **0.25–0.32 ms**; a debounce would save a third of
+a millisecond. What costs is React re-rendering the survivors, and that scales with the survivors
+rather than the ruleset — 236 cards 286 ms, 63 cards 210 ms, 1 card 6–14 ms — so **typing gets faster
+with every letter** and a debounce would slow every keystroke after the first two. The worst number
+on the page, 896 ms to clear back to all 830, is what `/config/items` already paid on every visit
+before this ticket. The fix is not to filter later but to stop drawing 830 cards, which is
+TICKET-ITEM-03; POL-05 landing first is what lets that table be built against a filtered list.
+
+**The clone `fallow audit` reports as introduced is neither introduced nor a clone.** Both groups are
+window artefacts of a diff: one spans a comment plus the `stats` / `modifiableStats` pair that
+`useInlayManager` and `useMaterialManager` have shared since INL-01, and the other is a panel's
+destructure matching its hook's return, which is the four-part shape working.
+
+The reason that first pair stays is simply the **third-caller rule** — there are two of them, and
+two similar things are cheaper duplicated. An earlier draft of this paragraph cited TICKET-ITEM-01's
+refusal to extract a look-alike as the precedent; the POL-05 review checked and that citation is
+wrong. ITEM-01's pair genuinely differed in behaviour (*the skills a bonus may target* against *sort
+and drop the derived stats*), whereas these two are both literally `[...stats].sort(order)` then
+`filter(formula === undefined)` — identical. Right outcome, wrong reason, corrected here because a
+wrong precedent gets quoted later. `dead_code_introduced` and
+`complexity_introduced` are both **0**; `fallow dead-code` finds nothing this ticket left behind,
+including everything deleted from `useSpellManager`.
+
+**One structural check was added while it was still free**: nothing under `components/` or `routes/`
+— the library included — may hand the DOM a string of markup. There were **zero** occurrences in
+`src/` the day it was written, which is the same argument `libraryConventions.test.ts` already makes
+for `<button>` and `role="menu"`, and the trigger is that the obvious way to write `Highlight` is to
+build a string with a `<mark>` in it and set it as HTML — over ruleset text the User authored.
 
 ## TICKET-UI-03 — +48 tests, +3 files (4433 → 4481), and two tests that pass for the wrong reason
 
@@ -3777,6 +3859,7 @@ cools off keeps its row with the ticket that cooled it, so the direction of trav
 
 | File | Hotspot score | First flagged by | Latest | Status |
 | --- | --- | --- | --- | --- |
+| `src/client/components/config/curves/useCurveManager.ts` · `items/useItemManager.ts` · `stats/useStatManager.ts` | 11.2 · 9.5 · 8.6 | TICKET-POL-05's run | 3 commits each, 0.22 · 0.19 · 0.17 density | ▲ **Accelerating — TICKET-POL-05**. **Three rows on one line because they are one finding**, in the shape UI-02's four-suite row records: a search box went into *fifteen* managers, and these three were already the densest of them, so the shared visit tipped them over. The visit itself is four lines each — `useSearch()`, a `filter`, two keys on the return — and **two of the three are the ones where it was not four lines**, which is the part worth watching: `useItemManager` gained `itemsEmptyMessage` (the Items page is the only section with *two* narrowings, so "empty" has four causes) and `useStatManager` gained the `(stat, index)` pairing that keeps reordering honest under a filter. `useCurveManager` is the plain case and is here on density alone — it was 0.22 before this ticket touched it. **What would earn a real tag**: MAT-04, ITEM-03 and RACE-05 all reshape a list these managers feed, so if any of them has to change *how* one filters rather than *what* it filters, the predicate wants extracting from the hook before the fourth caller, not after. Nothing to do now; the predicate is four lines and deliberately unshared, because a skill matches on its name and a constant on its value |
 | `src/client/components/config/races/RacesConfigPanel.test.tsx` · `archetypes/ArchetypesConfigPanel.test.tsx` · `rolls/RollsConfigPanel.test.tsx` · `items/ItemsConfigPanel.test.tsx` | 7.0 · 7.0 · 6.6 · 5.5 | TICKET-UI-02's run | 3 commits each, 218–326 added / 1–4 deleted, 0.11–0.14 density, 0 fan-in | ▲ **Accelerating — TICKET-UI-02**. **Four rows on one line because they are one finding**, not four: each got the *same* two-line visit — a `clickAction` helper and the call sites routed through it — because the actions they click moved behind a ⋮. The reading is the one `CharacterList.test.tsx` records one ticket earlier, generalised: **a panel suite picks up churn whenever a control it merely reaches through changes shape**, and there were fourteen such suites this time. That is the cost of a base-component adoption and it is the right cost; what would earn a real tag is a ticket that has to reshape their `createConfig` fixtures rather than re-point a click. Two of the four came out *better* than they went in — the reach is now by row name (`Actions for level 1 of Fur`) rather than by position (`edits[edits.length - 1]`), so a fixture reorder can no longer silently retarget an assertion. **The duplicated helper was paid off in the same ticket, at the review's insistence**: the first cut left each of fourteen suites owning a private copy of the same four-line `clickAction`, deferred against a trigger (*"if UI-03's combobox adoption visits these same four again"*). That was the third-caller rule applied to `rowActionItems.ts` in production code and waived for the test half of the identical change, so `config/shared/rowActions.fixtures.ts` now holds the one copy and the fourteen import it |
 | `src/client/components/config/items/ItemCard.tsx` | 5.0 | TICKET-UI-02's run | 3 commits, 155 added / 51 deleted, 0.10 density, 3 fan-in | ▲ **Accelerating — TICKET-UI-02**. The only *source* file of the eighteen touched to come back tagged, and it is here because ITEM-01 and INV-05 both reshaped it recently — this ticket's own visit **deleted more than it added** (a nine-line button pair became a seven-line menu, and the `Button` import went with it). A row recording a file getting smaller is worth keeping precisely because the tag does not distinguish: **churn is churn, and the direction is the reader's job to check.** Nothing to do; if it appears again with lines *added*, that is the signal |
 | `src/client/components/shared/AppShell.test.tsx` | 6.4 | TICKET-NAV-03's run | 3 commits, 190 added / 0 deleted, 0.13 density, 0 fan-in | ▲ **Accelerating — TICKET-NAV-03** (5.9 before this ticket's review, **6.4** after it: the `act()` wrappers the review asked for cost 0.01 density and no new case, which is the cheapest kind of movement this table records). A first row, and the number to notice is **0 lines deleted across three commits**: this file has only ever grown, and NAV-03 added seven cases to it. The growth is legitimate — the rail gained a *state* it never had, so the cases that exist are cold/warm pairs rather than variations on one setup — but the shape to watch is that every case still renders the whole shell to ask about one string in it. **The trigger for the next ticket: if it needs a third axis** (a rail that varies by mode *and* ruleset *and* something else), split the mode cases from the ruleset ones before adding, rather than after. The gate's own logic is already out in `appNav.test.ts`, which is why this file did not grow further than it did |

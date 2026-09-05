@@ -14,6 +14,7 @@
 import type { EntityReference } from '#shared/engine/dependencies';
 import type { Constant } from '#shared/types';
 import { Card } from '../../ui/Card/Card';
+import { Highlight } from '../../ui/Highlight/Highlight';
 import { Menu } from '../../ui/Menu/Menu';
 import { Text } from '../../ui/Text/Text';
 import { editAndDelete } from '../shared/rowActionItems';
@@ -23,26 +24,43 @@ interface ConstantCardProps {
   constant: Constant;
   /** Formulas naming this constant, from the reference walker */
   usages: EntityReference[];
+  /**
+   * What the page is filtered by; blank marks nothing (TICKET-POL-05).
+   *
+   * Marked in all three searched fields — the display name, the formula identifier and the value —
+   * because "which of these is the 3?" is a real question this page answers, and the number lighting
+   * up is the whole answer.
+   */
+  searchTerm?: string;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
 }
 
-export function ConstantCard({ constant, usages, onEdit, onDelete }: ConstantCardProps) {
+export function ConstantCard({
+  constant,
+  usages,
+  searchTerm = '',
+  onEdit,
+  onDelete,
+}: ConstantCardProps) {
+  const writtenValue = `${constant.value}`;
+
   return (
     <Card variant="bordered" className="p-4">
       <div className="flex items-start justify-between gap-4 mb-3">
         <div className="flex-1">
           <Text variant="h5" as="h3" className="mb-1">
-            {constant.displayName}
+            <Highlight text={constant.displayName} term={searchTerm} />
           </Text>
           <Text variant="highlight" as="span">
-            const.{constant.name}
+            const.
+            <Highlight text={constant.name} term={searchTerm} />
           </Text>
         </div>
 
         <div className="flex items-center gap-2">
           <Text variant="h4" as="p" className="text-forest">
-            {constant.value}
+            <Highlight text={writtenValue} term={searchTerm} />
           </Text>
           {constant.unit && (
             <Text variant="body-small-secondary" as="span">

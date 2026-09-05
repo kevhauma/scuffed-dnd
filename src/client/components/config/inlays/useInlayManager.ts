@@ -16,6 +16,7 @@ import { useForm } from 'react-hook-form';
 import type { Inlay, InlayTier, Stat, StatModifier } from '#shared/types';
 import { useConfigStore } from '../../../stores/configStore';
 import { groupByLabel } from '../../shared/labelledGroups';
+import { useSearch } from '../../shared/useSearch';
 import { useGuardedDelete } from '../shared/useGuardedDelete';
 
 export interface InlayFormData {
@@ -53,6 +54,11 @@ export function useInlayManager() {
   });
 
   const inlays = config?.inlays ?? [];
+
+  const search = useSearch();
+  // The family's own heading is searchable alongside its name — typing `precious` is a reasonable
+  // way to reach that half of the catalog (TICKET-POL-05)
+  const matchingInlays = inlays.filter((inlay) => search.matches(inlay.name, inlay.group));
 
   // The cards take **every** stat and the tier picker only the ones a grant can land on — the split
   // `useMaterialManager` documents, over the same `StatModifier` row and for the same two reasons
@@ -183,10 +189,14 @@ export function useInlayManager() {
   return {
     config,
     inlays,
+    matchingInlays,
+    search,
     // The sheet writes `### Common Gems` and `### Precious Gems` over its 25 families; the headings
     // are the distinct values the ruleset actually carries, which is `shared/labelledGroups`'s one
-    // rule rather than this hook's copy of it (TICKET-ITEM-01 extracted the third caller)
-    inlayGroups: groupByLabel(inlays, (inlay) => inlay.group),
+    // rule rather than this hook's copy of it (TICKET-ITEM-01 extracted the third caller).
+    // Grouped over what the **search** left standing, the way `shopGroups` is grouped over the
+    // filtered items, so narrowing cannot leave an empty heading behind (TICKET-POL-05)
+    inlayGroups: groupByLabel(matchingInlays, (inlay) => inlay.group),
     stats,
     modifiableStats,
     isInlayDialogOpen,

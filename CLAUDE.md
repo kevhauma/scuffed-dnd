@@ -172,6 +172,17 @@ acceptance criteria.
   instead of raw `<button>`/`<input>`/`<select>`/`<textarea>` — and the `<button>` **and `<select>`**
   halves are now **checked** by `components/ui/libraryConventions.test.ts`, which also fails on a
   hand-rolled `role="menu"` outside `ui/Menu/`.
+- **Every configuration section's search box is `ConfigPanelShell`'s, and the highlighter is
+  `ui/Highlight`** (TICKET-POL-05). The shell owns the box, its placeholder and its placement; the
+  panel's `useXManager` calls `useSearch()` and owns only *what matches* for its own rows — there is
+  no shared predicate, because a skill matches on its name and a constant on its **value**. This is
+  the one first-class slot the *never add a prop per panel* rule admits, and the reason is that
+  fifteen of the sixteen sections want the identical control: a prop named after one caller is the
+  thing banned, not a frame most callers share. **`<mark>` is produced in exactly one module** —
+  `ui/Highlight/Highlight.tsx`, which builds React children and never a markup string; nothing under
+  `components/` or `routes/` may hand the DOM one, and `libraryConventions.test.ts` refuses it. What
+  "matches" means lives once in `Highlight.match.ts`, which `Combobox.filter.ts` imports, so a page
+  search and a dropdown filter cannot disagree.
 - **A picker's control follows where its options come from** (TICKET-UI-03): a picker whose options
   come from the **ruleset** is a `Combobox` — searchable, `value`/`onChange`, registered through
   `Controller` in a react-hook-form field — and one whose options come from **the code** stays a

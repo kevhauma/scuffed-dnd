@@ -12,6 +12,7 @@
 import { decomposeValue, formatLadderNotation } from '#shared/engine/dice/diceLadder';
 import type { DiceLadder } from '#shared/types';
 import { Card } from '../../ui/Card/Card';
+import { Highlight } from '../../ui/Highlight/Highlight';
 import { Menu } from '../../ui/Menu/Menu';
 import { Text } from '../../ui/Text/Text';
 import { editAndDelete } from '../shared/rowActionItems';
@@ -26,17 +27,19 @@ const EXAMPLE_VALUE = 39;
 
 export interface DiceLadderCardProps {
   ladder: DiceLadder;
+  /** What the page is filtered by, marked in the name; blank marks nothing (TICKET-POL-05) */
+  searchTerm?: string;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
 }
 
-export function DiceLadderCard({ ladder, onEdit, onDelete }: DiceLadderCardProps) {
+export function DiceLadderCard({ ladder, searchTerm = '', onEdit, onDelete }: DiceLadderCardProps) {
   return (
     <Card variant="bordered" className="p-4">
       <div className="flex justify-between items-start mb-3">
         <div className="flex-1">
           <Text variant="h5" as="h3" className="mb-1">
-            {ladder.name}
+            <Highlight text={ladder.name} term={searchTerm} />
           </Text>
           {ladder.description && (
             <Text variant="body-small-secondary" as="p" className="mb-2">

@@ -16,6 +16,7 @@ import type { CurrencyTier, Material, Stat } from '#shared/types';
 import { StatModifierBadges } from '../../shared/StatModifierBadges';
 import { Button } from '../../ui/Button/Button';
 import { Card } from '../../ui/Card/Card';
+import { Highlight } from '../../ui/Highlight/Highlight';
 import { Menu } from '../../ui/Menu/Menu';
 import { Text } from '../../ui/Text/Text';
 import { editAndDelete } from '../shared/rowActionItems';
@@ -25,6 +26,8 @@ interface MaterialCardProps {
   /** The ruleset's stats, for spelling each tier bonus's target (TICKET-MAT-01) */
   stats: Stat[];
   currencyTiers: CurrencyTier[];
+  /** What the page is filtered by, marked in the name; blank marks nothing (TICKET-POL-05) */
+  searchTerm?: string;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
   onAddLevel: (materialId: string) => void;
@@ -36,6 +39,7 @@ export function MaterialCard({
   material,
   stats,
   currencyTiers,
+  searchTerm = '',
   onEdit,
   onDelete,
   onAddLevel,
@@ -62,7 +66,7 @@ export function MaterialCard({
               {isExpanded ? '▼' : '▶'}
             </Button>
             <Text variant="body" className="font-semibold">
-              {material.name}
+              <Highlight text={material.name} term={searchTerm} />
             </Text>
             <Text variant="body-small-secondary" className="ml-2">
               ({material.levels.length} level{material.levels.length !== 1 ? 's' : ''})

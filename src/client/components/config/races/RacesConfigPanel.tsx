@@ -16,6 +16,7 @@
 import { Button } from '../../ui/Button/Button';
 import { ConfigEmptyState } from '../shared/ConfigEmptyState';
 import { ConfigPanelShell, NoConfigurationNotice } from '../shared/ConfigPanelShell';
+import { noMatchesMessage } from '../shared/searchEmptyMessage';
 import { RaceCard } from './RaceCard';
 import { RaceFormDialog } from './RaceFormDialog';
 import { ReferenceListEditor } from './ReferenceListEditor';
@@ -25,6 +26,8 @@ export function RacesConfigPanel() {
   const {
     config,
     currentRaces,
+    matchingRaces,
+    search,
     availableStats,
     creatureSizes,
     creatureTypes,
@@ -60,6 +63,7 @@ export function RacesConfigPanel() {
           ? ['No stats configured yet. A race is a stat block, so add stats first.']
           : undefined
       }
+      search={currentRaces.length > 0 ? search : undefined}
       headerExtra={
         <div className="mt-6 grid grid-cols-1 gap-6 border-t border-stone-200 pt-6 lg:grid-cols-2">
           <ReferenceListEditor
@@ -83,15 +87,22 @@ export function RacesConfigPanel() {
       blocked={blocked}
       onCloseBlocked={dismissBlocked}
     >
-      {currentRaces.length === 0 ? (
+      {currentRaces.length === 0 && (
         <ConfigEmptyState message="No races configured yet. Click 'Add Race' to create your first race." />
-      ) : (
+      )}
+
+      {currentRaces.length > 0 && matchingRaces.length === 0 && (
+        <ConfigEmptyState message={noMatchesMessage('races', search.term)} />
+      )}
+
+      {matchingRaces.length > 0 && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {currentRaces.map((race) => (
+          {matchingRaces.map((race) => (
             <RaceCard
               key={race.id}
               race={race}
               availableStats={availableStats}
+              searchTerm={search.term}
               onEdit={handleEdit}
               onDelete={handleDelete}
             />

@@ -13,6 +13,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { Configuration, Item, Skill } from '#shared/types/config';
 import { useConfigStore } from '../../../stores/configStore';
 import { chooseFromCombobox } from '../../ui/Combobox/Combobox.fixtures';
+import { isShown, markedText } from '../../ui/Highlight/Highlight.fixtures';
 import { clickRowEdit } from '../shared/rowActions.fixtures';
 import { ItemsConfigPanel } from './ItemsConfigPanel';
 
@@ -192,6 +193,111 @@ describe('ItemsConfigPanel', () => {
       expect(screen.queryByText('Battleaxe')).toBeNull();
       expect(screen.getByRole('heading', { name: 'Grocery' })).toBeDefined();
       expect(screen.queryByRole('heading', { name: 'Forge' })).toBeNull();
+    });
+
+    describe('search, and how it composes with the category filter (TICKET-POL-05)', () => {
+      /** The two-category catalog both narrowings are exercised against */
+      function renderCatalogue() {
+        useConfigStore.setState({
+          config: createConfig([
+            { id: 'axe', name: 'Battleaxe', description: '', categoryId: 'Arsenal' },
+            { id: 'bow', name: 'Longbow', description: '', categoryId: 'Arsenal' },
+            { id: 'bread', name: 'Breadaxe', description: '', categoryId: 'Bakery' },
+          ]),
+          isLoaded: true,
+        });
+
+        render(<ItemsConfigPanel />);
+      }
+
+      /**
+       * Type into the page's search box
+       *
+       * @param text - What the User types
+       */
+      function searchFor(text: string) {
+        const box = screen.getByLabelText('Search items');
+        fireEvent.change(box, { target: { value: text } });
+      }
+
+      it('should narrow the catalog by name as the User types', () => {
+        renderCatalogue();
+        searchFor('longbow');
+
+        const longbow = isShown('Longbow');
+        const battleaxe = isShown('Battleaxe');
+        const breadaxe = isShown('Breadaxe');
+        expect(longbow).toBe(true);
+        expect(battleaxe).toBe(false);
+        expect(breadaxe).toBe(false);
+      });
+
+      it("should narrow on a template's category as well as its name", () => {
+        // The Items predicate reads more than the name, which is the whole reason each panel owns
+        // its own rather than inheriting a shared one
+        renderCatalogue();
+        searchFor('bakery');
+
+        const breadaxe = isShown('Breadaxe');
+        const longbow = isShown('Longbow');
+        expect(breadaxe).toBe(true);
+        expect(longbow).toBe(false);
+      });
+
+      it('should narrow *within* a chosen category rather than replacing it', () => {
+        renderCatalogue();
+        chooseFromCombobox('Filter by category', 'Arsenal');
+        searchFor('axe');
+
+        // `Breadaxe` matches the term and is in the other category, so composition is what keeps
+        // it out; a search that replaced the category filter would show it
+        const battleaxe = isShown('Battleaxe');
+        const breadaxe = isShown('Breadaxe');
+        const longbow = isShown('Longbow');
+        expect(battleaxe).toBe(true);
+        expect(breadaxe).toBe(false);
+        expect(longbow).toBe(false);
+      });
+
+      it('should say which of the two narrowings emptied the list', () => {
+        renderCatalogue();
+
+        searchFor('zzzz');
+        expect(screen.getByText('No items match "zzzz".')).toBeDefined();
+
+        chooseFromCombobox('Filter by category', 'Bakery');
+        expect(screen.getByText('No items in category "Bakery" match "zzzz".')).toBeDefined();
+
+        // Clearing the term leaves the category narrowing standing, and Bakery has a template, so
+        // the list comes back rather than blaming anything — the fourth branch is `Arsenal`'s to
+        // prove, and `useItemManager.test.ts` covers all four as arithmetic
+        searchFor('');
+        const breadaxe = isShown('Breadaxe');
+        expect(breadaxe).toBe(true);
+      });
+
+      it('should mark the matched letters in a surviving row', () => {
+        renderCatalogue();
+        searchFor('bread');
+
+        const marked = markedText();
+        expect(marked).toEqual(['Bread']);
+      });
+
+      it('should keep the box on screen when the term matches nothing', () => {
+        // Judged on the unfiltered catalog: a box that disappeared here would leave the User
+        // filtered to nothing with no way to clear it
+        renderCatalogue();
+        searchFor('zzzz');
+
+        expect(screen.getByLabelText('Search items')).toBeDefined();
+      });
+
+      it('should offer no search box at all before the ruleset has items', () => {
+        render(<ItemsConfigPanel />);
+
+        expect(screen.queryByLabelText('Search items')).toBeNull();
+      });
     });
 
     it('should spell a saved templates bonuses by skill name on its card', () => {

@@ -17,6 +17,7 @@ import { validateFormulaChange } from '#shared/engine/formula/formulaChange';
 import { FORMULA_OWNER, scopeFor } from '#shared/engine/formula/scoping';
 import type { RollCategory, RollDefinition } from '#shared/types';
 import { useConfigStore } from '../../../stores/configStore';
+import { useSearch } from '../../shared/useSearch';
 import { useEntityDialog } from '../shared/useEntityDialog';
 import { useGuardedDelete } from '../shared/useGuardedDelete';
 
@@ -50,6 +51,9 @@ export function useRollManager() {
 
   const availableLadders = config?.diceLadders ?? [];
   const currentRolls = [...(config?.rollDefinitions ?? [])].sort((a, b) => a.order - b.order);
+
+  const search = useSearch();
+  const matchingRolls = currentRolls.filter((roll) => search.matches(roll.name));
 
   // The bare codes a roll input may name, for the editor's autocomplete. Read from `scopeFor`
   // rather than mapped by hand (CR-25), so the completions, `FormulaPreview` and the save-time
@@ -140,6 +144,8 @@ export function useRollManager() {
     dismissBlocked,
     config,
     currentRolls,
+    matchingRolls,
+    search,
     availableLadders,
     availableSkillCodes,
     ladderFor,

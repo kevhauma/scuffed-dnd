@@ -22,6 +22,7 @@ vi.mock('../../../services/storage', () => ({
 }));
 
 import { useConfigStore } from '../../../stores/configStore';
+import { isShown, markedText } from '../../ui/Highlight/Highlight.fixtures';
 import { clickRowAction } from '../shared/rowActions.fixtures';
 import { ConstantsConfigPanel } from './ConstantsConfigPanel';
 
@@ -210,10 +211,90 @@ describe('ConstantsConfigPanel', () => {
   });
 
   it('should show the empty state for a ruleset with no constants', () => {
-    useConfigStore.setState({ config: { ...structuredClone(config), constants: [] } });
+    const base = structuredClone(config);
+    useConfigStore.setState({ config: { ...base, constants: [] } });
 
     render(<ConstantsConfigPanel />);
 
     expect(screen.getByText(/No constants configured yet/)).toBeDefined();
+  });
+
+  describe('search (TICKET-POL-05)', () => {
+    /**
+     * Type into the page's search box
+     *
+     * @param text - What the User types
+     */
+    function searchFor(text: string) {
+      const box = screen.getByLabelText('Search constants');
+      fireEvent.change(box, { target: { value: text } });
+    }
+
+    it('should narrow by display name', () => {
+      render(<ConstantsConfigPanel />);
+      searchFor('bonus');
+
+      const divider = isShown('Bonus divider');
+      const apt = isShown('APT value');
+      expect(divider).toBe(true);
+      expect(apt).toBe(false);
+    });
+
+    it('should narrow by the identifier a formula spells', () => {
+      // Somebody arriving from a formula is holding `apt_value`, not `APT value`
+      render(<ConstantsConfigPanel />);
+      searchFor('apt_value');
+
+      const apt = isShown('APT value');
+      const divider = isShown('Bonus divider');
+      expect(apt).toBe(true);
+      expect(divider).toBe(false);
+    });
+
+    it("should narrow by the constant's *value*, which is more than its name", () => {
+      // The predicate that reads past the name: "which of these is the 30?" is a real question
+      // this page is asked, and it is why each panel owns its own predicate rather than sharing one
+      render(<ConstantsConfigPanel />);
+      searchFor('30');
+
+      const apt = isShown('APT value');
+      const divider = isShown('Bonus divider');
+      expect(apt).toBe(true);
+      expect(divider).toBe(false);
+    });
+
+    it('should mark the matched letters in a surviving card', () => {
+      render(<ConstantsConfigPanel />);
+      searchFor('divider');
+
+      // Once in the display name, once inside `const.bonus_divider`
+      const marked = markedText();
+      expect(marked).toEqual(['divider', 'divider']);
+    });
+
+    it('should mark the value when the value is what matched', () => {
+      render(<ConstantsConfigPanel />);
+      searchFor('30');
+
+      const marked = markedText();
+      expect(marked).toEqual(['30']);
+    });
+
+    it('should say a search matched nothing rather than that the ruleset is empty', () => {
+      render(<ConstantsConfigPanel />);
+      searchFor('zzzz');
+
+      expect(screen.getByText('No constants match "zzzz".')).toBeDefined();
+      expect(screen.queryByText(/No constants configured yet/)).toBeNull();
+    });
+
+    it('should offer no box before the ruleset has constants', () => {
+      const base = structuredClone(config);
+      useConfigStore.setState({ config: { ...base, constants: [] } });
+
+      render(<ConstantsConfigPanel />);
+
+      expect(screen.queryByLabelText('Search constants')).toBeNull();
+    });
   });
 });

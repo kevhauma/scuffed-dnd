@@ -43,6 +43,7 @@ import type { Character } from '#shared/types/character';
 import type { Configuration, Spell, Stat } from '#shared/types/config';
 import { selectCharacter, useCharacterStore } from '../../../stores/characterStore';
 import { useConfigStore } from '../../../stores/configStore';
+import { matchesTerm } from '../../ui/Highlight/Highlight.match';
 import { useIsDungeonMaster } from '../dm/useIsDungeonMaster';
 
 /**
@@ -142,12 +143,6 @@ interface CastingPool {
   current: number;
 }
 
-/** How the picker narrows the compendium: a case-insensitive substring of the spell's name */
-function matchesSearch(spell: Spell, query: string): boolean {
-  const spelled = spell.name.toLowerCase();
-  return spelled.includes(query);
-}
-
 /** The resource stats a cast may draw on, in the ruleset's own order */
 function castingPools(stats: Stat[], currents: Record<string, number>): CastingPool[] {
   return stats
@@ -194,7 +189,10 @@ function searchUnlearned(
   const learned = character === null ? [] : learnedSpellIdsOf(character);
   const unlearned = compendium.filter((spell) => !learned.includes(spell.id));
 
-  return unlearned.filter((spell) => matchesSearch(spell, query));
+  // The same fold every configuration page and every dropdown uses (TICKET-POL-05), so `olv` finds
+  // `Ölvir` here too. It was a private case-insensitive `includes` until the POL-05 review noticed
+  // this surviving twin of the matcher that ticket deleted from `useSpellManager`.
+  return unlearned.filter((spell) => matchesTerm(spell.name, query));
 }
 
 /**

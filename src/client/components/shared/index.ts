@@ -21,3 +21,4 @@ export * from './TavernBackdrop';
 export * from './TavernSign';
 export * from './useAppHydration';
 export * from './useAppMode';
+export * from './useSearch';

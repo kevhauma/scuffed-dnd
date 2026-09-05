@@ -15,6 +15,7 @@
 import { useForm } from 'react-hook-form';
 import type { Race } from '#shared/types';
 import { useConfigStore } from '../../../stores/configStore';
+import { useSearch } from '../../shared/useSearch';
 import { useEntityDialog } from '../shared/useEntityDialog';
 import { useGuardedDelete } from '../shared/useGuardedDelete';
 
@@ -92,6 +93,19 @@ export function useRaceManager() {
   const dialog = useEntityDialog(form);
 
   const currentRaces = config?.races || [];
+
+  const search = useSearch();
+  /**
+   * The races the search leaves standing (TICKET-POL-05)
+   *
+   * Name, kind and size, because *"which of these are the constructs?"* is the question a
+   * twenty-five-row bestiary is actually asked. Both identity fields are the User's own words —
+   * `humaniod` is what the workbook spells — and substring matching finds them as written, which is
+   * the whole reason the fold does nothing cleverer than case and accents.
+   */
+  const matchingRaces = currentRaces.filter((race) =>
+    search.matches(race.name, race.type, race.size)
+  );
   // A race's stat block has one row per configured stat, in the User's display order — so a stat
   // added to the ruleset grows every block rather than leaving a race half-defined (TICKET-RACE-01)
   const availableStats = [...(config?.stats ?? [])].sort((a, b) => a.order - b.order);
@@ -181,6 +195,8 @@ export function useRaceManager() {
     dismissBlocked,
     config,
     currentRaces,
+    matchingRaces,
+    search,
     availableStats,
     creatureSizes,
     creatureTypes,

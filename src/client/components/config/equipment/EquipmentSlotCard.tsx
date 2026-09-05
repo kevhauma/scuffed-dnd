@@ -14,17 +14,29 @@ import type { EquipmentSlot } from '#shared/types';
 import { Card } from '../../ui/Card/Card';
 import { Glyph } from '../../ui/Glyph/Glyph';
 import { GLYPH_LABELS } from '../../ui/Glyph/Glyph.catalogue';
+import { Highlight } from '../../ui/Highlight/Highlight';
 import { Menu } from '../../ui/Menu/Menu';
 import { Text } from '../../ui/Text/Text';
 import { editAndDelete } from '../shared/rowActionItems';
 
 interface EquipmentSlotCardProps {
   slot: EquipmentSlot;
+  /**
+   * What the page is filtered by; blank marks nothing (TICKET-POL-05).
+   *
+   * Marked in the name and in the `type`, which are the two fields the panel searches.
+   */
+  searchTerm?: string;
   onEdit: (type: string) => void;
   onDelete: (type: string) => void;
 }
 
-export function EquipmentSlotCard({ slot, onEdit, onDelete }: EquipmentSlotCardProps) {
+export function EquipmentSlotCard({
+  slot,
+  searchTerm = '',
+  onEdit,
+  onDelete,
+}: EquipmentSlotCardProps) {
   const { placement } = slot;
 
   return (
@@ -36,10 +48,10 @@ export function EquipmentSlotCard({ slot, onEdit, onDelete }: EquipmentSlotCardP
           )}
           <div className="flex-1">
             <Text variant="h5" as="h3" className="mb-1">
-              {slot.name}
+              <Highlight text={slot.name} term={searchTerm} />
             </Text>
             <Text variant="body-small-secondary" className="text-xs mb-2">
-              Type: {slot.type}
+              Type: <Highlight text={slot.type} term={searchTerm} />
             </Text>
             <Text variant="body-small-secondary" className="text-xs mb-2">
               {placement

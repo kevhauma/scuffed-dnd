@@ -9,6 +9,7 @@
 import { Button } from '../../ui/Button/Button';
 import { ConfigEmptyState } from '../shared/ConfigEmptyState';
 import { ConfigPanelShell, NoConfigurationNotice } from '../shared/ConfigPanelShell';
+import { noMatchesMessage } from '../shared/searchEmptyMessage';
 import { MaterialCategoryCard } from './MaterialCategoryCard';
 import { MaterialCategoryFormDialog } from './MaterialCategoryFormDialog';
 import { MaterialFormDialog } from './MaterialFormDialog';
@@ -19,6 +20,8 @@ export function MaterialsConfigPanel() {
   const {
     config,
     categories,
+    matchingCategories,
+    search,
     stats,
     modifiableStats,
     currencyTiers,
@@ -73,20 +76,34 @@ export function MaterialsConfigPanel() {
           ? ['No currency tiers configured yet. Add currency tiers first to set material values.']
           : []),
       ]}
+      search={categories.length > 0 ? search : undefined}
       blocked={blocked}
       onCloseBlocked={dismissBlocked}
     >
-      {categories.length === 0 ? (
+      {categories.length === 0 && (
         <ConfigEmptyState message="No material categories configured yet. Click 'Add Category' to create your first category." />
-      ) : (
+      )}
+
+      {/* Both nouns, because the predicate reads both: a category survives on its own name *or* on
+          holding a material that matched (TICKET-POL-05 review — this said "materials" while what
+          it filtered was categories) */}
+      {categories.length > 0 && matchingCategories.length === 0 && (
+        <ConfigEmptyState message={noMatchesMessage('materials or categories', search.term)} />
+      )}
+
+      {matchingCategories.length > 0 && (
         <div className="space-y-4">
-          {categories.map((category) => (
+          {/* Which materials a category holds is the hook's answer, not a second filter here: a
+              search may narrow *inside* a family, and two places deciding that is how a heading's
+              count starts disagreeing with the rows under it (TICKET-POL-05) */}
+          {matchingCategories.map(({ category, materials }) => (
             <MaterialCategoryCard
               key={category.id}
               category={category}
-              materials={config.materials.filter((m) => m.categoryId === category.id)}
+              materials={materials}
               stats={stats}
               currencyTiers={currencyTiers}
+              searchTerm={search.term}
               onEditCategory={handleEditCategory}
               onDeleteCategory={handleDeleteCategory}
               onAddMaterial={() => handleAddMaterial(category.id)}

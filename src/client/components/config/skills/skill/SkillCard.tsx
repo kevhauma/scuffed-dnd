@@ -12,6 +12,7 @@
 
 import type { Skill, Stat } from '#shared/types';
 import { Card } from '../../../ui/Card/Card';
+import { Highlight } from '../../../ui/Highlight/Highlight';
 import { Menu } from '../../../ui/Menu/Menu';
 import { Text } from '../../../ui/Text/Text';
 import { editAndDelete } from '../../shared/rowActionItems';
@@ -20,18 +21,20 @@ interface SkillCardProps {
   skill: Skill;
   /** The ruleset's stats, for spelling each weight row's target */
   stats: Stat[];
+  /** What the page is filtered by, marked in the name; blank marks nothing (TICKET-POL-05) */
+  searchTerm?: string;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
 }
 
-export function SkillCard({ skill, stats, onEdit, onDelete }: SkillCardProps) {
+export function SkillCard({ skill, stats, searchTerm = '', onEdit, onDelete }: SkillCardProps) {
   const abbreviationById = new Map(stats.map((stat) => [stat.id, stat.abbreviation]));
 
   return (
     <Card variant="bordered" className="p-4">
       <div className="flex justify-between items-start mb-3">
         <Text variant="h5" as="h3">
-          {skill.name}
+          <Highlight text={skill.name} term={searchTerm} />
         </Text>
         <Menu
           label={`Actions for ${skill.name}`}

@@ -16,6 +16,7 @@
 import { Button } from '../../ui/Button/Button';
 import { ConfigEmptyState } from '../shared/ConfigEmptyState';
 import { ConfigPanelShell, NoConfigurationNotice } from '../shared/ConfigPanelShell';
+import { noMatchesMessage } from '../shared/searchEmptyMessage';
 import { DiceLadderCard } from './DiceLadderCard';
 import { DiceLadderFormDialog } from './DiceLadderFormDialog';
 import { useDiceLadderManager } from './useDiceLadderManager';
@@ -24,6 +25,8 @@ export function DiceLaddersConfigPanel() {
   const {
     config,
     currentLadders,
+    matchingLadders,
+    search,
     isDialogOpen,
     closeDialog,
     editingLadderId,
@@ -53,17 +56,25 @@ export function DiceLaddersConfigPanel() {
           Add Ladder
         </Button>
       }
+      search={currentLadders.length > 0 ? search : undefined}
       blocked={blocked}
       onCloseBlocked={dismissBlocked}
     >
-      {currentLadders.length === 0 ? (
+      {currentLadders.length === 0 && (
         <ConfigEmptyState message="No dice ladders configured yet. Click 'Add Ladder' to create your first ladder." />
-      ) : (
+      )}
+
+      {currentLadders.length > 0 && matchingLadders.length === 0 && (
+        <ConfigEmptyState message={noMatchesMessage('dice ladders', search.term)} />
+      )}
+
+      {matchingLadders.length > 0 && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {currentLadders.map((ladder) => (
+          {matchingLadders.map((ladder) => (
             <DiceLadderCard
               key={ladder.id}
               ladder={ladder}
+              searchTerm={search.term}
               onEdit={handleEdit}
               onDelete={handleDelete}
             />

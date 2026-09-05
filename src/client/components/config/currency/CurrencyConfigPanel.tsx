@@ -10,6 +10,7 @@ import { Button } from '../../ui/Button/Button';
 import { Text } from '../../ui/Text/Text';
 import { ConfigEmptyState } from '../shared/ConfigEmptyState';
 import { ConfigPanelShell, NoConfigurationNotice } from '../shared/ConfigPanelShell';
+import { noMatchesMessage } from '../shared/searchEmptyMessage';
 import { ConversionCalculator } from './ConversionCalculator';
 import { CurrencyFormDialog } from './CurrencyFormDialog';
 import { CurrencyTierCard } from './CurrencyTierCard';
@@ -19,6 +20,8 @@ export function CurrencyConfigPanel() {
   const {
     config,
     currentTiers,
+    matchingTiers,
+    search,
     isDialogOpen,
     closeDialog,
     editingTierId,
@@ -46,6 +49,7 @@ export function CurrencyConfigPanel() {
           Add Currency Tier
         </Button>
       }
+      search={currentTiers.length > 0 ? search : undefined}
       headerExtra={
         <div className="mt-4 p-4 bg-parchment-100 border border-stone-200 rounded">
           <Text variant="body-small" className="text-ink-700">
@@ -57,16 +61,25 @@ export function CurrencyConfigPanel() {
       blocked={blocked}
       onCloseBlocked={dismissBlocked}
     >
-      {currentTiers.length === 0 ? (
+      {currentTiers.length === 0 && (
         <ConfigEmptyState message="No currency tiers configured yet. Click 'Add Currency Tier' to create your first tier." />
-      ) : (
+      )}
+
+      {currentTiers.length > 0 && matchingTiers.length === 0 && (
+        <ConfigEmptyState message={noMatchesMessage('currency tiers', search.term)} />
+      )}
+
+      {matchingTiers.length > 0 && (
         <div className="space-y-3">
-          {currentTiers.map((tier, index) => (
+          {/* `index` is the tier's place in the whole ladder — the arrows and the first/last ends
+              mean the same thing filtered as unfiltered (TICKET-POL-05) */}
+          {matchingTiers.map(({ tier, index }) => (
             <CurrencyTierCard
               key={tier.id}
               tier={tier}
               isFirst={index === 0}
               isLast={index === currentTiers.length - 1}
+              searchTerm={search.term}
               onEdit={handleEdit}
               onDelete={handleDelete}
               onMoveUp={() => handleMoveUp(index)}

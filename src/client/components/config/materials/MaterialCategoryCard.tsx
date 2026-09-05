@@ -10,6 +10,7 @@ import { useState } from 'react';
 import type { CurrencyTier, Material, MaterialCategory, Stat } from '#shared/types';
 import { Button } from '../../ui/Button/Button';
 import { Card } from '../../ui/Card/Card';
+import { Highlight } from '../../ui/Highlight/Highlight';
 import { Menu } from '../../ui/Menu/Menu';
 import { Text } from '../../ui/Text/Text';
 import { editAndDelete } from '../shared/rowActionItems';
@@ -21,6 +22,13 @@ interface MaterialCategoryCardProps {
   /** The ruleset's stats, threaded to each material's tier bonuses (TICKET-MAT-01) */
   stats: Stat[];
   currencyTiers: CurrencyTier[];
+  /**
+   * What the page is filtered by; blank marks nothing (TICKET-POL-05).
+   *
+   * Marked on the category's own name and passed down to each material, because a search here
+   * matches at either level and the mark is what says which one it was.
+   */
+  searchTerm?: string;
   onEditCategory: (id: string) => void;
   onDeleteCategory: (id: string) => void;
   onAddMaterial: () => void;
@@ -36,6 +44,7 @@ export function MaterialCategoryCard({
   materials,
   stats,
   currencyTiers,
+  searchTerm = '',
   onEditCategory,
   onDeleteCategory,
   onAddMaterial,
@@ -61,7 +70,7 @@ export function MaterialCategoryCard({
               {isExpanded ? '▼' : '▶'}
             </Button>
             <Text variant="h5" as="h3">
-              {category.name}
+              <Highlight text={category.name} term={searchTerm} />
             </Text>
             <Text variant="body-small-secondary" className="ml-2">
               ({materials.length} material{materials.length !== 1 ? 's' : ''})
@@ -100,6 +109,7 @@ export function MaterialCategoryCard({
                 material={material}
                 stats={stats}
                 currencyTiers={currencyTiers}
+                searchTerm={searchTerm}
                 onEdit={onEditMaterial}
                 onDelete={onDeleteMaterial}
                 onAddLevel={onAddLevel}

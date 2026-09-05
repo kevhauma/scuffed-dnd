@@ -32,6 +32,7 @@ import { FORMULA_OWNER, scopeFor } from '#shared/engine/formula/scoping';
 import type { Curve, CurveColumn } from '#shared/types';
 import type { UniquenessRefusal } from '../../../stores/configStore';
 import { useConfigStore } from '../../../stores/configStore';
+import { useSearch } from '../../shared/useSearch';
 import { useGuardedDelete } from '../shared/useGuardedDelete';
 
 /** What a name a formula spells must look like — the same rule the importer applies */
@@ -85,6 +86,11 @@ export function useCurveManager() {
   const columnForm = useForm<ColumnFormData>({ defaultValues: EMPTY_COLUMN });
 
   const curves = useMemo(() => config?.curves ?? [], [config]);
+
+  const search = useSearch();
+  // Both spellings, for the reason `ConstantsConfigPanel` searches both: a formula reads a curve as
+  // `curve.point_buy`, so the identifier is what somebody arriving from a formula is holding
+  const matchingCurves = curves.filter((curve) => search.matches(curve.displayName, curve.name));
 
   /** Which formulas call each curve, keyed by id — the blast radius a delete would hit */
   const usages = useMemo(() => {
@@ -322,6 +328,8 @@ export function useCurveManager() {
   return {
     config,
     curves,
+    matchingCurves,
+    search,
     usages,
     reports,
     generatorVariables,

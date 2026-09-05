@@ -18,12 +18,15 @@
 
 import type { Spell } from '#shared/types';
 import { Card } from '../../ui/Card/Card';
+import { Highlight } from '../../ui/Highlight/Highlight';
 import { Menu } from '../../ui/Menu/Menu';
 import { Text } from '../../ui/Text/Text';
 import { editAndDelete } from '../shared/rowActionItems';
 
 interface SpellCardProps {
   spell: Spell;
+  /** What the compendium is filtered by, marked in the name; blank marks nothing (TICKET-POL-05) */
+  searchTerm?: string;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
 }
@@ -31,7 +34,7 @@ interface SpellCardProps {
 /** What a field the ruleset leaves empty reads as — a statement of absence, not a substitute value */
 const UNSTATED_LABEL = 'Not stated';
 
-export function SpellCard({ spell, onEdit, onDelete }: SpellCardProps) {
+export function SpellCard({ spell, searchTerm = '', onEdit, onDelete }: SpellCardProps) {
   const cost = spell.manaCost === undefined ? UNSTATED_LABEL : `${spell.manaCost} mana`;
   const reach = spell.rangeTime === '' ? UNSTATED_LABEL : spell.rangeTime;
 
@@ -41,7 +44,7 @@ export function SpellCard({ spell, onEdit, onDelete }: SpellCardProps) {
         <div className="flex-1">
           <div className="flex items-baseline gap-3 flex-wrap">
             <Text variant="body" className="font-semibold">
-              {spell.name}
+              <Highlight text={spell.name} term={searchTerm} />
             </Text>
             <Text variant="body-small-secondary">{cost}</Text>
             <Text variant="body-small-secondary">{reach}</Text>
