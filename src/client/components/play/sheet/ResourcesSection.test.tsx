@@ -1,9 +1,12 @@
 /**
  * Resources Section Tests
  *
- * The pools obey the ruleset's stat groups too (TICKET-STAT-04). The sheet's *Vitals* column holds
+ * The pools obey the ruleset's stat groups too (TICKET-STAT-04). The workbook's *Vitals* column holds
  * Health and Mana — both `isResource`, so both land here rather than among the stats — and a group
  * that names them draws a heading here as it does there. A ruleset naming none is unchanged.
+ *
+ * **Stacked since TICKET-STAT-05**, and this is the caller whose blocks hold more than a `CountRow`:
+ * a `StatEditor` sits beside every pool inside its own group's block.
  *
  * **And the pools survive their controls** (TICKET-DM-05): with no handlers — the table's DM, whose
  * four writes the server refuses — the card keeps every pool's name, where it stands and what it can
@@ -14,7 +17,7 @@
  * **Validates: Concept 20; Requirements 13.4, 14.1, 14.2, 21.1-21.5; v3 Req 42.7, 49.10**
  */
 
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ResourcesSection } from './ResourcesSection';
 import type { StatBreakdown } from './useCharacterSheet';
@@ -23,7 +26,7 @@ import type { StatBreakdown } from './useCharacterSheet';
  * A resource as the sheet's view model holds one
  *
  * @param name - The pool's name, doubling as its id
- * @param group - Which column it belongs to, or undefined for ungrouped
+ * @param group - Which group it belongs to, or undefined for ungrouped
  * @returns A complete `StatBreakdown` flagged as a resource
  */
 function pool(name: string, group?: string): StatBreakdown {
@@ -90,6 +93,27 @@ describe('ResourcesSection', () => {
     expect(screen.queryAllByRole('heading', { level: 3 })).toHaveLength(0);
     expect(screen.getByText('Health (HEA)')).toBeDefined();
     expect(screen.getByText('Mana (MAN)')).toBeDefined();
+  });
+
+  it('should stack its groups too, each block holding this section’s own controls', () => {
+    // The other half of TICKET-STAT-05's first criterion: the same frame, and the row content that
+    // makes this caller different from `StatsSection` — a `StatEditor` beside every `CountRow`.
+    renderSection([pool('Health', 'Vitals'), pool('Focus', 'Mental')]);
+
+    const vitals = screen.getByRole('heading', { name: 'Vitals' });
+    const block = vitals.parentElement as HTMLElement;
+    const frame = block.parentElement as HTMLElement;
+    const blocks = [...frame.children];
+    const opensWith = blocks.map((child) => child.firstElementChild?.textContent);
+    const inVitals = within(block);
+    const refill = inVitals.getByRole('button', { name: 'Restore Health to full' });
+
+    // The declaration, and it is what earns this case its name: DOM order is identical under the
+    // old `md:grid-flow-col`, so without this line the *stack* half is untested here and only
+    // `StatsSection`'s own case would fail the mutation (STAT-05 review).
+    expect(frame.className).toContain('flex-col');
+    expect(opensWith).toEqual(['Vitals', 'Mental']);
+    expect(refill).toBeDefined();
   });
 
   describe('with no handlers, which is the table’s DM (TICKET-DM-05)', () => {

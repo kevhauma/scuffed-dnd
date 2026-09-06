@@ -20,7 +20,13 @@
  * Nothing here derives anything. A group decides where a row is printed and nothing else; a group
  * total or a per-group cap would be a new decision rather than an extension of this.
  *
- * **Validates: Requirements 13.4, 21.1-21.5; v4 systems/10, systems/11**
+ * **13.4 struck** (TICKET-STAT-05 review). It reads *"display equipment bonuses separately from base
+ * values on the Character sheet"*, and this module displays nothing at all — the paragraph above
+ * says so itself. It is the same strike STAT-05 made on `StatGroupStack` and CHAR-05 made on
+ * `SkillsSection`, applied to the third file of that pair; `StatsSection` and `ResourcesSection`
+ * keep the citation correctly, because each builds an `equipment` contribution of its own.
+ *
+ * **Validates: Requirements 21.1-21.5; v4 systems/10, systems/11**
  */
 
 /** One heading, and the entries listed under it */

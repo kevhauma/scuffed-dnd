@@ -5,6 +5,11 @@
  * per distinct name, and one that names none draws the flat list it always has — same rows, same
  * order, no heading invented for them.
  *
+ * **And the groups stack** (TICKET-STAT-05). Each group is its own block in the ruleset's order, the
+ * frame declares a column flow and none of the utilities that would put the blocks side by side, and
+ * the ungrouped frame carries no class at all. jsdom paints nothing, so the last of those reads a
+ * declaration rather than a geometry — the ticket's live browser pass is what measured the pixels.
+ *
  * **And the rows survive their controls** (TICKET-DM-05): with no spend handler — the table's DM,
  * whose `invest-stat-points` meets a 404 — each row keeps its value and **what is already invested in
  * it**, and loses the two buttons.
@@ -25,7 +30,7 @@ import type { StatBreakdown } from './useCharacterSheet';
  * A stat as the sheet's view model holds one
  *
  * @param name - The stat's name, doubling as its id
- * @param group - Which column it belongs to, or undefined for ungrouped
+ * @param group - Which group it belongs to, or undefined for ungrouped
  * @returns A complete `StatBreakdown`
  */
 function stat(name: string, group?: string): StatBreakdown {
@@ -44,6 +49,31 @@ function stat(name: string, group?: string): StatBreakdown {
     max: { value: 12, error: null },
     isOverMax: false,
   };
+}
+
+/**
+ * The layout utilities STAT-05 took off the frame
+ *
+ * Any one of them puts the groups side by side again, which is the bug that ticket names. Kept as a
+ * pattern rather than a single class because `md:grid-flow-col` was only one spelling of it.
+ */
+const SIDEWAYS_FLOW = /grid-flow-col|auto-cols|grid-cols|flex-row/;
+
+/**
+ * The frame `StatGroupStack` puts its group blocks in
+ *
+ * Walked up from a row rather than from a heading, because the ungrouped case has no heading and it
+ * is exactly the case that must keep its old bare markup: a `CountRow`'s root carries the row rule,
+ * its parent is the group's block, and that block's parent is the frame.
+ *
+ * @param label - The name and code a `CountRow` draws, e.g. `Strenght (STR)`
+ * @returns The element holding every group block
+ */
+function frameAround(label: string): HTMLElement {
+  const name = screen.getByText(label);
+  const row = name.closest('div.border-b') as HTMLElement;
+  const block = row.parentElement as HTMLElement;
+  return block.parentElement as HTMLElement;
 }
 
 /**
@@ -70,14 +100,14 @@ describe('StatsSection', () => {
     const physical = screen.getByRole('heading', { name: 'Physical' });
     const mental = screen.getByRole('heading', { name: 'Mental' });
 
-    // The heading's own column holds its stats and not the other group's
+    // The heading's own block holds its stats and not the other group's
     expect(physical.parentElement?.textContent).toContain('Strenght');
     expect(physical.parentElement?.textContent).toContain('Dex');
     expect(physical.parentElement?.textContent).not.toContain('Int');
     expect(mental.parentElement?.textContent).toContain('Int');
   });
 
-  it('should draw as many columns as there are distinct groups, a fourth included', () => {
+  it('should draw as many headings as there are distinct groups, a fourth included', () => {
     renderSection([
       stat('Strenght', 'Physical'),
       stat('Int', 'Mental'),
@@ -111,6 +141,48 @@ describe('StatsSection', () => {
 
     expect(headings.map((heading) => heading.textContent)).toEqual(['Physical']);
     expect(screen.getByText('Luck (LUC)')).toBeDefined();
+  });
+
+  describe('the group frame, which stacks (TICKET-STAT-05)', () => {
+    it('should give each group its own block, in the ruleset’s order', () => {
+      renderSection([
+        stat('Strenght', 'Physical'),
+        stat('Int', 'Mental'),
+        stat('Health', 'Vitals'),
+      ]);
+
+      const frame = frameAround('Strenght (STR)');
+      const blocks = [...frame.children];
+      const opensWith = blocks.map((block) => block.firstElementChild?.textContent);
+
+      // Three sibling blocks in document order, each led by its own heading — one group under the
+      // next, rather than three cells of one row
+      expect(opensWith).toEqual(['Physical', 'Mental', 'Vitals']);
+    });
+
+    it('should flow the frame down the page and never across it', () => {
+      // jsdom applies no CSS, so this reads the *declaration* and not the geometry: it is the guard
+      // against `md:grid-flow-col` coming back, which was STAT-05's whole bug. The live browser
+      // check on the ticket is what proves the pixels.
+      renderSection([stat('Strenght', 'Physical'), stat('Int', 'Mental')]);
+
+      const frame = frameAround('Strenght (STR)');
+      const flowsSideways = SIDEWAYS_FLOW.test(frame.className);
+
+      expect(frame.className).toContain('flex-col');
+      expect(flowsSideways).toBe(false);
+    });
+
+    it('should leave the ungrouped list’s frame bare, carrying no layout at all', () => {
+      renderSection([stat('Strenght'), stat('Dex')]);
+
+      const frame = frameAround('Strenght (STR)');
+
+      // The flat list is the markup it always had: nothing to stack, so nothing to space
+      const headings = screen.queryAllByRole('heading', { level: 3 });
+      expect(frame.className).toBe('');
+      expect(headings).toHaveLength(0);
+    });
   });
 
   it('should still tell a ruleset with no stats at all', () => {

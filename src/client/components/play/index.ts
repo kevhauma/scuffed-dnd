@@ -67,7 +67,7 @@ export * from './sheet/SheetRefusalBanner';
 export * from './sheet/SheetStatusNotice';
 export * from './sheet/SkillsSection';
 export * from './sheet/StatEditor';
-export * from './sheet/StatGroupColumns';
+export * from './sheet/StatGroupStack';
 export * from './sheet/StatsSection';
 export * from './sheet/useCharacterSheet';
 export * from './sheet/usePlayerControls';

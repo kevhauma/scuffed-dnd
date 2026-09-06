@@ -1567,14 +1567,19 @@ TICKET-RACE-01), `StatsSection` (one `SkillBreakdownRow` per stat in
 `order`, **plus** a `StatEditor` for each `isResource` stat and an `InvestedPointsEditor` for each
 non-derived one — the breakdown row owns the value and its error chip, the editor owns the current
 value, the points editor spends the level-derived pool; TICKET-STAT-03, TICKET-RES-02),
-**`shared/labelledGroups.ts` + `StatGroupColumns`** (TICKET-STAT-04, shared by TICKET-ITEM-01 — the
-sheet's *Physical* / *Mental* / *Vitals* columns: the pure mapper decides what the columns **are**
-from the distinct `Stat.group` values present, in the stats' own order, and the render-prop container
-**draws** them. Both `StatsSection` and `ResourcesSection` use the pair, so a group spanning the
-pool/stat split draws a column on each side; a ruleset naming no groups is one unlabelled column,
-which is the flat list the sheet has always shown. The mapper itself moved to `components/shared/`
-when the items panel became its third caller — reach for `groupByLabel` rather than re-deriving a
-column set, and `StatGroup` here is just `LabelledGroup<StatBreakdown>`),
+**`shared/labelledGroups.ts` + `StatGroupStack`** (TICKET-STAT-04, shared by TICKET-ITEM-01,
+**renamed and re-laid-out by TICKET-STAT-05** — the sheet's *Physical* / *Mental* / *Vitals*
+headings: the pure mapper decides what the groups **are** from the distinct `Stat.group` values
+present, in the stats' own order, and the render-prop container **draws** them, **stacked one under
+the next at every width**. It was `StatGroupColumns` and drew `md:grid-flow-col` columns until
+STAT-05 found the axis wrong — the groups have unequal row counts, so the columns ended ragged and a
+stat's value column stopped lining up with the one above it. The frame's only class is now
+`flex flex-col gap-4`, and **the ungrouped case still carries no class at all**. Both `StatsSection`
+and `ResourcesSection` use the pair, so a group spanning the pool/stat split draws a heading on each
+side; a ruleset naming no groups is one unlabelled group, which is the flat list the sheet has always
+shown. The mapper itself moved to `components/shared/` when the items panel became its third caller —
+reach for `groupByLabel` rather than re-deriving a group set, and `StatGroup` here is just
+`LabelledGroup<StatBreakdown>`),
 **`investedContribution.ts`** (TICKET-ARC-04 — the *"invested 6 → +5.25"* breakdown term, shared by
 `StatsSection` and `ResourcesSection` for the same reason the pair above is. Since ARC-04 a gain is
 **not** a function of the spend — a main-tagged stat gains `0.75 × dream` and a sub-tagged one

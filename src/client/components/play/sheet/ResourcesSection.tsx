@@ -15,9 +15,10 @@
  * pool currently stands, which is player state and nothing else (TICKET-STAT-03).
  *
  * **The pools are laid out in the ruleset's own groups too** (TICKET-STAT-04), through the same
- * `shared/labelledGroups.ts` the stats use. The sheet's *Vitals* column holds Health, Mana and
- * Speed, and this app puts the first two here and the third among the stats — so a group that spans
- * the split draws a column on each side rather than one section quietly swallowing the other's rows.
+ * `shared/labelledGroups.ts` the stats use, and stacked by the same `StatGroupStack` since
+ * TICKET-STAT-05. The workbook's *Vitals* column holds Health, Mana and Speed, and this app puts the
+ * first two here and the third among the stats — so a group that spans the split draws a heading on
+ * each side rather than one section quietly swallowing the other's rows.
  *
  * **Every handler is optional since TICKET-DM-05.** The four routes behind them are all
  * `requireCharacterPlayer`, so the table's DM gets none of them and reads the pools instead — the
@@ -38,7 +39,7 @@ import { NoControlsNotice } from '../shared/NoControlsNotice';
 import type { PointBudgetView } from '../shared/pointBudgetView';
 import { investedContribution } from './investedContribution';
 import { StatEditor } from './StatEditor';
-import { StatGroupColumns } from './StatGroupColumns';
+import { StatGroupStack } from './StatGroupStack';
 import type { StatBreakdown } from './useCharacterSheet';
 
 export interface ResourcesSectionProps {
@@ -95,7 +96,7 @@ export function ResourcesSection({
           otherwise carry the same sentence six times */}
       {onChangeStatValue === undefined && <NoControlsNotice message={NO_CONTROLS} />}
 
-      <StatGroupColumns groups={groups}>
+      <StatGroupStack groups={groups}>
         {(group) =>
           // A `Fragment` rather than a wrapper: `CountRow`'s `last:border-b-0` reads its
           // siblings, so boxing each pool would drop every row's rule
@@ -138,7 +139,7 @@ export function ResourcesSection({
             </Fragment>
           ))
         }
-      </StatGroupColumns>
+      </StatGroupStack>
     </Card>
   );
 }

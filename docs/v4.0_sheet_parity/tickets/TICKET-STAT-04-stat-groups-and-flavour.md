@@ -7,6 +7,15 @@
   plain stat) and [Rulings — ticket review](../overview.md#rulings-user-2026-08-29--ticket-review)
   (**APT is not renamed**).
 
+> **Amended by [TICKET-STAT-05](../../v4.1_feedback/tickets/TICKET-STAT-05-vertical-stat-groups.md)
+> (2026-09-05): the groups no longer sit side by side, and `StatGroupColumns` is now
+> [`StatGroupStack`](../../../src/client/components/play/sheet/StatGroupStack.tsx).** Every
+> `StatGroupColumns.tsx` link below points at a file that has been renamed — the criteria are
+> otherwise unchanged and still hold, because what STAT-05 overturned is the *axis*, not the grouping.
+> The columns were wrong for a reason this ticket could not have seen from the workbook: the sheet's
+> three columns hold unequal numbers of rows, so drawn as columns they end ragged and a stat's value
+> stops lining up with the one above it.
+
 > **Scope (overview [D7](../overview.md#d7--seeded-values-and-formula-text-are-a-separate-issue-user-2026-08-29)):**
 > this ticket builds the `group` field and the grouped rendering. The *values* — which stats carry
 > which group, the sheet's flavour descriptions, re-sourced ranges in

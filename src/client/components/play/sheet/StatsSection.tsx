@@ -23,10 +23,11 @@
  * ruleset's total over every stat rather than a total of the rows above it.
  *
  * **The rows are laid out in the ruleset's own groups** (TICKET-STAT-04) — the source sheet keeps
- * its stats under *Physical*, *Mental* and *Vitals*, and a ruleset that names groups gets a column
- * per distinct name. One that names none is the flat list it has always been. The section itself
- * names no group and lays no column out: `shared/labelledGroups.ts` decides what the columns *are*
- * and `StatGroupColumns` draws them, so this file still only knows how to draw a stat.
+ * its stats under *Physical*, *Mental* and *Vitals*, and a ruleset that names groups gets a heading
+ * per distinct name, **stacked one under the next at every width** since TICKET-STAT-05. One that
+ * names none is the flat list it has always been. The section itself names no group and lays no
+ * stack out: `shared/labelledGroups.ts` decides what the groups *are* and `StatGroupStack` draws
+ * them, so this file still only knows how to draw a stat.
  *
  * **The spend handler is optional since TICKET-DM-05.** `invest-stat-points` is behind
  * `requireCharacterPlayer`, so the table's DM gets no handler and every row loses its two buttons
@@ -44,7 +45,7 @@ import { CountRow } from '../shared/CountRow';
 import { NoControlsNotice, POINTS_ARE_THE_PLAYERS } from '../shared/NoControlsNotice';
 import type { PointBudgetView } from '../shared/pointBudgetView';
 import { investedContribution } from './investedContribution';
-import { StatGroupColumns } from './StatGroupColumns';
+import { StatGroupStack } from './StatGroupStack';
 import type { StatBreakdown } from './useCharacterSheet';
 
 export interface StatsSectionProps {
@@ -88,7 +89,7 @@ export function StatsSection({
       {stats.length === 0 ? (
         <Text variant="body-small-secondary">This ruleset defines no stats.</Text>
       ) : (
-        <StatGroupColumns groups={groups}>
+        <StatGroupStack groups={groups}>
           {(group) =>
             group.members.map((stat) => (
               <CountRow
@@ -123,7 +124,7 @@ export function StatsSection({
               />
             ))
           }
-        </StatGroupColumns>
+        </StatGroupStack>
       )}
 
       <div className="flex items-baseline justify-between gap-4 pt-3 mt-3 border-t border-stone-200">
