@@ -68,3 +68,11 @@ Added by [`v4.0_sheet_parity`](./v4.0_sheet_parity/overview.md): `INL` (inlays �
 a composed item is made of, minted by TICKET-INL-01) and `SPL` (spells and casting, minted by
 TICKET-SPL-01), plus `PAS` (passive abilities — the catalog and the DM's handout, minted by
 TICKET-PAS-01).
+
+Added by [`v4.2_core_dials`](./v4.2_core_dials/overview.md): `CORE` (the constants and curves the
+**calculators** read by name, as opposed to the ones a User's formula reads — the registry, the
+seeding and the delete protection, minted by TICKET-CORE-01). It is deliberately *not* `CST` or
+`CRV`: those are the Constants and Curves **panels**, and `CORE` is the rule that spans both. The
+milestone's other five tickets reuse the prefix already mapped to the panel they touch (`RACE`,
+`SKL`, `STAT`, `RES`, `DM`) — a panel does not become a new area because a new kind of field
+landed on it.
