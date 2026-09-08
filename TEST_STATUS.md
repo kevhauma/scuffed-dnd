@@ -1,8 +1,9 @@
 # Test Status
 
-_Last verified: 2026-09-08 (`npx vitest run`) at **TICKET-SKL-06 — skills state their own dials**,
-the current count-setter at **4753** across 277 files — the **fourth build** of the v4.2
+_Last verified: 2026-09-08 (`npx vitest run`) at **TICKET-STAT-06 — stats state what a point buys**,
+the current count-setter at **4763** across 277 files — the **fifth build** of the v4.2
 core-dials milestone. The checkpoints before it were
+**TICKET-SKL-06 — skills state their own dials** at 4753 across 277 files,
 **TICKET-RACE-06 — races state their own rules** at 4731 across 277 files,
 **TICKET-CORE-02 — a core dial cannot be deleted or renamed** at 4712 across 276 files,
 **TICKET-CORE-01 — the engine's dials are a named, seeded set** at 4632 across 274 files,
@@ -82,8 +83,8 @@ CR-08, CR-20) at 1674._
 
 ## Summary
 
-- **Total tests**: 4753
-- **Passing**: 4753 (100%)
+- **Total tests**: 4763
+- **Passing**: 4763 (100%)
 - **Skipped**: 0
 - **Failing**: 0
 
@@ -335,6 +336,102 @@ Split across **277 files**: `server` in node, everything else in happy-dom.
 > written from a partial run. PLY-01's delta is stated against the measured 2827, and the rule this
 > corrects is worth writing down: **re-measure the baseline, don't quote the last row.**
 
+## TICKET-STAT-06 — +10 tests, no new file (4753 → 4763), and the ticket where fallow named the split
+
+**Every case landed in one existing suite**, and that is the ticket's own decision rather than
+laziness. `StatsConfigPanel.test.tsx` went **19 → 29** with a `describe` for the embedded `point_buy`
+grid; `CoreCurveSection` has no test file of its own because its two load-bearing behaviours — a
+refused column *removal* and a refused column *rename* — need `ConfigPanelShell`'s blocked slot and a
+real host. A standalone suite would have had to re-implement the shell and would then have been
+testing the stand-in. The reason is written into the test file's header so the next reader does not
+"fix" it, and TICKET-RES-06's own panel covers the component again from the second host.
+
+**The ten cases, and what each is for.** Four are the criterion's own list — the grid drawing the
+ruleset's table, a cell edit reaching the store, an override rendering distinctly *in this host*, and
+a `curves: []` ruleset drawing the card's sentence instead of throwing. Three are the reuse claim
+(clear-override, add/delete/regenerate row, add/remove a fourth column). Two are the protection, and
+they are the ones worth keeping: **deleting an affinity column** asserts both the Kernel's sentence
+*and* the absence of a *Delete anyway* button, and **renaming one** asserts the sentence lands on the
+dialog's name field. The last re-prices a character through `calculateStatValues` after a cell edit
+and asserts the character record did not move.
+
+**The rename case exists because the second host reaches a state the first one could not.**
+`useCurveManager`'s column save discards `updateCurve`'s return value. That is harmless on
+`/config/curves`, where TICKET-CORE-02 filters both curve dials off the list before a protected rename
+can be attempted — and it is a **silent failure** on a page that draws one. `useCoreCurve` reads the
+refusal and renders it. Generalised into the `coding-conventions` skill as *walk the paths the old
+host was allowed to ignore*.
+
+### fallow named both splits, and one of them was declined
+
+`fallow audit --base main` went **fail → warn**. Dead code introduced: **0**. What it found and what
+was done:
+
+- **Complexity, acted on.** The first draft of `useCoreCurve` returned its handlers flat and opened
+  each of nine with `if (curve === undefined) return;` — cognitive **20** against a threshold of 15,
+  `introduced: true`. The fix was not a suppression and not an extracted helper: the nullable half
+  became a **sub-object**, `CoreCurveState.table`, so the question is asked **once**, where it changes
+  the shape. Cognitive dropped under threshold, the section's empty-state fork became type-safe rather
+  than conventional, and the reading improved — nine copies of one question is the question asked in
+  the wrong place. **This is the pattern to reach for** when a hook's complexity is all guards: move
+  the guard to where the answer changes the type.
+- **Duplication, acted on twice.** Two clone groups, both `useCoreCurve` against `useCurveManager`:
+  the eight `useConfigStore((state) => state.X)` selectors, and the column-save preamble. Both were
+  extracted and **`useCurveManager` was rewired in the same change** rather than left as the second
+  copy — `curveEditing.ts` for the pure rules, `useCurveTableActions.ts` for the writes. Neither is an
+  abstraction ahead of a caller; the third-caller rule bans reaching for a shape nobody needs, not
+  removing a repeat that exists.
+- **Duplication, declined and then reversed by the conventions review.** One group survived the first
+  pass at 54 tokens / 11 lines — *call `reviewColumnSubmission`, and if it refuses put the message on
+  the field it names* — declined because extracting it would hand a `react-hook-form` instance into a
+  module whose docblock promises no React, and because **the two blocks diverged immediately after
+  the shared lines**: `useCoreCurve` read `updateCurve`'s refusal and `useCurveManager` discarded it.
+  That divergence was the *other* finding, and closing it removed the reason to decline. So
+  `saveColumn` now holds the review, the write and the refusal, takes the two store actions as
+  parameters (nothing imports `useConfigStore`, so the module stays pure of React and of the store),
+  and both hooks are a five-line call. **The lesson is the sequence, not the verdict**: a decline
+  that rests on a difference is only as good as the difference, and this one was itself a defect.
+- **Duplication `fallow` structurally could not see, found by reading.** ~30 lines of grid-surround
+  JSX had been copied from `CurveCard` into `CoreCurveSection` — the Tailwind class order shuffled and
+  the callbacks stripped of a `curve.id` argument, which is enough to defeat a suffix-array
+  fingerprint. It is the `NoControlsNotice` shape DM-05 recorded, and the asymmetry is what made it
+  worth acting on: the ticket had written three careful paragraphs about a 54-token clone the tool
+  *did* find while shipping a larger one it missed. Its load-bearing half is
+  `regenerationSentence` — **copy the User reads**, three pluralisation branches, exactly what a
+  hand-copy gets subtly wrong — so that is one function now. The button row stays duplicated at two
+  instances, which KISS permits, and is recorded here so a third host knows the count.
+- **Two pure `Curve` derivations, spelled two ways.** `nextRowKey` (one host defaulting through
+  `at(-1)`, the other through a `-1` sentinel) and `hasGenerator` (byte-identical) folded into
+  `curveEditing.ts`, whose own docblock had just asserted that a rule spelled twice is a rule that
+  can drift.
+- **A fourth verbatim copy of one class string**, `font-heading text-sm text-royal underline
+  underline-offset-4`, was about to ship. `client/components/shared/link.style.ts` holds it and the
+  other three import it — `rulesets.style.ts`'s `openLinkStyles` is now a re-export, keeping the name
+  that folder calls it by.
+
+After all of that, `fallow audit --base main` reports **✓ no issues in 25 changed files** and
+`fallow dead-code` is back to the two findings every ticket since ROLL-09 has inherited.
+`reviewColumnSubmission`, `columnRenamePatch` and `ColumnSubmission` lost their `export` in the same
+change: `saveColumn` is the module's whole surface for a column write now, and an export nothing
+imports is a claim that something does.
+
+### Hotspots (`fallow health --hotspots --since 6m`)
+
+Two files this ticket touched came back **Accelerating**. Both are small, and both are recorded
+because the rule is *every touched file that comes back Accelerating*, not *every one worth worrying
+about*.
+
+| File | Score | Trend | Ticket | Why |
+|---|---|---|---|---|
+| `client/components/config/stats/StatsConfigPanel.tsx` | 3.3 ▲ | 3 commits, density 0.07 | TICKET-STAT-06 | The acceleration **is** this ticket: a fourth consecutive change to a panel that was pure composition, this time adding a `<CoreCurveSection>` with an inline paragraph and a router `Link`. Density stayed 0.07 — it is JSX and one class constant — so there is nothing to split. The number to watch is whether the panel keeps accruing *prose*: the archetype sentence is the first paragraph this file has ever owned, and a second one would be the argument for a `<PointBuyIntro>` beside it rather than inline |
+| `shared/engine/coreDials.ts` | 1.0 ▲ | 3 commits, density 0.02 | TICKET-STAT-06 | **The lowest score in any table in this file, and the row exists for the shape.** Three consecutive core-dial tickets have each widened what the registry *exports* — CORE-02 took `isConstantDial` and `isCoreDialName`, RACE-06 took `SeededConstantDial`, this one took `CurveDial` — and each time the module's own "what this deliberately does not export" paragraph had to be rewritten. That paragraph is now the file's most-edited prose. If a fourth ticket widens it again, the honest move is to stop listing what is unexported and state the rule instead: *a shape is exported when a renderer annotates against it* |
+
+`useCurveManager.ts` scores **13.5** and came back **stable**, so it earns no row — worth naming
+anyway, because this ticket took ~35 lines *out* of it and the score did not move. Its cognitive
+complexity (22) is inherited and unchanged; it is 22 because it holds eleven handlers for a
+many-curve panel, and the ticket that splits it is the one that gives the Curves panel a second
+component, not this one.
+
 ## TICKET-SKL-06 — +22 tests, no new file (4731 → 4753), and the ticket that paid for D4
 
 **Every case landed in a suite that already existed**, which is itself the shape of the ticket: the
@@ -394,7 +491,7 @@ commits `fallow health` needs to rank a file at all. Scores are `main`'s:
 | File | Score | Trend | Ticket | Why |
 |---|---|---|---|---|
 | `shared/services/importExport.constants.test.ts` `[test]` | 7.3 ▲ | 3 commits / 170 churn, density 0.15 | TICKET-SKL-06 | The **highest-scoring** file this ticket touched, and the third consecutive core-dial ticket to add a case to it (CORE-02's completion, RACE-06's retuned race dial, now the focus pair both ways). It is doing its job — the round-trip claim *is* the constants contract — but the pattern to watch is that each ticket's case is *"and this dial too"*: the split to name if it grows again is a single `it.each` over the registry, asserting every constant dial round-trips, with only genuinely different claims (the **unstated** half of this ticket's case) written out |
-| `client/components/config/skills/skill/SkillsPanel.tsx` | 2.4 ▲ | 3 commits / 101 churn, density 0.05 | TICKET-SKL-06 | Accelerating on a very low base, and recorded because the acceleration *is* this ticket: 35 lines of `headerExtra` on a 90-line panel. The density stayed 0.05 — it is all JSX and one template string — so there is nothing to split yet. The number to watch is `RacesConfigPanel.tsx` (4.8 ▲), which is the same idiom one panel over and one `headerExtra` further along: **two panels now open with a dial group**, and if `/config/stats` and `/config/progression` make it four, the group's `<section>` + heading + sentence + grid is a `CoreDialGroup` waiting for its third caller |
+| `client/components/config/skills/skill/SkillsPanel.tsx` | 2.4 ▲ | 3 commits / 101 churn, density 0.05 | TICKET-SKL-06 | Accelerating on a very low base, and recorded because the acceleration *is* this ticket: 35 lines of `headerExtra` on a 90-line panel. The density stayed 0.05 — it is all JSX and one template string — so there is nothing to split yet. The number to watch is `RacesConfigPanel.tsx` (4.8 ▲), which is the same idiom one panel over and one `headerExtra` further along: **two panels now open with a dial group**, and if `/config/stats` and `/config/progression` make it four, the group's `<section>` + heading + sentence + grid is a `CoreDialGroup` waiting for its third caller. **The forecast's premise was half wrong, and TICKET-STAT-06 says so**: `/config/stats` carries a *curve*, so it is a `Card` around a table rather than a `<section>` around two number boxes and is not a third instance of this markup. The count is still two; TICKET-RES-06's `points_per_level` is the third, and that is the ticket that should pay it — with three concrete callers to shape the API from rather than two and a guess |
 | `shared/services/freshConfiguration.ts` | 1.5 ▲ | 3 commits / 408 churn, density 0.03 | TICKET-SKL-06 | The lowest score in any table here, and the row exists for the *shape* rather than the number: this module is now the home of both *what a fresh ruleset holds* and *what one dial looks like as an entry*, and `coreDialConstant` has two callers in two roots (the seeder and the browser store). That is correct today — one builder, no second set of words — but if a third caller appears the builder belongs beside the registry rather than beside the seed table, and this row is where that argument starts |
 
 ## TICKET-RACE-06 — +19 tests, +1 file (4712 → 4731), and the field idiom the other three panels copy

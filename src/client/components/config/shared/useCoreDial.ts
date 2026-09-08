@@ -37,7 +37,7 @@
  * owns outright is the `name`, the `seed` and the `accepts`/`requires` pair.
  *
  * They are currently changeable **only by import**: CORE-02 took the dials off `/config/constants`,
- * and this field edits the value alone. Requirement 23.8a states that gap rather than leaving the
+ * and this field edits the value alone. Requirement 23.8b states that gap rather than leaving the
  * spec claiming a surface nothing builds.
  *
  * ## An unstated dial is an **empty box**, and clearing one is an answer (TICKET-SKL-06)

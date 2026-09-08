@@ -168,7 +168,7 @@ not widen its scope to close; see *Out of scope* below.
       the only write this field defers, and it defers because it is the only lossy one.
       The rest: **Requirement 23.8 was false as written** — it claims display name, description, rows
       and generators are fully editable, and CORE-02 took the entries off the panels that edited them
-      — so it is split, with **23.8a** stating the gap as unmet rather than leaving the spec claiming
+      — so it is split, with **23.8b** stating the gap as unmet rather than leaving the spec claiming
       a surface nothing builds; a server case pinning the *permitted* removal (the three that existed
       were all refusals, and Req 23.11's one-implementation claim is what rots silently without it);
       nine nested calls in new test code; `4a.` rewritten as an indented sub-item, since it was
@@ -188,7 +188,7 @@ not widen its scope to close; see *Out of scope* below.
       name intact** — before the fix that sequence deleted the entry and re-created it under the
       registry's *Focus weight (chosen)*. Leaving the box empty and blurring it still removes the
       constant, which is the answer the field is for; the label then correctly falls back to the
-      registry's, which is Req 23.8a's stated gap rather than a surprise.)
+      registry's, which is Req 23.8b’s stated gap rather than a surprise.)
 
 ## Notes
 

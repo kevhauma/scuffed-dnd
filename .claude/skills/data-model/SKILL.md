@@ -821,6 +821,15 @@ Identity rules that the rest of the app depends on:
     `deleteConstant` is a path a core dial never reaches from the UI. It holds no rule of its own:
     it builds the candidate document and asks `coreDialRefusals`, so the browser and the server refuse
     the same edits.
+
+    **That is the *constant* dials' write. The two *curve* dials have no action of their own**
+    (TICKET-STAT-06): a curve is a table, so editing one is the existing `setCurveCell`,
+    `clearCurveOverride`, `addCurveRow`, `deleteCurveRow`, `addCurveColumn`, `deleteCurveColumn`,
+    `updateCurve` and `regenerateCurve` — the same eight the Curves panel uses, subscribed through
+    `config/curves/useCurveTableActions.ts` and driven from the embedded grid on the panel that
+    governs the dial. `deleteCurveColumn` and `updateCurve` already ask `coreDialRefusals`, which is
+    what makes the affinity columns unremovable and unrenamable from the new host without that host
+    checking anything.
   - **The backfill** is [`services/coreDialBackfill.ts`](../../../src/shared/services/coreDialBackfill.ts),
     applied at the three read boundaries (`client/services/storage.ts`,
     `importParsedConfiguration`, the server's `displayDocumentOf`) and nowhere else. It **adds

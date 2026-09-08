@@ -390,6 +390,10 @@ export function useStatManager() {
   return {
     blocked,
     dismissBlocked,
+    // Lent to the embedded `point_buy` grid (TICKET-STAT-06), the way `useRaceManager` lends its
+    // own to the creature vocabularies: one guarded-delete flow per page, so a refused column
+    // removal and a refused stat delete arrive in the shell's one `blocked` slot
+    attemptDelete,
     config,
     currentStats,
     matchingStats,

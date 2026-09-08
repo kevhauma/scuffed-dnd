@@ -95,7 +95,7 @@ renames a destination rather than adding one, and `Games` stays in the rail eith
 | `/rulesets` | `routes/rulesets.tsx` | `RulesetsPanel` (components/rulesets/) — **Configuration mode's entry point** since TICKET-RUL-01: the two homes a ruleset can live in, *this browser* and *your account*, never merged (v3 Req 36.8). **Deliberately not protected** — signed out it is the local row plus a sign-in prompt (v3 Req 36.1) |
 | `/config` | `routes/config/index.tsx` | `ConfigDashboard` (components/config/dashboard/) — validation status, the "Validate Configuration" action, the `ConfigTransferPanel` (rename/export/import), and a card index of the `/config/*` sections below |
 | `/config/skills` | `routes/config/skills.tsx` | `SkillsPanel` alone (main skills merged into stats — TICKET-STAT-01; the speciality panel became the weighted `SkillsPanel` — TICKET-SKL-02; the combat panel moved to `/config/rolls` as roll definitions — TICKET-ROLL-06). Its `headerExtra` carries the **Skill rules** group (TICKET-SKL-06, v4.2 D2): `bonus_divider` as a `CoreDialField`, then a **Focus skills** sub-group holding `focus_chosen` and `focus_other` — the two dials that may legitimately be left empty, with the paragraph saying what empty means |
-| `/config/stats` | `routes/config/stats.tsx` | `StatsConfigPanel` — the unified Stat: invested, resource and derived alike, every field in one editor with drag/arrow reordering (TICKET-STAT-02). The flat point-budget field is gone — TICKET-RES-02 derives it |
+| `/config/stats` | `routes/config/stats.tsx` | `StatsConfigPanel` — the unified Stat: invested, resource and derived alike, every field in one editor with drag/arrow reordering (TICKET-STAT-02). The flat point-budget field is gone — TICKET-RES-02 derives it. **Below the stat list sits the `point_buy` grid** (TICKET-STAT-06, v4.2 D2): a `CoreCurveSection` over the registered curve dial, embedding the unchanged `CurveGrid`, with the archetype connection stated and linked — the three columns are affinity *names*, not a scale. It is in `children` rather than `headerExtra` because a table is not a field; `useStatManager` lends it `attemptDelete` so a refused affinity-column removal lands in the shell's one `blocked` slot |
 | `/config/materials` | `routes/config/materials.tsx` | `MaterialsConfigPanel` |
 | `/config/inlays` | `routes/config/inlays.tsx` | `InlaysConfigPanel` (TICKET-INL-01) — the gem families a composed item can be socketed with, each a ladder of `{statId, modifier}` tiers. `MaterialsConfigPanel`'s shape over the other crafting ingredient, so it sits beside it in the nav; families are listed under the headings their own `group` names |
 | `/config/items` | `routes/config/items.tsx` | `ItemsConfigPanel` + `EquipmentSlotsConfigPanel`. Since TICKET-ITEM-01 a template carries its own per-skill bonus vector and the shop that sells it, and the panel lists templates under the shop headings the ruleset's own words name — no `/config/shops` route, and a ruleset naming no shops keeps the flat list it always had. **A table since TICKET-ITEM-03**, one row per template and one column per skill, with the shops as `<tbody>` sections; `ItemCard` is gone |
@@ -1493,8 +1493,8 @@ guidance sentence, unit and refusal wording all come off the registry — so a p
 `<CoreDialField dial={RACE_COUNT} />` and owns only the titled group around it. v4.2 D2 distributes
 the dials onto the panels they govern rather than gathering them onto a *Core rules* page;
 `/config/races` was the first (`race_count`, `race_blend_divisor`) and `/config/skills` the second
-(`bonus_divider`, `focus_chosen`, `focus_other` — TICKET-SKL-06), with `/config/stats` and a new
-`/config/progression` to follow. The hook writes through `useConfigStore.setCoreDialValue` and
+(`bonus_divider`, `focus_chosen`, `focus_other` — TICKET-SKL-06), with `points_per_level` on a new
+`/config/progression` still to come. The hook writes through `useConfigStore.setCoreDialValue` and
 **refuses rather than persists** when `dial.accepts` says no, showing the typed text with
 `dial.requires` beneath it.
 
@@ -1502,6 +1502,31 @@ the dials onto the panels they govern rather than gathering them onto a *Core ru
 A `namedConstant` dial emptied is refused (*"… needs a value"*); an `optionalConstant` one emptied
 **removes the constant**, because its reader tells *unset* from *set* and a `0` would be a different
 ruleset (v4.2 D4). `useCoreDial` answers `null` only when there is no ruleset at all.
+
+**The two dials that are *tables* get `config/curves/CoreCurveSection.tsx` + `useCoreCurve.ts`
+instead** (TICKET-STAT-06) — the same shape one level up: the component's whole parameter is a
+registered `CurveDial`, it embeds the **unchanged** `CurveGrid` plus Add Row / Add Column /
+Regenerate and the `CurveColumnDialog`, and a panel writes
+`<CoreCurveSection dial={POINT_BUY_CURVE} attemptDelete={…}>` with its own sentence as `children`.
+`/config/stats` is the first caller; `xp_thresholds` on `/config/progression` is the second. Four
+things to know before writing that one:
+
+- **It goes in the panel's `children`, below the list — not `headerExtra`**, which is where the scalar
+  dial groups sit. A grid is a full-width table with buttons and a dialog; the header card is already
+  full. The six-rule idiom is in `CoreCurveSection`'s docblock.
+- **It lives in `config/curves/` rather than `config/shared/`** on `CoreDialField`'s own rule — a
+  module goes where its vocabulary puts it — because it composes `CurveGrid` and `CurveColumnDialog`.
+- **`attemptDelete` is the host panel's**, lent the way `RacesConfigPanel` lends its own to the
+  creature vocabularies, so a refused column removal lands in the shell's one `blocked` slot.
+- **A refused column *rename* is rendered on the dialog's name field.** `useCurveManager` drops
+  `updateCurve`'s return value — harmless on `/config/curves`, where CORE-02 filters both dials off
+  the list, and a silent failure on a page that draws one.
+
+**The curve-editing rules and writes are shared between the two hosts** (TICKET-STAT-06):
+`config/curves/curveEditing.ts` is the pure half — the identifier rule, `ColumnFormData`,
+`reviewColumnSubmission`, `columnRenamePatch` — and `config/curves/useCurveTableActions.ts` is the
+store half, the eight table actions both `useCurveManager` and `useCoreCurve` subscribe to. It
+deliberately excludes `addCurve` / `deleteCurve`, which a core dial's host must never reach.
 
 **`config/shared/` is cross-domain** (TICKET-REF-02): `useGuardedDelete` holds a delete the store
 refused, and `BlockedDeleteDialog` renders the reference list with a "Delete Anyway" force button.

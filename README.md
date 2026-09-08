@@ -78,7 +78,8 @@ yarn start
 - **Search any section from its own header**, with the matched letters highlighted in whatever
   survives — every page, from ten stats to eight hundred item templates
 - Define custom skills, weighted against the stats they grow from — a formula reaches one by name
-- Create stats with formula-based calculations
+- Create stats with formula-based calculations — and tune the **point-buy table** right underneath
+  them: what a spent point actually buys, with a column per archetype affinity
 - Build materials with bonuses and tiers
 - Catalogue gem inlays — families of socketable stones, in tiers of stat grants
 - Keep a spell compendium — which resource pools casting spends, range and effect text per spell,

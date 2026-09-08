@@ -10,12 +10,27 @@
  * Reordering is asserted through the arrows rather than through a synthetic drag: both call the
  * same `handleReorder`, and the arrows are the path a keyboard takes.
  *
- * **Validates: Concept 01; Requirements 3.1, 21.1-21.5**
+ * **The embedded `point_buy` grid is asserted here rather than in a file of its own**
+ * (TICKET-STAT-06). `CoreCurveSection` needs a host: its refused column removal lands in
+ * `ConfigPanelShell`'s one blocked slot, which only a real panel mounts, so a standalone suite would
+ * have to re-implement the shell and would then be testing the stand-in. TICKET-RES-06's own panel
+ * is the second host, and covers the component again from its own side.
+ *
+ * **Validates: Concept 01; Concept 03; Concept 06; Requirements 3.1, 21.1-21.5, 23**
  */
 
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Configuration } from '#shared/types/config';
+import { calculateStatValues } from '#shared/engine/calculators/statCalculator';
+import type { Character } from '#shared/types/character';
+import type { Archetype, Configuration, Curve } from '#shared/types/config';
+import { STAT_AFFINITY } from '#shared/types/config';
+
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ children, to }: { children: React.ReactNode; to: string }) => (
+    <a href={to}>{children}</a>
+  ),
+}));
 
 vi.mock('../../../services/storage', () => ({
   loadConfiguration: vi.fn(() => null),
@@ -83,6 +98,32 @@ const config: Configuration = {
   equipmentSlots: [],
   races: [],
   currencyTiers: [],
+  constants: [],
+  // The registered `point_buy` dial, shortened to three rows. Its three columns are the affinity
+  // names an archetype routes a spent point through, which is what CORE-02 protects; `main` carries
+  // the seed's own generator so an override reads as a deviation from a pattern (Concept 06).
+  curves: [
+    {
+      id: 'pb-id',
+      name: 'point_buy',
+      displayName: 'Point buy',
+      description: 'What a point spent on a stat is worth, by how much the archetype favours it.',
+      keyName: 'points',
+      columns: [
+        { id: 'col-non', name: 'non' },
+        { id: 'col-sub', name: 'sub' },
+        { id: 'col-main', name: 'main', generator: '0.75 * (key + 1)' },
+      ],
+      rows: [
+        { key: 0, values: [0, 0, 0.75] },
+        { key: 1, values: [1, 1, 1.5] },
+        { key: 2, values: [1, 1, 2.25] },
+      ],
+      interpolation: 'step',
+      outOfRange: 'error',
+      lookupDirection: 'forward',
+    },
+  ],
   createdAt: '2024-01-01',
   updatedAt: '2024-01-01',
 };
@@ -417,6 +458,220 @@ describe('StatsConfigPanel', () => {
 
       expect(screen.getByText('No stats match "zzzz".')).toBeDefined();
       expect(screen.queryByText(/No stats configured yet/)).toBeNull();
+    });
+  });
+
+  describe('the embedded point-buy table (TICKET-STAT-06, v4.2 D2)', () => {
+    /** The stored `point_buy` curve, so assertions read the ruleset rather than the render */
+    function storedCurve(): Curve | undefined {
+      const state = useConfigStore.getState();
+      const curves = state.config?.curves ?? [];
+      return curves.find((curve) => curve.name === 'point_buy');
+    }
+
+    /** Type a number into one cell and commit it, the way the grid commits — on blur */
+    function typeCell(label: string, value: string) {
+      const cell = screen.getByLabelText(label);
+      fireEvent.change(cell, { target: { value } });
+      fireEvent.blur(cell);
+    }
+
+    /** An archetype that routes Strength through the `main` column */
+    const bruiser: Archetype = {
+      id: 'arch1',
+      name: 'Bruiser',
+      description: '',
+      statAffinity: { 'str-id': STAT_AFFINITY.MAIN },
+    };
+
+    /** One point spent on Strength, and nothing else — the sheet this table prices */
+    const spender: Character = {
+      id: 'char1',
+      name: 'Test',
+      configurationId: 'config1',
+      raceIds: [],
+      investedStatPoints: { 'str-id': 1 },
+      investedSkillPoints: {},
+      currentResourceValues: {},
+      experience: 0,
+      inventory: { equippedItems: {}, composedItems: [] },
+      createdAt: '2024-01-01',
+      updatedAt: '2024-01-01',
+    };
+
+    it('should draw the ruleset’s table below the stat list, saying what the columns are', () => {
+      render(<StatsConfigPanel />);
+
+      // Headed by the ruleset's own display name, and the grid is the Curves panel's
+      const heading = screen.getByRole('heading', { name: 'Point buy' });
+      expect(heading).toBeDefined();
+      const cell = screen.getByLabelText('main at points 1');
+      expect(cell).toHaveProperty('value', '1.5');
+      // The generator rides on the column header, so the pattern sits next to what it produced
+      const pattern = screen.getByText('= 0.75 * (key + 1)');
+      expect(pattern).toBeDefined();
+
+      // The columns are meaningless without the archetype connection, so it is stated and linked
+      const link = screen.getByRole('link', { name: 'archetype' });
+      expect(link).toHaveProperty('href', expect.stringContaining('/config/archetypes'));
+    });
+
+    it('should persist a typed cell through the store and flag it as an override', () => {
+      render(<StatsConfigPanel />);
+
+      typeCell('main at points 1', '9');
+
+      const curve = storedCurve();
+      expect(curve?.rows[1].values).toEqual([1, 1, 9]);
+      expect(curve?.rows[1].overridden).toEqual([false, false, true]);
+    });
+
+    it('should render an override visibly differently from a generated value in this host', () => {
+      render(<StatsConfigPanel />);
+
+      typeCell('main at points 1', '9');
+
+      // The accessible name says so and the field is tinted — Concept 06 wants both, and the point
+      // of embedding the *same* grid is that both survive the move
+      const overridden = screen.getByLabelText('main at points 1 (overridden)');
+      expect(overridden.className).toContain('bg-amber/20');
+      const generated = screen.getByLabelText('main at points 2');
+      expect(generated.className).not.toContain('bg-amber/20');
+    });
+
+    it('should put the generated value back when an override is cleared', () => {
+      render(<StatsConfigPanel />);
+      typeCell('main at points 1', '9');
+
+      const clear = screen.getByRole('button', {
+        name: 'Clear override for main at points 1',
+      });
+      fireEvent.click(clear);
+
+      const curve = storedCurve();
+      expect(curve?.rows[1].values[2]).toBe(1.5);
+      expect(curve?.rows[1].overridden).toBeUndefined();
+    });
+
+    it('should add a row past the last key, delete one, and regenerate through the store', () => {
+      render(<StatsConfigPanel />);
+
+      const addRow = screen.getByRole('button', { name: 'Add Row' });
+      fireEvent.click(addRow);
+      const grown = storedCurve();
+      expect(grown?.rows.at(-1)).toEqual({ key: 3, values: [0, 0, 0] });
+
+      const regenerate = screen.getByRole('button', { name: 'Regenerate' });
+      fireEvent.click(regenerate);
+      const filled = storedCurve();
+      // The generator ran over the new row too — 0.75 * (3 + 1)
+      expect(filled?.rows.at(-1)?.values[2]).toBe(3);
+      const report = screen.getByText(/4 cells written/);
+      expect(report).toBeDefined();
+
+      const deleteRow = screen.getByRole('button', { name: 'Delete points 3' });
+      fireEvent.click(deleteRow);
+      const shrunk = storedCurve();
+      const keys = shrunk?.rows.map((row) => row.key);
+      expect(keys).toEqual([0, 1, 2]);
+    });
+
+    it('should refuse to delete an affinity column, in the Kernel’s own words', async () => {
+      render(<StatsConfigPanel />);
+
+      const remove = screen.getByRole('button', { name: 'Delete column main' });
+      fireEvent.click(remove);
+
+      // The store's refusal, not a check this panel makes — and it offers no "delete anyway",
+      // because nothing points at the column for the User to have weighed (TICKET-CORE-02)
+      const blocked = await screen.findByRole('dialog');
+      const scoped = within(blocked);
+      const sentence = scoped.getByText(/needs its "main" column/);
+      expect(sentence).toBeDefined();
+      const anyway = scoped.queryByRole('button', { name: /Delete anyway/ });
+      expect(anyway).toBeNull();
+
+      const curve = storedCurve();
+      expect(curve?.columns).toHaveLength(3);
+    });
+
+    it('should refuse to rename an affinity column, on the field the User typed in', async () => {
+      render(<StatsConfigPanel />);
+
+      const edit = screen.getByRole('button', { name: 'Edit column main' });
+      fireEvent.click(edit);
+      const editDialog = screen.getByRole('dialog', { name: 'Edit Column' });
+      const columnDialog = within(editDialog);
+      const nameField = columnDialog.getByLabelText(/Column Name/);
+      fireEvent.change(nameField, { target: { value: 'primary' } });
+      const save = columnDialog.getByRole('button', { name: 'Save Changes' });
+      fireEvent.click(save);
+
+      // A rename is the same loss as a delete as far as an archetype routing a point is concerned,
+      // and it must not fail silently the way `useCurveManager`'s dropped return value would
+      const refusal = await screen.findByText(/needs its "main" column/);
+      expect(refusal).toBeDefined();
+      const curve = storedCurve();
+      const names = curve?.columns.map((column) => column.name);
+      expect(names).toEqual(['non', 'sub', 'main']);
+    });
+
+    it('should let a fourth column be added and removed — only the affinities are protected', async () => {
+      render(<StatsConfigPanel />);
+
+      const addColumn = screen.getByRole('button', { name: 'Add Column' });
+      fireEvent.click(addColumn);
+      const addDialog = screen.getByRole('dialog', { name: 'Add Column' });
+      const columnDialog = within(addDialog);
+      const nameField = columnDialog.getByLabelText(/Column Name/);
+      fireEvent.change(nameField, { target: { value: 'bonus' } });
+      const save = columnDialog.getByRole('button', { name: 'Add Column' });
+      fireEvent.click(save);
+
+      await waitFor(() => {
+        const curve = storedCurve();
+        const names = curve?.columns.map((column) => column.name);
+        expect(names).toEqual(['non', 'sub', 'main', 'bonus']);
+      });
+
+      const remove = screen.getByRole('button', { name: 'Delete column bonus' });
+      fireEvent.click(remove);
+      const curve = storedCurve();
+      const names = curve?.columns.map((column) => column.name);
+      expect(names).toEqual(['non', 'sub', 'main']);
+    });
+
+    it('should re-price an open sheet through the engine on the next read, storing nothing', () => {
+      render(<StatsConfigPanel />);
+
+      typeCell('main at points 1', '9');
+
+      // The panel computes no stat value: the sheet asks the Kernel again, and the Kernel reads the
+      // table the edit just wrote
+      const edited = useConfigStore.getState().config as Configuration;
+      const curve = storedCurve();
+      const values = calculateStatValues(edited.stats, spender, {
+        source: edited,
+        archetype: bruiser,
+        pointBuy: curve,
+      });
+
+      expect(values['str-id']).toBe(9);
+      // Nothing landed on the character — the gain is derived, never stored
+      expect(spender.investedStatPoints).toEqual({ 'str-id': 1 });
+    });
+
+    it('should say so rather than throw when a ruleset states no point-buy table', () => {
+      const base = structuredClone(config);
+      useConfigStore.setState({ config: { ...base, curves: [] }, isLoaded: true });
+
+      render(<StatsConfigPanel />);
+
+      // After CORE-02's backfill this ruleset should not exist; the branch is the belt to its braces
+      const sentence = screen.getByText(/states no/);
+      expect(sentence).toBeDefined();
+      const grid = screen.queryByLabelText('main at points 1');
+      expect(grid).toBeNull();
     });
   });
 });

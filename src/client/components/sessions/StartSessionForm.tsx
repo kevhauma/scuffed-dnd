@@ -16,6 +16,7 @@
 import { Link } from '@tanstack/react-router';
 import { useId, useState } from 'react';
 import type { RulesetSummary } from '#shared/types/api';
+import { inlineLinkStyles } from '../shared/link.style';
 import { Button } from '../ui/Button/Button';
 import { Card } from '../ui/Card/Card';
 import { Combobox } from '../ui/Combobox/Combobox';
@@ -29,9 +30,6 @@ export interface StartSessionFormProps {
   /** Reports whether it landed, so the form clears only over a table that exists */
   onStart: (rulesetId: string, name: string) => Promise<boolean>;
 }
-
-/** A link that navigates rather than acts, so it is not dressed as a button */
-const linkStyles = 'font-heading text-sm text-royal underline underline-offset-4';
 
 /** The form itself, once there is something to start a game from */
 function Form({ rulesets, onStart }: StartSessionFormProps) {
@@ -98,7 +96,7 @@ function Body({ rulesets, onStart }: StartSessionFormProps) {
         <Text variant="body" as="p">
           A game is started from a ruleset on your account, and you have none yet.
         </Text>
-        <Link to="/rulesets" className={linkStyles}>
+        <Link to="/rulesets" className={inlineLinkStyles}>
           Go to your rulesets
         </Link>
       </div>

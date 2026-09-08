@@ -170,9 +170,15 @@ acceptance criteria.
   [`src/shared/engine/coreDials.ts`](src/shared/engine/coreDials.ts) — name, seed, usability
   predicate **paired with the sentence that explains it** (`accepts` + `requires`, one object per rule
   since TICKET-RACE-06, so a field cannot refuse one thing and say another), and a docblock naming its
-  reader. **A dial is edited from the panel it governs** through
+  reader. **A dial is edited from the panel it governs**, through one of exactly two components, each
+  taking a registered dial and copying no rule: a **constant** through
   [`config/shared/CoreDialField`](src/client/components/config/shared/CoreDialField.tsx), which reads
-  all four off the registry and copies no rule. **No dial's name is spelled twice in `src/`**: the
+  label, sentence, unit and refusal off the registry; a **curve** through
+  [`config/curves/CoreCurveSection`](src/client/components/config/curves/CoreCurveSection.tsx)
+  (TICKET-STAT-06), which embeds the unchanged `CurveGrid` and the existing curve store actions and
+  goes in the panel's `children` below its list rather than in `headerExtra`, because a table is not a
+  field. Its docblock is the six-rule idiom; `point_buy` on `/config/stats` is the first caller.
+  **No dial's name is spelled twice in `src/`**: the
   readers take theirs from the registry, and `createSeedConstants()` / `createSeedCurves()` derive
   the seeded set from it rather than restating it, so a dial cannot be read-but-unseeded the way
   `race_count` was for a whole milestone. `coreDials.test.ts` walks `src/shared/engine/` and **fails**

@@ -13,6 +13,8 @@
  * colour rather than only in wording, and neither is styled to read as an approval.
  */
 
+import { inlineLinkStyles } from '../shared/link.style';
+
 /** A home's section: its heading, its lead and its rows */
 export const homeSectionStyles = 'flex flex-col gap-3';
 
@@ -28,8 +30,14 @@ export const browserHomeBadgeStyles = 'font-heading text-xs uppercase tracking-w
 /** *Your account* — `forest`, the app's other neutral, so the pair reads as two kinds not two ranks */
 export const accountHomeBadgeStyles = 'font-heading text-xs uppercase tracking-widest text-forest';
 
-/** A link that navigates rather than acts, so it is not dressed as a button */
-export const openLinkStyles = 'font-heading text-sm text-royal underline underline-offset-4';
+/**
+ * A link that navigates rather than acts, so it is not dressed as a button
+ *
+ * Re-exported rather than spelled: the string moved to
+ * [`shared/link.style.ts`](../shared/link.style.ts) at TICKET-STAT-06, when a fourth caller was
+ * about to write it out again. The name stays because `rulesets/` calls it *open*.
+ */
+export const openLinkStyles = inlineLinkStyles;
 
 /** What a refusal is shown in — the shape `AuthAlert` uses, which is not the auth folder's to lend */
 export const alertStyles = 'rounded border border-crimson/50 bg-crimson/10 px-4 py-3';

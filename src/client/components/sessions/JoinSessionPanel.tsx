@@ -20,6 +20,7 @@
 
 import { Link } from '@tanstack/react-router';
 import type { GameSessionSummary, InvitePreview } from '#shared/types/api';
+import { inlineLinkStyles } from '../shared/link.style';
 import { Button } from '../ui/Button/Button';
 import { Card } from '../ui/Card/Card';
 import { Text } from '../ui/Text/Text';
@@ -84,10 +85,7 @@ function Body({
         <Text variant="success" as="p">
           {welcome(outcome, session.name)}
         </Text>
-        <Link
-          to="/sessions"
-          className="font-heading text-sm text-royal underline underline-offset-4"
-        >
+        <Link to="/sessions" className={inlineLinkStyles}>
           Go to your games
         </Link>
       </div>

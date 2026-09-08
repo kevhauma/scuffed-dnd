@@ -87,6 +87,30 @@ Curves panel draws, in a panel that owns it.
 > RACE-06 also added **`requires`** to the registry's constant dials — the sentence that goes with
 > `accepts`, paired in one object so a field cannot refuse one thing and say another — which is what
 > *"an unusable value is refused at the field, naming the problem"* reads its wording from.
+>
+> **TICKET-STAT-06 built the *table* half, and it is `CoreCurveSection` over `useCoreCurve`** —
+> [`config/curves/CoreCurveSection.tsx`](../../src/client/components/config/curves/CoreCurveSection.tsx),
+> which takes a registered `CurveDial` and nothing else, exactly as `CoreDialField` takes a
+> `ConstantDial`. `point_buy` is on `/config/stats` and TICKET-RES-06 writes one line for
+> `xp_thresholds`. **The six-rule idiom is in that component's docblock**, and the one place it parts
+> company with RACE-06's is placement: a scalar dial group belongs in `headerExtra`, a grid belongs in
+> the panel's `children` below its list, because a table is not a field.
+>
+> It lands in `config/curves/` rather than `config/shared/` on `CoreDialField`'s own stated rule — a
+> module goes where its vocabulary puts it — and it left `CurveGrid` **untouched**. What it did change
+> is that the column-editing rules and the eight table store-actions now live once
+> ([`curveEditing.ts`](../../src/client/components/config/curves/curveEditing.ts),
+> [`useCurveTableActions.ts`](../../src/client/components/config/curves/useCurveTableActions.ts)) with
+> `useCurveManager` rewired onto them, so a second host reuses every rule rather than restating it.
+>
+> **One behaviour it had to add that the Curves panel never needed**: a refused **column rename** is
+> now rendered. `useCurveManager` drops `updateCurve`'s return value, which is harmless there because
+> CORE-02 filters both dials off that page — and would have been a silent failure on a page that draws
+> one. `useCoreCurve` puts the Kernel's sentence on the dialog's name field.
+>
+> **What it did not build**: `CurveCard`'s three read-mode selects (`interpolation`, `outOfRange`,
+> `lookupDirection`) are not on an embedded section, so those three settings stay import-only for both
+> curve dials. TICKET-RES-06 owns that decision, since `xp_thresholds` is the one it bites.
 
 ### D3 — Hiding a dial from the Constants and Curves tabs is a **display filter, not a data move**
 
@@ -245,7 +269,7 @@ once rather than built DM-only and then widened.
 - [x] [TICKET-CORE-02](./tickets/TICKET-CORE-02-a-core-dial-cannot-be-deleted.md) — A core dial cannot be deleted or renamed (D1, D3, D5; **new Req 23**, Req 1.4-1.6, 2.6; v3 Req 33.3, 35.2) — needs CORE-01; the protection, the backfill and the panel filtering, and the ticket that mints the milestone's one new requirement
 - [x] [TICKET-RACE-06](./tickets/TICKET-RACE-06-races-state-their-own-rules.md) — Races state their own rules (D2; Req 8.1, **11.2**, 21.4, 21.5, 21.7) — needs CORE-01 and CORE-02; independent of the three below, and the one panel whose dial already has a numbered requirement behind it
 - [x] [TICKET-SKL-06](./tickets/TICKET-SKL-06-skills-state-their-own-dials.md) — Skills state their own dials (D2, D4; Req 21.4, 21.5, 21.7; Concepts 02, 05) — needs CORE-01 and CORE-02; carries the one exemption, so it is the ticket to read before assuming every dial is seeded
-- [ ] [TICKET-STAT-06](./tickets/TICKET-STAT-06-stats-state-what-a-point-buys.md) — Stats state what a point buys (D2; Req 21.4, 21.5, 21.7; Concepts 03, 06) — needs CORE-01 and CORE-02; the first of the two embedded grids, so it sets the idiom TICKET-RES-06 follows
+- [x] [TICKET-STAT-06](./tickets/TICKET-STAT-06-stats-state-what-a-point-buys.md) — Stats state what a point buys (D2; Req 21.4, 21.5, 21.7; Concepts 03, 06) — needs CORE-01 and CORE-02; the first of the two embedded grids, so it sets the idiom TICKET-RES-06 follows
 - [ ] [TICKET-RES-06](./tickets/TICKET-RES-06-progression-and-a-real-xp-curve.md) — Progression, and an XP curve that ships a real default (D2, D6; Req 19.4, 21.4, 21.5, 21.7; Concept 06 open question #8) — needs CORE-01, CORE-02 and STAT-06's grid idiom; the only ticket here that mints a navigation entry, and the one carrying the User's XP shape
 - [ ] [TICKET-PLY-02](./tickets/TICKET-PLY-02-a-player-levels-themselves.md) — A Player levels their own character (D7; **v3 Req 42.1 amended**, 42.2, 42.6; v3 Req 44.4, 45.1) — needs TICKET-RES-06; server-side only and no UI, so it lands before the button rather than inside it: a new player action, its route, its Event, and the requirement amendment that permits it
 - [ ] [TICKET-DM-06](./tickets/TICKET-DM-06-give-a-level-in-one-click.md) — Give a level in one click (D7; v3 Req 42.2, 42.7, 49.1; v3 D9) — **last**, needs TICKET-RES-06 and TICKET-PLY-02: the button reads `xp_thresholds`, and against today's one-row seed it can price no level but 1. Built **once**, for the DM and for the Player, signed in and signed out — which is why PLY-02 goes first, so no criterion here is written and then reversed

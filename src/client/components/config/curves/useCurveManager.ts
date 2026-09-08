@@ -15,6 +15,12 @@
  * `overridden` are three arrays on one index. **The reports** are session state — what the last
  * regeneration did — so they are local rather than persisted.
  *
+ * **The column half of those rules moved to [`curveEditing.ts`](./curveEditing.ts)**
+ * (TICKET-STAT-06), because a core dial's embedded grid on `/config/stats` is a second host opening
+ * the same dialog against the same store actions. This hook keeps what is genuinely the *panel's* —
+ * curve CRUD, the many-curves dialog target, the per-curve reports — and calls the shared rules for
+ * the rest.
+ *
  * **Since TICKET-CORE-02 the list this panel draws is the User's curves only** — `point_buy` and
  * `xp_thresholds` are filtered out and get embedded grids on the panels that own them (v4.2 D2,
  * D3). A rename that would take `point_buy`'s `main` column away is refused by `updateCurve`, which
@@ -27,24 +33,25 @@ import { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { isCoreDialName } from '#shared/engine/coreDials';
 import type { RegenerationReport } from '#shared/engine/curveGenerator';
-import { flagColumnAsOverridden } from '#shared/engine/curveGenerator';
 import {
   type EntityReference,
   findReferences,
   REFERENCE_TARGET_KIND,
 } from '#shared/engine/dependencies';
-import { validateFormulaChange } from '#shared/engine/formula/formulaChange';
 import { FORMULA_OWNER, scopeFor } from '#shared/engine/formula/scoping';
-import type { Curve, CurveColumn } from '#shared/types';
+import type { Curve } from '#shared/types';
 import type { WriteRefusal } from '../../../stores/configStore';
 import { useConfigStore } from '../../../stores/configStore';
 import { useSearch } from '../../shared/useSearch';
 import { useGuardedDelete } from '../shared/useGuardedDelete';
-
-/** What a name a formula spells must look like — the same rule the importer applies */
-const IDENTIFIER_PATTERN = /^[a-z][a-z0-9_]*$/;
-
-const IDENTIFIER_MESSAGE = 'Use lowercase letters, digits and underscores, starting with a letter';
+import {
+  type ColumnFormData,
+  EMPTY_COLUMN,
+  IDENTIFIER_MESSAGE,
+  IDENTIFIER_PATTERN,
+  saveColumn,
+} from './curveEditing';
+import { useCurveTableActions } from './useCurveTableActions';
 
 export interface CurveFormData {
   name: string;
@@ -53,14 +60,7 @@ export interface CurveFormData {
   keyName: string;
 }
 
-export interface ColumnFormData {
-  name: string;
-  generator: string;
-}
-
 const EMPTY_CURVE: CurveFormData = { name: '', displayName: '', description: '', keyName: '' };
-
-const EMPTY_COLUMN: ColumnFormData = { name: '', generator: '' };
 
 /** Which column is being edited, and in which curve; a null `columnId` means "adding one" */
 interface ColumnTarget {
@@ -70,16 +70,21 @@ interface ColumnTarget {
 
 export function useCurveManager() {
   const config = useConfigStore((state) => state.config);
+  // The eight table actions are the set an embedded core-dial grid subscribes to as well, so they
+  // are shared rather than spelled twice (TICKET-STAT-06). Curve CRUD stays here: it is this
+  // panel's alone, because a core dial can be neither added nor deleted.
+  const {
+    updateCurve,
+    regenerateCurve,
+    addCurveColumn,
+    deleteCurveColumn,
+    addCurveRow,
+    deleteCurveRow,
+    setCurveCell,
+    clearCurveOverride,
+  } = useCurveTableActions();
   const addCurve = useConfigStore((state) => state.addCurve);
-  const updateCurve = useConfigStore((state) => state.updateCurve);
   const deleteCurve = useConfigStore((state) => state.deleteCurve);
-  const regenerateCurve = useConfigStore((state) => state.regenerateCurve);
-  const addCurveColumn = useConfigStore((state) => state.addCurveColumn);
-  const deleteCurveColumn = useConfigStore((state) => state.deleteCurveColumn);
-  const addCurveRow = useConfigStore((state) => state.addCurveRow);
-  const deleteCurveRow = useConfigStore((state) => state.deleteCurveRow);
-  const setCurveCell = useConfigStore((state) => state.setCurveCell);
-  const clearCurveOverride = useConfigStore((state) => state.clearCurveOverride);
 
   const { blocked, attemptDelete, dismissBlocked } = useGuardedDelete();
 
@@ -223,91 +228,24 @@ export function useCurveManager() {
     columnForm.reset({ name: column.name, generator: column.generator ?? '' });
   };
 
-  /**
-   * What refuses a column save, and on which field — or nothing, when it may go through
-   *
-   * Kept apart from the save itself so the three rules read as three rules: the name is an
-   * identifier, the name is free *within this curve*, and the generator passes the same gate
-   * every other formula save passes.
-   */
-  const columnFormError = (
-    curve: Curve,
-    columnId: string | null,
-    name: string,
-    generator: string
-  ): { field: keyof ColumnFormData; message: string } | null => {
-    if (!IDENTIFIER_PATTERN.test(name)) {
-      return { field: 'name', message: IDENTIFIER_MESSAGE };
-    }
-
-    // Scoped to this curve: `main` in two different curves is two different columns, and the
-    // stored form keys a column by its curve for exactly that reason
-    if (curve.columns.some((column) => column.name === name && column.id !== columnId)) {
-      return {
-        field: 'name',
-        message: `${curve.displayName} already has a column named ${name}`,
-      };
-    }
-
-    if (!generator || !config) return null;
-
-    // A generator naming a constant that isn't there would otherwise persist and only surface as
-    // a failed cell after the User presses Regenerate
-    const validation = validateFormulaChange(config, {
-      owner: FORMULA_OWNER.CURVE_GENERATOR,
-      id: columnId ?? name,
-      formula: generator,
-      ...(columnId ? { previousId: columnId } : {}),
-    });
-
-    return validation.isValid
-      ? null
-      : { field: 'generator', message: validation.errors.join('; ') };
-  };
-
   const handleSaveColumn = columnForm.handleSubmit((data) => {
-    if (!columnTarget) return;
+    if (!columnTarget || !config) return;
 
     const curve = findCurve(columnTarget.curveId);
     if (!curve) return;
 
-    const name = data.name.trim();
-    const generator = data.generator.trim();
-
-    const refusal = columnFormError(curve, columnTarget.columnId, name, generator);
+    // The review, the write and the refusal all live in `curveEditing.ts` since TICKET-STAT-06,
+    // because a core dial's embedded grid opens the same dialog against the same store actions —
+    // including the refusal, which this hook used to discard. Unreachable from *this* page today
+    // (`curves` is filtered to non-core entries), but two hooks disagreeing about whether an answer
+    // is worth reading is an inconsistency rather than a decision
+    const refusal = saveColumn(config, curve, columnTarget.columnId, data, {
+      addCurveColumn,
+      updateCurve,
+    });
     if (refusal) {
       columnForm.setError(refusal.field, { message: refusal.message });
       return;
-    }
-
-    if (columnTarget.columnId) {
-      const columnId = columnTarget.columnId;
-      const previous = curve.columns.find((column) => column.id === columnId);
-
-      // Giving a hand-entered column a generator would otherwise let the next regeneration
-      // overwrite every number somebody typed. Flag them first: the User then decides, cell by
-      // cell, which ones to hand back to the pattern (Concept 06's import behaviour).
-      const gainedGenerator = !!generator && previous?.generator === undefined;
-      const kept = gainedGenerator ? flagColumnAsOverridden(curve, columnId) : curve;
-
-      // A column edit is a rename, so it goes through `updateCurve` — the one curve action that
-      // re-spells formulas. It rewrites `columns` only, which is safe **because** it changes no
-      // column's position; adding and removing go through the splicing actions instead.
-      updateCurve(curve.id, {
-        columns: kept.columns.map((column) =>
-          column.id === columnId
-            ? { id: column.id, name, ...(generator ? { generator } : {}) }
-            : column
-        ),
-        ...(gainedGenerator ? { rows: kept.rows } : {}),
-      });
-    } else {
-      const column: CurveColumn = {
-        id: crypto.randomUUID(),
-        name,
-        ...(generator ? { generator } : {}),
-      };
-      addCurveColumn(curve.id, column);
     }
 
     setColumnTarget(null);

@@ -8,8 +8,14 @@
  * pattern, so regeneration leaves it alone entirely.
  *
  * A column name is a formula segment (`curve.point_buy.main(9)`), so it takes the same
- * lowercase-identifier and uniqueness rules a curve name does — enforced in `useCurveManager`,
- * scoped to the owning curve, because `main` in two curves is two different columns.
+ * lowercase-identifier and uniqueness rules a curve name does — enforced in
+ * [`curveEditing.ts`](./curveEditing.ts) since TICKET-STAT-06, scoped to the owning curve, because
+ * `main` in two curves is two different columns.
+ *
+ * **Two hosts open this dialog**: the Curves panel through `useCurveManager`, and a core dial's
+ * embedded grid through [`useCoreCurve`](./useCoreCurve.ts). Both run the same rules and both render
+ * whatever comes back on the field it names — including TICKET-CORE-02's refusal of a rename that
+ * would take `point_buy` an affinity column, which only the embedded host can reach.
  *
  * **Validates: Concept 06; Concept 00 §1.1, §6**
  */
@@ -22,7 +28,7 @@ import { FormulaEditor } from '../../ui/FormulaEditor/FormulaEditor';
 import { Text } from '../../ui/Text/Text';
 import { FormDialogActions } from '../shared/FormDialogActions';
 import { FormulaPreview } from '../shared/FormulaPreview';
-import type { ColumnFormData } from './useCurveManager';
+import type { ColumnFormData } from './curveEditing';
 
 interface CurveColumnDialogProps {
   isOpen: boolean;

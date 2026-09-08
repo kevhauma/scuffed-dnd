@@ -30,6 +30,7 @@ import { Text } from '../../ui/Text/Text';
 import { editAndDelete } from '../shared/rowActionItems';
 import { UsageList } from '../shared/UsageList';
 import { CurveGrid } from './CurveGrid';
+import { hasGenerator, nextRowKey, regenerationSentence } from './curveEditing';
 
 interface CurveCardProps {
   curve: Curve;
@@ -90,8 +91,8 @@ export function CurveCard({
   onCellChange,
   onClearOverride,
 }: CurveCardProps) {
-  const lastKey = curve.rows.length === 0 ? -1 : curve.rows[curve.rows.length - 1].key;
-  const isGenerated = curve.columns.some((column) => column.generator !== undefined);
+  const addKey = nextRowKey(curve);
+  const isGenerated = hasGenerator(curve);
 
   return (
     <Card variant="bordered" className="p-4">
@@ -166,7 +167,7 @@ export function CurveCard({
       />
 
       <div className="flex flex-wrap items-center gap-2 mt-3">
-        <Button variant="secondary" size="sm" onClick={() => onAddRow(curve.id, lastKey + 1)}>
+        <Button variant="secondary" size="sm" onClick={() => onAddRow(curve.id, addKey)}>
           Add Row
         </Button>
         <Button variant="secondary" size="sm" onClick={() => onAddColumn(curve.id)}>
@@ -182,9 +183,7 @@ export function CurveCard({
       {report && (
         <div className="mt-3 p-3 bg-parchment-100 border border-stone-200 rounded">
           <Text variant="body-small" as="p">
-            Regenerated: {report.written} cell{report.written === 1 ? '' : 's'} written,{' '}
-            {report.kept} kept as override{report.kept === 1 ? '' : 's'}
-            {report.errors.length > 0 && `, ${report.errors.length} could not be generated`}.
+            {regenerationSentence(report)}
           </Text>
         </div>
       )}

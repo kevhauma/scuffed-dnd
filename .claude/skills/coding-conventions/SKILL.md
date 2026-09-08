@@ -143,6 +143,33 @@ reads nothing and takes a different path — and writing `0` would state a diffe
 field may legitimately be blank, say so in the group's own sentence and let the *reader's* rule decide
 what blank does, rather than giving the component a `required` flag each caller sets by hand.
 
+**A second host for an existing surface reuses the rules, and renders the refusals the first host
+could ignore** (TICKET-STAT-06). Embedding `CurveGrid` on `/config/stats` meant two hooks asking the
+same questions, so the shared halves moved out —
+[`config/curves/curveEditing.ts`](../../../src/client/components/config/curves/curveEditing.ts) for
+the pure rules, `useCurveTableActions.ts` for the eight store writes — and `useCurveManager` was
+rewired onto them **in the same change**, rather than left as the second copy. That is a
+de-duplication, not an abstraction ahead of a caller: the third-caller rule bans reaching for a shape
+nobody needs yet, not removing a repeat that exists. Two habits worth copying:
+
+- **Let `fallow dupes` decide when a repeat is real.** It fingerprinted both blocks as clones the
+  moment the second hook landed, which is a sharper signal than reading the diff and feeling uneasy.
+- **A second host reaches states the first one could not.** `useCurveManager` *dropped*
+  `updateCurve`'s return value, which was fine on a page CORE-02 filters the protected curves off and
+  a silent failure on a page that draws one. STAT-06 first fixed it only in the new host and recorded
+  the old one as unreachable; the review's answer was that two hooks disagreeing about whether an
+  answer is worth reading is an inconsistency rather than a decision — and that the unreachability
+  argument rested on a `useMemo` a later ticket could relax. Both now read it, through one
+  `saveColumn`. When you put an existing component somewhere new, walk the paths the old host was
+  allowed to ignore *before* asking whether the component needs a prop, and close them in the old
+  host too.
+
+**A grid is not a field, so it goes somewhere else on the page** (TICKET-STAT-06). `ConfigPanelShell`'s
+`headerExtra` hosts the scalar `CoreDialField` groups; a full-width table with its own controls and
+dialog goes in the panel's `children`, below the list. Placement follows the size of the thing, and
+the alternative — one component with a flag saying *which slot* — is the prop-per-caller the shell's
+own rule bans.
+
 **Constrain a literal array with `satisfies`, never with an annotation** (TICKET-NAV-03).
 `const NAV: readonly NavItem[] = [{ to: '/config/skills', … }]` checks the shape and **throws the
 literals away** — `to` widens to `string`. That is not merely a lost autocomplete: TanStack's

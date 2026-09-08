@@ -43,11 +43,15 @@
  *
  * ## What this module exports, and what it deliberately does not
  *
- * {@link CoreDial} and {@link SeededConstantDial} are exported; the other three shapes are not.
- * `SeededConstantDial` has to be — it is {@link SEEDED_CONSTANT_DIALS}' element type, so a caller
- * annotating against that list names it. `UnseededConstantDial`, `CurveDial` and the `Acceptance`
- * pair TICKET-RACE-06 added are annotations used only in here and are reached from outside through
- * the `CoreDial` union, so exporting them would be a claim that something imports them.
+ * {@link CoreDial}, {@link SeededConstantDial} and {@link CurveDial} are exported; the other two
+ * shapes are not. `SeededConstantDial` has to be — it is {@link SEEDED_CONSTANT_DIALS}' element
+ * type, so a caller annotating against that list names it. `CurveDial` joined them at
+ * **TICKET-STAT-06**, which gave the two curve dials an embedded grid the way TICKET-RACE-06 gave
+ * the constants a field: `CoreCurveSection` takes one and reads its words off it, so the shape now
+ * has a caller outside this module and the paragraph that said otherwise stopped being true.
+ * `UnseededConstantDial` and the `Acceptance` pair TICKET-RACE-06 added are annotations used only
+ * in here and are reached from outside through the `CoreDial` union, so exporting them would be a
+ * claim that something imports them.
  *
  * ## Why it lives in `shared/`
  *
@@ -149,8 +153,12 @@ interface UnseededConstantDial extends DialIdentity, Acceptance {
  * out-of-range rule, and `freshConfiguration.ts` is where that shape is authored. What is registered
  * here is the **name**, which is the part a reader spells and the part that must not be spelled
  * twice.
+ *
+ * Exported since TICKET-STAT-06: `CoreCurveSection` embeds a dial's grid on the panel that governs
+ * it (v4.2 D2) and takes one of these and nothing else, exactly as `CoreDialField` takes a
+ * {@link ConstantDial}.
  */
-interface CurveDial extends DialIdentity {
+export interface CurveDial extends DialIdentity {
   read: typeof DIAL_READER.CURVE_LOOKUP;
 }
 

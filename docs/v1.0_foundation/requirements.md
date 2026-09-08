@@ -441,12 +441,16 @@ case that proves the rule).
 8. THE Application SHALL keep a Core_Dial's **value** editable from the panel that governs it — it
    is the entry that is protected, not the number
 
-   - **8a.** THE Application SHALL treat a Core_Dial's display name, description, unit, rows,
-     generators and lookup settings as the User's to change, and they are today changeable **only by
-     import**: 23.4's protection took the entries off the Constants and Curves panels, and the
-     dedicated fields edit the value alone. **(Unmet as a surface — stated so the gap is a decision
-     rather than a claim.)** Un-stating a dial under 23.4a therefore discards the User's words for
-     it, and re-stating it rebuilds them from the seed
+   - **8a.** WHERE a Core_Dial is a Curve, THE Application SHALL keep its rows, its columns beyond
+     the ones 23.6 protects, and its generators editable from the embedded grid on the panel that
+     governs it (TICKET-STAT-06)
+   - **8b.** THE Application SHALL treat a Core_Dial's display name, description, unit and a Curve's
+     three lookup settings (`interpolation`, `outOfRange`, `lookupDirection`) as the User's to
+     change, and they are today changeable **only by import**: 23.4's protection took the entries off
+     the Constants and Curves panels, and the dedicated surfaces edit the value and the table alone.
+     **(Unmet as a surface — stated so the gap is a decision rather than a claim.)** Un-stating a
+     dial under 23.4a therefore discards the User's words for it, and re-stating it rebuilds them
+     from the seed
 9. WHEN a Configuration is read from any home — a JSON file, browser storage, or an account — THE
    Application SHALL add every seeded Core_Dial the document does not state, at its seed value, and
    SHALL leave every Core_Dial the document does state exactly as it is

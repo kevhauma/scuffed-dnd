@@ -324,8 +324,11 @@ on every one of them, so internalise them before writing code:
    `/config/skills` deletes the constant rather than writing a `0`. A ruleset arriving without a
    seeded dial **gains it on read**
    ([`coreDialBackfill.ts`](src/shared/services/coreDialBackfill.ts)); the Constants and Curves pages
-   do not list the eight, because each gets a field on the panel it governs — written through the
-   store's `setCoreDialValue(dial, value | null)`, the one action that states, retunes or clears one.
+   do not list the eight, because each gets its own home on the panel it governs. A **constant** dial
+   is a `CoreDialField` written through the store's `setCoreDialValue(dial, value | null)`, the one
+   action that states, retunes or clears one. A **curve** dial is a `CoreCurveSection`
+   (TICKET-STAT-06) — the same `CurveGrid` the Curves page draws, embedded below the panel's list,
+   writing through the ordinary curve actions; `point_buy` is on `/config/stats`.
 5. **Base components carry intrinsic styling only; feature components own layout.** See above.
 6. **Medieval theme tokens only.** No stock Tailwind palette, no hex literals. A new shade gets a
    named token in `styles.css`'s `@theme` block first.
