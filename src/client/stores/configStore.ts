@@ -15,12 +15,14 @@
  * server refuses the same edit; what lives here is calling it before the write, which is the
  * store-owns-persistence rule applied to a refusal.
  *
- * **Validates: Requirement 23; Requirements 1.1, 1.2, 1.3, 2.5, 2.6, 17.1, 17.3; Concept 00 §6**
+ * **Validates: Requirement 23 (23.12's one action since TICKET-SKL-06); Requirements 1.1, 1.2, 1.3,
+ * 2.5, 2.6, 17.1, 17.3; Concept 00 §6**
  */
 
 import { create } from 'zustand';
 import type { CoreDialRefusal } from '#shared/engine/coreDialProtection';
 import { coreDialRefusals } from '#shared/engine/coreDialProtection';
+import type { ConstantDial } from '#shared/engine/coreDials';
 import { isCoreDialName } from '#shared/engine/coreDials';
 import { creatureTermsOf } from '#shared/engine/creatureTerms';
 import type { RegenerationReport } from '#shared/engine/curveGenerator';
@@ -46,7 +48,7 @@ import {
   seedPlacements,
 } from '#shared/engine/equipmentLayout';
 import { toDisplayConfiguration, toStoredConfiguration } from '#shared/engine/formula/references';
-import { createFreshConfiguration } from '#shared/services/freshConfiguration';
+import { coreDialConstant, createFreshConfiguration } from '#shared/services/freshConfiguration';
 import type {
   Archetype,
   Configuration,
@@ -124,15 +126,37 @@ export interface UniquenessRefusal {
 }
 
 /**
- * Why a write was refused, whichever of the two rules refused it (TICKET-CORE-02)
+ * A dial the ruleset may un-state, refused because formulas name it (TICKET-SKL-06)
  *
- * A collision and a core-dial edit are different refusals with the same job at the call site: they
- * carry a sentence the form renders on the field the User was typing in. The union exists so an
- * action can return either without every manager learning to tell them apart — both have `message`,
- * which is all a `form.setError` needs. A caller that genuinely cares which happened narrows on
- * `loss`, which only a {@link CoreDialRefusal} carries.
+ * The two unseeded focus dials may be cleared — that is how a ruleset turns focus off — but
+ * clearing one is a **constant delete**, and TICKET-REF-02's rule binds it like any other: a
+ * formula spelling `const.focus_chosen` would be left reading an undefined variable. It is a
+ * different refusal from {@link CoreDialRefusal}, which is *the engine reads this by name* and has
+ * no reference list to show; this one has exactly that list, which is why it carries it.
+ *
+ * **No override.** REF-02 offers *Delete anyway* because its dialog shows the User the damage
+ * first; a one-line field error cannot, and the way out is the same one it would have offered —
+ * change the formulas, then clear the dial.
  */
-export type WriteRefusal = UniquenessRefusal | CoreDialRefusal;
+export interface DialInUseRefusal {
+  /** The registered dial name — `focus_chosen` */
+  dial: string;
+  /** What names it, so a later surface with room can list them */
+  references: EntityReference[];
+  /** What the User is told, verbatim */
+  message: string;
+}
+
+/**
+ * Why a write was refused, whichever rule refused it (TICKET-CORE-02, TICKET-SKL-06)
+ *
+ * Three different refusals with the same job at the call site: they carry a sentence the form
+ * renders on the field the User was typing in. The union exists so an action can return any of them
+ * without every manager learning to tell them apart — all three have `message`, which is all a
+ * `form.setError` needs. A caller that genuinely cares which happened narrows on `loss`, which only
+ * a {@link CoreDialRefusal} carries, or on `references`, which only a {@link DialInUseRefusal} does.
+ */
+export type WriteRefusal = UniquenessRefusal | CoreDialRefusal | DialInUseRefusal;
 
 /**
  * What a delete action answers with when it did not delete
@@ -392,6 +416,21 @@ interface ConfigState {
    */
   updateConstant: (id: string, updates: Partial<Constant>) => WriteRefusal | null;
   deleteConstant: (id: string, options?: DeleteOptions) => DeleteResult;
+  /**
+   * State one of the engine's dials at a number, or un-state it with `null` (TICKET-SKL-06)
+   *
+   * The one action `CoreDialField` writes through, and it is a *dial* action rather than three
+   * constant ones because a dial's entry is not the User's to add or remove by hand: `addConstant`
+   * refuses a registered name (TICKET-CORE-02) and `deleteConstant` is the guarded path a core dial
+   * never reaches. What is left is *set this dial*, which has three shapes — patch the stated entry,
+   * create it from the registry when the ruleset has never stated it, and drop it when the User
+   * clears the box — and one caller that should not have to tell them apart.
+   *
+   * **`null` is refused for a seeded dial and accepted for an unseeded one**, and the action holds
+   * no rule of its own about which: it builds the ruleset the edit would leave behind and asks
+   * `coreDialRefusals`, the same Kernel predicate the server asks about a `PUT`.
+   */
+  setCoreDialValue: (dial: ConstantDial, value: number | null) => WriteRefusal | null;
 
   // Curves CRUD
   /** Write a new curve, refusing an id or name already in use (CR-17) */
@@ -774,6 +813,87 @@ function guardedDelete(
 function coreDialRefusal(config: Configuration, candidate: Configuration): CoreDialRefusal | null {
   const refusals = coreDialRefusals(config, candidate);
   return refusals[0] ?? null;
+}
+
+/**
+ * A ruleset's constants with one dial set to a number, or with the dial gone (TICKET-SKL-06)
+ *
+ * The three shapes of `setCoreDialValue`, in one place so the action reads as *build the candidate,
+ * ask the Kernel, persist*. The entry is matched **by name** rather than by id, because the name is
+ * what the engine looks the dial up by and what {@link coreDialRefusals} compares — an entry the
+ * User renamed is not this dial however its id reads.
+ *
+ * @param dial The registered dial being turned
+ * @param value What to state it at, or `null` to un-state it
+ * @param constants The ruleset's constants as they stand
+ * @returns The list the write would leave behind
+ */
+function constantsStating(
+  dial: ConstantDial,
+  value: number | null,
+  constants: readonly Constant[]
+): Constant[] {
+  if (value === null) return constants.filter((constant) => constant.name !== dial.name);
+
+  const states = constants.some((constant) => constant.name === dial.name);
+  if (!states) {
+    const fresh = coreDialConstant(dial, value);
+    return [...constants, fresh];
+  }
+
+  return constants.map((constant) =>
+    constant.name === dial.name ? { ...constant, value } : constant
+  );
+}
+
+/**
+ * Take a dial's entry out of the ruleset, through the guard every other constant delete uses
+ *
+ * The half of {@link ConfigState.setCoreDialValue} that is a **deletion**, and it is here rather
+ * than inline because it is a different act from the write beside it: un-stating an
+ * `optionalConstant` dial is how a ruleset turns focus off (Requirement 23.4a), and a Formula
+ * spelling `const.focus_chosen` would be left reading an undefined variable if it went round
+ * `guardedDelete`. Before TICKET-SKL-06 the question could not arise — the Kernel refused every
+ * core-dial removal first — so this is the path that opened when two of the eight became
+ * removable, and routing it through the same guard is what stops one store answering a single act
+ * two ways.
+ *
+ * **No override.** TICKET-REF-02 offers *Delete anyway* because its dialog shows the User what they
+ * would break; a one-line field error cannot, and the way out is the one that dialog would have
+ * pointed at — change the formulas, then clear the dial.
+ *
+ * @param dial The registered dial being un-stated
+ * @param stated Its entry in the ruleset, which the caller has already found
+ * @returns The refusal, or `null` when the entry was removed
+ */
+function unstateDial(
+  set: (partial: Partial<ConfigState>) => void,
+  get: () => ConfigState,
+  dial: ConstantDial,
+  stated: Constant
+): DialInUseRefusal | null {
+  const references = guardedDelete(
+    set,
+    get,
+    REFERENCE_TARGET_KIND.CONSTANT,
+    stated.id,
+    undefined,
+    (current) => ({
+      ...current,
+      constants: (current.constants ?? []).filter((constant) => constant.id !== stated.id),
+    })
+  );
+  if (references.length === 0) return null;
+
+  const shownName = stated.displayName || dial.displayName;
+  const count = references.length;
+  const plural = count === 1 ? 'formula names' : 'formulas name';
+
+  return {
+    dial: dial.name,
+    references,
+    message: `${count} ${plural} ${dial.name}, so clearing ${shownName} would leave them reading an undefined variable. Change those first.`,
+  };
 }
 
 /**
@@ -1817,6 +1937,28 @@ export const useConfigStore = create<ConfigState>((set, get) => ({
       ...config,
       constants: (config.constants ?? []).filter((constant) => constant.id !== id),
     })),
+
+  setCoreDialValue: (dial: ConstantDial, value: number | null) => {
+    const { config } = get();
+    if (!config) return null;
+
+    const constants = config.constants ?? [];
+    const stated = constants.find((constant) => constant.name === dial.name);
+    // A box cleared on a dial the ruleset never stated is the ruleset it already is, so there is
+    // nothing to write — and writing anyway would stamp `updatedAt` and push a `PUT` for no change
+    if (value === null && stated === undefined) return null;
+
+    const next = constantsStating(dial, value, constants);
+    const candidate = { ...config, constants: next };
+    const protection = coreDialRefusal(config, candidate);
+    if (protection) return protection;
+
+    if (value === null && stated !== undefined) return unstateDial(set, get, dial, stated);
+
+    const updated = autoSave(candidate);
+    set({ config: updated });
+    return null;
+  },
 
   // Curves CRUD
   addCurve: (curve: Curve) => {

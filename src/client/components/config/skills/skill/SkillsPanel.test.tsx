@@ -11,6 +11,10 @@
 
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { calculateSkills } from '#shared/engine/calculators/skillCalculator';
+import { BONUS_DIVIDER, FOCUS_CHOSEN, FOCUS_OTHER } from '#shared/engine/coreDials';
+import { optionalConstant } from '#shared/engine/formula/constants';
+import { createFreshConfiguration } from '#shared/services/freshConfiguration';
 import type { Configuration } from '#shared/types/config';
 
 vi.mock('../../../../services/storage', () => ({
@@ -227,5 +231,169 @@ describe('SkillsPanel', () => {
     render(<SkillsPanel />);
 
     expect(screen.getByText(/worth whatever the Player invests/)).toBeTruthy();
+  });
+});
+
+/**
+ * The three dials the engine reads about skills (TICKET-SKL-06)
+ *
+ * Every case names a registry entry rather than a fixture dial, for `CoreDialField.test.tsx`'s
+ * reason: the labels, the sentences and the refusals are supposed to come from
+ * `shared/engine/coreDials.ts`, and a test that invented its own would prove the panel can place
+ * *a* field and nothing about the three it actually places.
+ */
+describe('SkillsPanel — the dials the engine reads (TICKET-SKL-06)', () => {
+  /** The one skill's stat line, so a bonus can actually be computed */
+  const STAT_VALUES: Record<string, number> = { 'stat-str': 20, 'stat-dex': 10 };
+
+  /** A character with the one skill focused, which is what makes a focus dial visible in a number */
+  const FOCUSED = { investedSkillPoints: {}, focusSkillIds: ['skill-smithing'] };
+
+  /** Nothing wielded — the fourth argument is required so no caller can grow a default */
+  const NO_GEAR: Record<string, number> = {};
+
+  /** The ruleset as the store now holds it */
+  function stored(): Configuration {
+    return useConfigStore.getState().config as Configuration;
+  }
+
+  /** What the engine's own reader makes of a focus dial as the ruleset now stands */
+  function asRead(dial: typeof FOCUS_CHOSEN): number | undefined {
+    const constants = stored().constants ?? [];
+    return optionalConstant(constants, dial.name, dial.accepts);
+  }
+
+  /** The one skill's bonus against a given ruleset — the number the whole panel exists to move */
+  function bonusOf(ruleset: Configuration): number {
+    const calculated = calculateSkills(ruleset, STAT_VALUES, FOCUSED, NO_GEAR);
+    return calculated.bonuses['skill-smithing'] as number;
+  }
+
+  beforeEach(() => {
+    const divider = {
+      id: 'const-bonus-divider',
+      name: BONUS_DIVIDER.name,
+      displayName: BONUS_DIVIDER.displayName,
+      description: BONUS_DIVIDER.description,
+      value: BONUS_DIVIDER.seed,
+    };
+    const dialled = { ...structuredClone(config), constants: [divider] };
+    useConfigStore.setState({ config: dialled, isLoaded: true });
+  });
+
+  it('should show the three dials with the registry’s own words', () => {
+    render(<SkillsPanel />);
+
+    const bonusBox = screen.getByLabelText(BONUS_DIVIDER.displayName) as HTMLInputElement;
+    const chosenBox = screen.getByLabelText(FOCUS_CHOSEN.displayName) as HTMLInputElement;
+    const otherBox = screen.getByLabelText(FOCUS_OTHER.displayName) as HTMLInputElement;
+
+    expect(bonusBox.value).toBe(`${BONUS_DIVIDER.seed}`);
+    const guidance = screen.getByText(BONUS_DIVIDER.description);
+    expect(guidance).toBeDefined();
+
+    // The pair, empty and explained — two blanks with no sentence beside them would read as a bug
+    expect(chosenBox.value).toBe('');
+    expect(otherBox.value).toBe('');
+    const said = screen.getByText(/a ruleset that states neither multiplies every skill by 1/);
+    expect(said).toBeDefined();
+  });
+
+  it('should leave both focus boxes empty on a fresh configuration', () => {
+    // Not a fixture's emptiness but the real seeding rule: `createFreshConfiguration` states the
+    // six seeded dials and neither focus one (v4.2 D4)
+    const fresh = createFreshConfiguration('Fresh');
+    useConfigStore.setState({ config: fresh, isLoaded: true });
+
+    render(<SkillsPanel />);
+
+    const chosenBox = screen.getByLabelText(FOCUS_CHOSEN.displayName) as HTMLInputElement;
+    const otherBox = screen.getByLabelText(FOCUS_OTHER.displayName) as HTMLInputElement;
+    expect(chosenBox.value).toBe('');
+    expect(otherBox.value).toBe('');
+
+    const bonusBox = screen.getByLabelText(BONUS_DIVIDER.displayName) as HTMLInputElement;
+    expect(bonusBox.value).toBe(`${BONUS_DIVIDER.seed}`);
+  });
+
+  it('should create the constant when a focus weight is first typed', () => {
+    render(<SkillsPanel />);
+
+    const chosenBox = screen.getByLabelText(FOCUS_CHOSEN.displayName);
+    fireEvent.change(chosenBox, { target: { value: '1.5' } });
+
+    const read = asRead(FOCUS_CHOSEN);
+    expect(read).toBe(1.5);
+  });
+
+  it('should delete the constant when a focus weight is cleared, not write a zero', () => {
+    render(<SkillsPanel />);
+
+    const chosenBox = screen.getByLabelText(FOCUS_CHOSEN.displayName);
+    fireEvent.change(chosenBox, { target: { value: '1.5' } });
+    fireEvent.change(chosenBox, { target: { value: '' } });
+    // The removal is committed when the box is *left* empty rather than when it passes through
+    // empty, which every backspace-and-retype does — see `useCoreDial`
+    fireEvent.blur(chosenBox);
+
+    const read = asRead(FOCUS_CHOSEN);
+    expect(read).toBeUndefined();
+  });
+
+  it('should leave the skill computing exactly as before once both focus dials are cleared', () => {
+    // The ticket's load-bearing property: setting a focus weight and clearing it again has to put
+    // the ruleset back where it started, not leave a `0` behind that zeroes every skill
+    const opening = stored();
+    const untouched = bonusOf(opening);
+
+    render(<SkillsPanel />);
+    const chosenBox = screen.getByLabelText(FOCUS_CHOSEN.displayName);
+    const otherBox = screen.getByLabelText(FOCUS_OTHER.displayName);
+    fireEvent.change(chosenBox, { target: { value: '1.5' } });
+    fireEvent.change(otherBox, { target: { value: '0.3' } });
+
+    const stated = stored();
+    const dialled = bonusOf(stated);
+    expect(dialled).not.toBe(untouched);
+
+    fireEvent.change(chosenBox, { target: { value: '' } });
+    fireEvent.blur(chosenBox);
+    fireEvent.change(otherBox, { target: { value: '' } });
+    fireEvent.blur(otherBox);
+
+    const emptied = stored();
+    const cleared = bonusOf(emptied);
+    expect(cleared).toBe(untouched);
+  });
+
+  it('should refuse a bonus divider of zero at the field, naming what the reader needs', () => {
+    // The predicate is `BONUS_DIVIDER.accepts` rather than a second copy: a divider of zero makes
+    // every bonus it produces infinite
+    render(<SkillsPanel />);
+
+    const bonusBox = screen.getByLabelText(BONUS_DIVIDER.displayName) as HTMLInputElement;
+    fireEvent.change(bonusBox, { target: { value: '0' } });
+
+    const refusal = `${BONUS_DIVIDER.displayName} must be ${BONUS_DIVIDER.requires}.`;
+    const shown = screen.getByText(refusal);
+    expect(shown).toBeDefined();
+
+    const ruleset = stored();
+    const constants = ruleset.constants ?? [];
+    const unchanged = constants.find((constant) => constant.name === BONUS_DIVIDER.name);
+    expect(unchanged?.value).toBe(BONUS_DIVIDER.seed);
+  });
+
+  it('should move every skill bonus when the bonus divider changes', () => {
+    render(<SkillsPanel />);
+
+    const opening = stored();
+    const before = bonusOf(opening);
+    const bonusBox = screen.getByLabelText(BONUS_DIVIDER.displayName);
+    fireEvent.change(bonusBox, { target: { value: '2' } });
+
+    const retuned = stored();
+    const after = bonusOf(retuned);
+    expect(after).toBeGreaterThan(before);
   });
 });

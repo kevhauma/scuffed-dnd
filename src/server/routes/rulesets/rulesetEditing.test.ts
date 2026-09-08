@@ -441,4 +441,32 @@ describe('the core dials at the server boundary (TICKET-CORE-02)', () => {
 
       expect(response.status).toBe(200);
     }));
+
+  it('accepts a save that un-states a focus dial the stored row had (TICKET-SKL-06)', () =>
+    withTestDatabase(async (database) => {
+      // The half the three refusals above cannot prove, and the one that would rot silently: the
+      // browser's field removes `focus_chosen` to turn focus off, so a `PUT` that is refused here
+      // would be exactly the client-side-rule-the-API-disagrees-with split the Kernel rule exists
+      // to prevent. It passes because both homes ask `coreDialRefusals`, and because
+      // `backfillCoreDials` deliberately leaves the unseeded pair alone on the way out.
+      const owner = seedAccount();
+      const row = seedRuleset(database, { owner });
+      const submitted = realConfiguration();
+      const display = toDisplayConfiguration(submitted);
+      const cleared = {
+        ...display,
+        constants: (display.constants ?? []).filter((constant) => constant.name !== 'focus_chosen'),
+      };
+
+      const response = await save(row.id, owner, 1, cleared);
+
+      expect(response.status).toBe(200);
+      const written = findRuleset(row.id, database);
+      expect(written?.revision).toBe(2);
+      const stored = storedIn(database, row.id);
+      const unstated = (stored.constants ?? []).some(
+        (constant) => constant.name === 'focus_chosen'
+      );
+      expect(unstated).toBe(false);
+    }));
 });

@@ -17,9 +17,11 @@
  * component. That is where the module's own vocabulary puts it, not an abstraction reached for ahead
  * of a caller.
  *
- * **It answers *should I exist?* for itself** (the TICKET-DM-03 shape), returning `null` for a dial
- * the ruleset does not state — see {@link useCoreDial} for when that happens and why the alternative
- * is not writing a zero. A panel that had to ask instead would carry one conditional per dial.
+ * **It answers *should I exist?* for itself** (the TICKET-DM-03 shape), returning `null` when there
+ * is no ruleset at all. A dial the ruleset does not *state* is a different thing and draws an
+ * **empty box** since TICKET-SKL-06: the two focus dials are exempt from seeding (v4.2 D4), so
+ * emptiness is the ruleset's answer rather than a gap, and clearing the box removes the constant
+ * instead of writing a zero. {@link useCoreDial} holds that rule, keyed on how the dial is read.
  *
  * This is a **feature** component: it owns its own layout (nothing, beyond what the caller's
  * `className` says) and composes `ui/FormField`, which composes `Label`, `Input` and `Text`. No
@@ -50,6 +52,7 @@ export function CoreDialField({ dial, className = '' }: CoreDialFieldProps) {
       value={state.value}
       onChange={(event) => state.onChange(event.target.value)}
       error={state.error}
+      onBlur={state.onBlur}
       helperText={state.guidance}
       className={className}
     />

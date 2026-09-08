@@ -21,6 +21,21 @@
  * not stop being there. A ruleset that never had one is untouched, and
  * [`coreDialBackfill.ts`](../services/coreDialBackfill.ts) is what puts the seeded ones back on read.
  *
+ * ## Why an **unseeded** dial may be un-stated (TICKET-SKL-06)
+ *
+ * The paragraph above says a dial the ruleset has may not stop being there, and for the six seeded
+ * ones that is the whole rule: their readers fall back to a number nobody chose, so losing the entry
+ * is losing the User's answer without telling them. The two `optionalConstant` dials are the
+ * opposite case. *Absent* is the state a fresh ruleset is in, it is a reading their reader can tell
+ * from any value, and it is what turns focus skills **off** — so refusing the removal would mean a
+ * User who once typed a focus weight could never turn focus off again. Un-stating one is therefore
+ * allowed, and the field on `/config/skills` is how it is spelled.
+ *
+ * **A rename of one is still refused**, and the asymmetry is the point rather than an inconsistency:
+ * clearing the box says *this ruleset does not play with focus*, while a rename leaves the value in
+ * the document under a name nothing reads — the User still believes it is set, and no screen says
+ * otherwise. One is an answer, the other is a broken ruleset.
+ *
  * A rename is the same loss by another route, and is refused rather than followed. Following it
  * would mean re-spelling the dial's name in the registry, which makes the registry the User's data
  * rather than the code's contract — and `pointBuy.ts` matches `point_buy` by string, so re-spelling
@@ -43,12 +58,19 @@
  * a button would be labelled *break my ruleset silently*, which is why a refusal from here carries
  * no override affordance and why the two paths are separate all the way to the dialog.
  *
- * **Validates: Requirement 23; Requirements 2.6, 18.5; v3 Req 33.3, 35.2**
+ * **Validates: Requirement 23 (23.4, 23.4a and 23.5 as amended by TICKET-SKL-06); Requirements 2.6,
+ * 18.5; v3 Req 33.3, 35.2**
  */
 
 import type { Configuration, Curve } from '../types/config';
 import { STAT_AFFINITIES } from '../types/config';
-import { CORE_DIALS, type CoreDial, isConstantDial, POINT_BUY_CURVE } from './coreDials';
+import {
+  CORE_DIALS,
+  type CoreDial,
+  DIAL_READER,
+  isConstantDial,
+  POINT_BUY_CURVE,
+} from './coreDials';
 
 /**
  * How a core dial was about to be lost
@@ -151,10 +173,15 @@ function refusalFor(dial: CoreDial, loss: CoreDialLoss): CoreDialRefusal {
  * two happened is read off the id: still present means the User renamed it, gone means they
  * deleted it.
  *
+ * The one edit this permits is a **deleted unseeded dial** — see the header. It is keyed on
+ * {@link DIAL_READER}, the registry's own discriminant, rather than on the two names, so the rule
+ * reads as *a dial whose reader can tell unset from set may be unset* rather than as a carve-out for
+ * focus.
+ *
  * @param dial The registered dial
  * @param before The ruleset as it stands
  * @param after The ruleset the edit would leave behind
- * @returns The refusal, or `null` when the dial is untouched or was never there
+ * @returns The refusal, or `null` when the dial is untouched, was never there, or may be un-stated
  */
 function lossOfDial(
   dial: CoreDial,
@@ -175,6 +202,9 @@ function lossOfDial(
 
   const keptItsId = holdsId(nowIn, stated.id);
   const loss = keptItsId ? CORE_DIAL_LOSS.RENAMED : CORE_DIAL_LOSS.DELETED;
+  const mayBeUnstated = dial.read === DIAL_READER.OPTIONAL_CONSTANT;
+  if (loss === CORE_DIAL_LOSS.DELETED && mayBeUnstated) return null;
+
   return refusalFor(dial, loss);
 }
 

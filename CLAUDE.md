@@ -186,7 +186,8 @@ acceptance criteria.
   and forcing a value would switch focus skills on for every existing ruleset. Seeding is squared
   with Requirement 20.7 by that requirement's **2026-09-07 amendment** — 20.1–20.6 enumerate
   *content*, and constants and curves are not among them.
-- **A core dial cannot be deleted or renamed** (TICKET-CORE-02,
+- **A core dial cannot be renamed, and a seeded one cannot be deleted** (TICKET-CORE-02, amended by
+  TICKET-SKL-06,
   [Requirement 23](docs/v1.0_foundation/requirements.md#requirement-23-core-dials--the-numbers-the-engine-reads-by-name)),
   and neither can `point_buy`'s `main` / `sub` / `non` columns, which are what an archetype routes a
   spent point through. **One predicate, both homes**:
@@ -194,10 +195,22 @@ acceptance criteria.
   `coreDialRefusals(before, after)` answers *what would this edit take away*, the store asks it about
   its candidate and `PUT /api/rulesets/:id` asks it about the submitted document, so the rule is not
   something a client can route around (v3 Req 35.2). It is a rule about a **loss, not about
-  presence** — the two exempt dials are legitimately absent and still undeletable — and the refusal
+  presence** — the two exempt dials are legitimately absent — and the refusal
   carries **no *Delete anyway***, unlike TICKET-REF-02's referenced-entity guard: nothing *points* at
   `bonus_divider`, so there is no list an override could be informed by. Its **value stays fully
   editable**; it is the entry that is protected, not the number.
+  **The one dial that may lose its entry is one read through `optionalConstant`** (TICKET-SKL-06):
+  `focus_chosen` and `focus_other` may be *un-stated*, because absent is where a fresh ruleset starts
+  and refusing the removal would mean a User who once set a focus weight could never turn focus off.
+  A **rename** of one is still refused — that leaves the value under a name nothing reads. The
+  carve-out is keyed on `DIAL_READER`, not on the two names.
+- **Stating, retuning or clearing a dial is `setCoreDialValue(dial, value | null)`** and nothing else
+  (TICKET-SKL-06). `addConstant` refuses a registered name and `deleteConstant` is a guarded path a
+  dial never reaches, so the field on the panel writes through the one action that means *set this
+  dial* — which builds the candidate and asks `coreDialRefusals` rather than holding a rule of its
+  own. An **unstated** dial draws an empty box, and what an emptied box does is the registry's
+  answer: refused for a seeded dial, a removal for an `optionalConstant` one. Never a `0`, and never
+  a greyed-out placeholder standing in for a value the engine does not read.
 - **A ruleset missing a core dial gains it on read**, at the seed a fresh one states —
   [`services/coreDialBackfill.ts`](src/shared/services/coreDialBackfill.ts), applied in
   `client/services/storage.ts`, `importParsedConfiguration` and the server's `displayDocumentOf`, and

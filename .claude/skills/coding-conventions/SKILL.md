@@ -135,6 +135,14 @@ neither can be changed without the other being in view. `config/shared/CoreDialF
 renderer, and it copies no rule — a `value > 0` in a component would be exactly the second spelling
 CORE-01 exists to end, one layer out.
 
+**An empty field is a value only when its reader can tell empty from zero** (TICKET-SKL-06). What an
+emptied `CoreDialField` does is read off the registry's `DIAL_READER`, not off a prop: a
+`namedConstant` dial is refused (*"… needs a value"*), an `optionalConstant` one has its constant
+**deleted**. Rendering a greyed-out `1` there would be a lie — the engine does not read a `1`, it
+reads nothing and takes a different path — and writing `0` would state a different ruleset. Where a
+field may legitimately be blank, say so in the group's own sentence and let the *reader's* rule decide
+what blank does, rather than giving the component a `required` flag each caller sets by hand.
+
 **Constrain a literal array with `satisfies`, never with an annotation** (TICKET-NAV-03).
 `const NAV: readonly NavItem[] = [{ to: '/config/skills', … }]` checks the shape and **throws the
 literals away** — `to` widens to `string`. That is not merely a lost autocomplete: TanStack's
@@ -476,6 +484,13 @@ Two families of judgement, both concrete here rather than generic.
   body)` — which is what makes the rule un-routable-around rather than a courtesy. Build the
   candidate, ask, refuse before persisting; the store owns *when* the question is asked and the
   Kernel owns the answer and its sentence, so all three surfaces render one wording.
+- **An action that owns an entity the User may not create by hand takes the entity, not its id**
+  (TICKET-SKL-06). `setCoreDialValue(dial, value | null)` states a core dial, retunes it, or
+  un-states it, and it exists because `addConstant` refuses a registered name and `deleteConstant` is
+  a guarded path a dial never reaches — three CRUD actions the caller would have had to choose
+  between, replaced by one that says what it is *for*. It holds no rule of its own: it builds the
+  candidate and asks `coreDialRefusals`. When an action's three shapes are one intent, write the
+  intent.
 - **Two refusals down one channel are told apart by shape, never by a nullable field.** Deletes
   answer `EntityReference[] | CoreDialRefusal`, and the protected arm's `BlockedDelete` has **no
   `force` field at all** rather than an unused one — a shape that cannot represent an override is one

@@ -94,7 +94,7 @@ renames a destination rather than adding one, and `Games` stays in the rail eith
 | `/` | `routes/index.tsx` | landing page, feature overview. **The one route outside `AppShell`** (TICKET-NAV-03) — no beam, rail or footer. The route is content only; `AppFrame` supplies the backdrop and the full-height centring, because the two hydration branches render *instead of* this route and need the same room |
 | `/rulesets` | `routes/rulesets.tsx` | `RulesetsPanel` (components/rulesets/) — **Configuration mode's entry point** since TICKET-RUL-01: the two homes a ruleset can live in, *this browser* and *your account*, never merged (v3 Req 36.8). **Deliberately not protected** — signed out it is the local row plus a sign-in prompt (v3 Req 36.1) |
 | `/config` | `routes/config/index.tsx` | `ConfigDashboard` (components/config/dashboard/) — validation status, the "Validate Configuration" action, the `ConfigTransferPanel` (rename/export/import), and a card index of the `/config/*` sections below |
-| `/config/skills` | `routes/config/skills.tsx` | `SkillsPanel` alone (main skills merged into stats — TICKET-STAT-01; the speciality panel became the weighted `SkillsPanel` — TICKET-SKL-02; the combat panel moved to `/config/rolls` as roll definitions — TICKET-ROLL-06) |
+| `/config/skills` | `routes/config/skills.tsx` | `SkillsPanel` alone (main skills merged into stats — TICKET-STAT-01; the speciality panel became the weighted `SkillsPanel` — TICKET-SKL-02; the combat panel moved to `/config/rolls` as roll definitions — TICKET-ROLL-06). Its `headerExtra` carries the **Skill rules** group (TICKET-SKL-06, v4.2 D2): `bonus_divider` as a `CoreDialField`, then a **Focus skills** sub-group holding `focus_chosen` and `focus_other` — the two dials that may legitimately be left empty, with the paragraph saying what empty means |
 | `/config/stats` | `routes/config/stats.tsx` | `StatsConfigPanel` — the unified Stat: invested, resource and derived alike, every field in one editor with drag/arrow reordering (TICKET-STAT-02). The flat point-budget field is gone — TICKET-RES-02 derives it |
 | `/config/materials` | `routes/config/materials.tsx` | `MaterialsConfigPanel` |
 | `/config/inlays` | `routes/config/inlays.tsx` | `InlaysConfigPanel` (TICKET-INL-01) — the gem families a composed item can be socketed with, each a ladder of `{statId, modifier}` tiers. `MaterialsConfigPanel`'s shape over the other crafting ingredient, so it sits beside it in the nav; families are listed under the headings their own `group` names |
@@ -203,12 +203,15 @@ Pure functions, no React, no storage. Every user-authored number in the app reso
   over two documents: `coreDialRefusals(before, after)` answers *what would this edit take away* and
   returns a `CoreDialRefusal` per dial or `point_buy` column lost, carrying a `CORE_DIAL_LOSS` and a
   whole sentence the caller renders unedited. **Two callers, deliberately**: `configStore`'s
-  `protectedDelete` / `updateConstant` / `updateCurve` ask it about their candidate, and
-  `routes/rulesets/rulesetPayloads.assertCoreDialsIntact` asks it about a submitted `PUT` — one
-  implementation, so the rule cannot be routed around (v3 Req 35.2). It is a rule about a **loss, not
-  about presence**, which is what lets the two unseeded focus dials be legitimately absent and still
-  undeletable; and its refusal deliberately carries **no override**, unlike `useGuardedDelete`'s
+  `protectedDelete` / `updateConstant` / `updateCurve` / `setCoreDialValue` ask it about their
+  candidate, and `routes/rulesets/rulesetPayloads.assertCoreDialsIntact` asks it about a submitted
+  `PUT` — one implementation, so the rule cannot be routed around (v3 Req 35.2). It is a rule about a
+  **loss, not about presence**, which is what lets the two unseeded focus dials be legitimately
+  absent; and its refusal deliberately carries **no override**, unlike `useGuardedDelete`'s
   reference list, because nothing *points* at a dial for an override to be informed by.
+  **A dial read through `optionalConstant` may be deleted** (TICKET-SKL-06), because unset is where
+  it started — a rename of one is still refused. The carve-out is keyed on `DIAL_READER`, so it reads
+  as a rule rather than as two named exceptions.
 - `formula/parser.ts` — tokenizer + an internal `FormulaParser` class behind
   `parseFormula(src): FormulaAST`, the module's whole surface (CR-39 un-exported the class).
   Supports `+ - * / ^` (`^` binds tighter than `*` and looser than unary minus, so `-2 ^ 2` is 4
@@ -692,7 +695,9 @@ between the roots is exactly *"does this touch a browser API"*.
   asks that a server-created ruleset and a browser-created one be the same ruleset — so
   `useConfigStore.initializeConfig` and `POST /api/rulesets` call one function. It exports
   `createCoreDialConstants()` and `createCoreDialCurves()` too (TICKET-CORE-02), so the backfill
-  seeds from the same builders a fresh ruleset does rather than from a second table.
+  seeds from the same builders a fresh ruleset does rather than from a second table — plus
+  `coreDialConstant(dial, value)` (TICKET-SKL-06), one dial as a fresh entry, which is how the store
+  states a dial the ruleset has never held (the two focus ones) at a number the User typed.
 - `coreDialBackfill.ts` (TICKET-CORE-02) — `backfillCoreDials(config)`: a ruleset missing a core dial
   gains it at its seed, **on read and nowhere else**. Three boundaries call it —
   `client/services/storage.ts`, `importParsedConfiguration`, and the server's `displayDocumentOf` —
@@ -1486,12 +1491,17 @@ of the eight numbers the engine reads by name. The component's whole parameter i
 `ConstantDial` from [`shared/engine/coreDials.ts`](../../../src/shared/engine/coreDials.ts) — label,
 guidance sentence, unit and refusal wording all come off the registry — so a panel writes
 `<CoreDialField dial={RACE_COUNT} />` and owns only the titled group around it. v4.2 D2 distributes
-the dials onto the panels they govern rather than gathering them onto a *Core rules* page; `/config/races`
-is the first (`race_count`, `race_blend_divisor`), with `/config/skills`, `/config/stats` and a new
-`/config/progression` to follow. The hook writes through `useConfigStore.updateConstant` and **refuses
-rather than persists** when `dial.accepts` says no, showing the typed text with `dial.requires` beneath
-it; it answers `null` for a dial the ruleset does not state, which is the two unseeded focus dials'
-case (v4.2 D4) and is what TICKET-SKL-06 turns into a field that may legitimately be empty.
+the dials onto the panels they govern rather than gathering them onto a *Core rules* page;
+`/config/races` was the first (`race_count`, `race_blend_divisor`) and `/config/skills` the second
+(`bonus_divider`, `focus_chosen`, `focus_other` — TICKET-SKL-06), with `/config/stats` and a new
+`/config/progression` to follow. The hook writes through `useConfigStore.setCoreDialValue` and
+**refuses rather than persists** when `dial.accepts` says no, showing the typed text with
+`dial.requires` beneath it.
+
+**An unstated dial draws an empty box, and clearing one is read off `DIAL_READER`** (TICKET-SKL-06).
+A `namedConstant` dial emptied is refused (*"… needs a value"*); an `optionalConstant` one emptied
+**removes the constant**, because its reader tells *unset* from *set* and a `0` would be a different
+ruleset (v4.2 D4). `useCoreDial` answers `null` only when there is no ruleset at all.
 
 **`config/shared/` is cross-domain** (TICKET-REF-02): `useGuardedDelete` holds a delete the store
 refused, and `BlockedDeleteDialog` renders the reference list with a "Delete Anyway" force button.

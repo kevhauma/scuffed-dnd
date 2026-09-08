@@ -114,14 +114,30 @@ describe('coreDialRefusals', () => {
     expect(refusals).toEqual([]);
   });
 
-  it('refuses the removal of a focus dial once a ruleset does state it', () => {
+  it('lets a stated focus dial be un-stated, because unset is where it started', () => {
+    // TICKET-SKL-06 reversed the refusal CORE-02 landed here. `focus_chosen` is read through
+    // `optionalConstant`, so absent is a reading rather than a gap — refusing its removal would
+    // mean a User who once typed a focus weight could never turn focus off again (v4.2 D4)
     const before = ruleset({ constants: [constant('focus_chosen')] });
     const after = ruleset({ constants: [] });
 
     const refusals = coreDialRefusals(before, after);
 
+    expect(refusals).toEqual([]);
+  });
+
+  it('still refuses a renamed focus dial, which is not the same as an unset one', () => {
+    // Clearing the box says *this ruleset does not play with focus*; a rename leaves the value in
+    // the document under a name nothing reads, which no screen would say anything about
+    const renamed: Constant = { ...constant('focus_weight'), id: 'id-focus_chosen' };
+    const stated = constant('focus_chosen');
+    const before = ruleset({ constants: [stated] });
+    const after = ruleset({ constants: [renamed] });
+
+    const refusals = coreDialRefusals(before, after);
+
     expect(refusals).toHaveLength(1);
-    expect(refusals[0].dial).toBe('focus_chosen');
+    expect(refusals[0]).toMatchObject({ dial: 'focus_chosen', loss: CORE_DIAL_LOSS.RENAMED });
   });
 
   it.each(['non', 'sub', 'main'])('refuses the removal of point_buy’s %s column', (name) => {

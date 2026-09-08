@@ -7,7 +7,8 @@
  */
 
 import { beforeEach, describe, expect, it } from 'vitest';
-import { RACE_BLEND_DIVISOR, RACE_COUNT } from '../engine/coreDials';
+import { FOCUS_CHOSEN, FOCUS_OTHER, RACE_BLEND_DIVISOR, RACE_COUNT } from '../engine/coreDials';
+import { optionalConstant } from '../engine/formula/constants';
 import type { Configuration } from '../types/config';
 import { withCoreDials } from './coreDialBackfill.fixtures';
 import {
@@ -90,6 +91,44 @@ describe('Import/Export — constants round-trip (TICKET-CST-01)', () => {
     expect(count?.value).toBe(3);
     expect(divisor?.value).toBe(1);
     expect(imported).toEqual(retuned);
+  });
+
+  it('carries the focus dials both ways — stated, and deliberately not (TICKET-SKL-06)', () => {
+    // The pair that has no seed to fall back on (v4.2 D4). Stated, their values have to survive a
+    // file the way any constant does; **unstated, they have to stay unstated** — a backfill that
+    // completed them here would switch focus skills on for every ruleset shared as a file.
+    const base = withConstants();
+    const chosen = {
+      id: 'id-focus-chosen',
+      name: FOCUS_CHOSEN.name,
+      displayName: FOCUS_CHOSEN.displayName,
+      description: FOCUS_CHOSEN.description,
+      value: 1.5,
+    };
+    const other = {
+      id: 'id-focus-other',
+      name: FOCUS_OTHER.name,
+      displayName: FOCUS_OTHER.displayName,
+      description: FOCUS_OTHER.description,
+      value: 0.3,
+    };
+    const stated = base.constants ?? [];
+    const dialled: Configuration = { ...base, constants: [...stated, chosen, other] };
+
+    const exported = serializeConfiguration(dialled);
+    const imported = importConfiguration(exported);
+    const carried = imported?.constants ?? [];
+    const readChosen = optionalConstant(carried, FOCUS_CHOSEN.name, FOCUS_CHOSEN.accepts);
+    const readOther = optionalConstant(carried, FOCUS_OTHER.name, FOCUS_OTHER.accepts);
+
+    expect(readChosen).toBe(1.5);
+    expect(readOther).toBe(0.3);
+
+    const silentExport = serializeConfiguration(base);
+    const silentImport = importConfiguration(silentExport);
+    const silent = silentImport?.constants ?? [];
+    const stillUnstated = optionalConstant(silent, FOCUS_CHOSEN.name, FOCUS_CHOSEN.accepts);
+    expect(stillUnstated).toBeUndefined();
   });
 
   it('accepts a file that predates the entity, leaving it absent', () => {

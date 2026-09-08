@@ -15,9 +15,11 @@
  * two globals it reads, both present in the browser and in Node, and `importExport.ts` next door
  * already depends on the first.
  *
- * **Validates: Requirements 1.1; v3 Req 33.3; Concept 05 §1, Concept 06 §2, Concepts 07-08**
+ * **Validates: Requirements 1.1, 23.1, 23.3; v3 Req 33.3; Concept 05 §1, Concept 06 §2,
+ * Concepts 07-08**
  */
 
+import type { ConstantDial } from '../engine/coreDials';
 import { POINT_BUY_CURVE, SEEDED_CONSTANT_DIALS, XP_THRESHOLDS_CURVE } from '../engine/coreDials';
 import { regenerateCurve as regenerateCurveTable } from '../engine/curveGenerator';
 import type {
@@ -46,17 +48,39 @@ import { SUPPORTED_SCHEMA_VERSION } from '../types/config';
  * @returns One fresh `Constant` per seeded dial, with a new id each call
  */
 export function createCoreDialConstants(): Constant[] {
-  return SEEDED_CONSTANT_DIALS.map((dial) => {
-    const constant: Constant = {
-      id: crypto.randomUUID(),
-      name: dial.name,
-      displayName: dial.displayName,
-      description: dial.description,
-      value: dial.seed,
-    };
-    if (dial.unit !== undefined) constant.unit = dial.unit;
-    return constant;
-  });
+  return SEEDED_CONSTANT_DIALS.map((dial) => coreDialConstant(dial, dial.seed));
+}
+
+/**
+ * One core dial as a fresh entry in a ruleset's constants (TICKET-SKL-06)
+ *
+ * The seeded set above is *this* applied to each dial's own seed, and the store's
+ * `setCoreDialValue` is the same thing applied to a number the User typed — which is what a ruleset
+ * needs when it states a dial for the first time. **The two unseeded focus dials are the callers
+ * that make it necessary**: a fresh ruleset states neither
+ * ([v4.2 D4](../../../docs/v4.2_core_dials/overview.md#d4--the-focus-dials-are-exempt-from-seeding-because-unset-is-a-real-answer)),
+ * so the field on `/config/skills` has to create the entry rather than patch one — and `addConstant`
+ * refuses a core dial's name outright (TICKET-CORE-02), because a dial the User could re-create by
+ * hand is a dial they could re-create twice.
+ *
+ * The words come from the registry and nowhere else, so a dial stated late reads exactly like one
+ * that was seeded. The User may rename it afterwards; that is CORE-02's boundary and not this
+ * builder's business.
+ *
+ * @param dial The registered constant dial
+ * @param value What the ruleset should state it at
+ * @returns A fresh `Constant`, with a new id
+ */
+export function coreDialConstant(dial: ConstantDial, value: number): Constant {
+  const constant: Constant = {
+    id: crypto.randomUUID(),
+    name: dial.name,
+    displayName: dial.displayName,
+    description: dial.description,
+    value,
+  };
+  if (dial.unit !== undefined) constant.unit = dial.unit;
+  return constant;
 }
 
 /**

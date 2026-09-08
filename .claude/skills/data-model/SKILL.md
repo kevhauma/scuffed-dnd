@@ -792,13 +792,14 @@ Identity rules that the rest of the app depends on:
   `GRANT_PER_LEVEL`, `FOCUS_FACTOR`), spread into the dials that share it, so the predicate a reader
   runs and the wording a field shows cannot drift apart. **A dial's value is edited from the panel it
   governs, never from the Constants tab** (v4.2 D2) — `config/shared/CoreDialField` writes through
-  `updateConstant` and refuses without persisting when `accepts` says no, which is why an unusable
+  `setCoreDialValue` (TICKET-SKL-06) and refuses without persisting when `accepts` says no, which is why an unusable
   stored value can now only arrive by import and is still reported (not repaired) by
   `validateConfiguration`. Changing a dial changes nothing on a `Character`: `race_count` is read at
   render time by `racesRequired` / `resolveRaces`, so lowering it truncates what is *derived* while
   `Character.raceIds` keeps every pick — raise it again and the third lineage comes back.
-- **A core dial cannot be deleted or renamed, and a document missing one is completed on read**
-  (TICKET-CORE-02, [Requirement 23](../../../docs/v1.0_foundation/requirements.md#requirement-23-core-dials--the-numbers-the-engine-reads-by-name)).
+- **A core dial cannot be renamed, a seeded one cannot be deleted, and a document missing a seeded
+  one is completed on read**
+  (TICKET-CORE-02 and TICKET-SKL-06, [Requirement 23](../../../docs/v1.0_foundation/requirements.md#requirement-23-core-dials--the-numbers-the-engine-reads-by-name)).
   Two halves, and neither is a shape change:
   - **The protection** is [`engine/coreDialProtection.ts`](../../../src/shared/engine/coreDialProtection.ts)'s
     `coreDialRefusals(before, after)`, called by the store's delete/update actions *and* by
@@ -808,6 +809,18 @@ Identity rules that the rest of the app depends on:
     anyway***, unlike Req 2.6's referenced-entity guard: nothing points at a dial, so there is no
     list an override could be informed by. The **value** stays fully editable — it is the entry that
     is protected, not the number.
+
+    **The one exception, and it is keyed on how the dial is read** (TICKET-SKL-06): a dial reached
+    through `optionalConstant` — `focus_chosen`, `focus_other` — may be **deleted**, because *absent*
+    is the state a fresh ruleset is in and its reader can tell that from any value. Refusing the
+    removal would mean a User who once typed a focus weight could never turn focus off again. A
+    **rename** of one is still refused: that leaves the value in the document under a name nothing
+    reads while the User still believes it is set.
+  - **The write** is the store's `setCoreDialValue(dial, value | null)` (TICKET-SKL-06), the only
+    action that can state, retune or un-state a dial — `addConstant` refuses a registered name and
+    `deleteConstant` is a path a core dial never reaches from the UI. It holds no rule of its own:
+    it builds the candidate document and asks `coreDialRefusals`, so the browser and the server refuse
+    the same edits.
   - **The backfill** is [`services/coreDialBackfill.ts`](../../../src/shared/services/coreDialBackfill.ts),
     applied at the three read boundaries (`client/services/storage.ts`,
     `importParsedConfiguration`, the server's `displayDocumentOf`) and nowhere else. It **adds

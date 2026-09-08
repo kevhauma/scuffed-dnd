@@ -394,6 +394,14 @@ The first new numbered requirement since the foundation, taking the free slot be
 30. It belongs in this file rather than v3's because it is a rule about the Configuration document,
 not about the server.*
 
+*Amended 2026-09-08 by
+[TICKET-SKL-06](../v4.2_core_dials/tickets/TICKET-SKL-06-skills-state-their-own-dials.md): **23.4 is
+split**, because the original sentence and 23.3 could not both be honoured. A dial 23.3 leaves
+unseeded starts absent, and refusing its removal would have meant a User who once set a focus weight
+could never turn focus off again — the rule 23.3 exists to protect, defeated by 23.4. 23.4 now binds
+the seeded dials and **23.4a** states what may happen to the others; 23.5's rename refusal is
+unchanged and binds all of them.*
+
 **User Story:** As a User, I want the dials the engine reads to be impossible to delete or rename by
 accident, so that my ruleset cannot quietly start computing with numbers I never chose.
 
@@ -412,22 +420,43 @@ case that proves the rule).
    other
 3. WHERE a Core_Dial's reader can distinguish *unset* from *set*, THE Application SHALL leave it
    unseeded, because an unstated value is a meaningful answer for it
-4. WHEN a User attempts to delete a Core_Dial, THE Application SHALL refuse, naming the dial, and
-   SHALL NOT delete it
+4. WHEN a User attempts to delete a **seeded** Core_Dial, THE Application SHALL refuse, naming the
+   dial, and SHALL NOT delete it
+
+   - **4a.** WHERE a Core_Dial is one 23.3 leaves unseeded, THE Application SHALL allow the User to
+     **un-state** it, returning the Configuration to the state a fresh one is in, and SHALL remove
+     the entry rather than writing a neutral value in its place. Un-stating one is a Constant
+     deletion, so Requirement 2.6's referenced-entity guard binds it: a Formula naming the Core_Dial
+     refuses the removal rather than being left with an undefined reference
 5. WHEN a User attempts to rename a Core_Dial, THE Application SHALL refuse, naming the dial, and
-   SHALL NOT rename it — a rename is not followed into the reader
+   SHALL NOT rename it — a rename is not followed into the reader. This applies to **every**
+   Core_Dial, 23.4a's included: un-stating one is an answer, while renaming one leaves a value in the
+   document under a name nothing reads
 6. WHERE a Core_Dial is a Curve whose columns are named by another entity's stored values, THE
    Application SHALL refuse the deletion of any such column, naming it; further columns SHALL stay
    deletable
 7. THE refusals in 23.4, 23.5 and 23.6 SHALL offer **no override** — unlike the referenced-entity
    guard of Requirement 2.6, which is knowingly overridable because it shows the User what they
    would break
-8. THE Application SHALL keep a Core_Dial's value, display name, description, unit, rows, generators
-   and lookup settings fully editable — it is the entry that is protected, not the number
+8. THE Application SHALL keep a Core_Dial's **value** editable from the panel that governs it — it
+   is the entry that is protected, not the number
+
+   - **8a.** THE Application SHALL treat a Core_Dial's display name, description, unit, rows,
+     generators and lookup settings as the User's to change, and they are today changeable **only by
+     import**: 23.4's protection took the entries off the Constants and Curves panels, and the
+     dedicated fields edit the value alone. **(Unmet as a surface — stated so the gap is a decision
+     rather than a claim.)** Un-stating a dial under 23.4a therefore discards the User's words for
+     it, and re-stating it rebuilds them from the seed
 9. WHEN a Configuration is read from any home — a JSON file, browser storage, or an account — THE
    Application SHALL add every seeded Core_Dial the document does not state, at its seed value, and
    SHALL leave every Core_Dial the document does state exactly as it is
 10. WHERE a stated Core_Dial holds a value its reader cannot use, THE Application SHALL report it
     through configuration validation and SHALL NOT overwrite it
-11. THE Application SHALL enforce 23.4 through 23.6 in **one** implementation that both the browser
-    and the server call, so that a refusal cannot be routed around by writing the document directly
+11. THE Application SHALL enforce 23.4, 23.4a, 23.5 and 23.6 in **one** implementation that both the
+    browser and the server call, so that a refusal cannot be routed around by writing the document
+    directly — and so that the **permission** in 23.4a comes out of the same place as the refusals,
+    a browser that un-states a dial and a server that rejects the save being the split this
+    requirement exists to prevent
+12. THE Application SHALL write, retune and un-state a Core_Dial through **one** action, so that a
+    dial the User may not create by hand cannot be created, deleted or renamed by an ordinary
+    Constant edit

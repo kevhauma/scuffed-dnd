@@ -1,8 +1,9 @@
 # Test Status
 
-_Last verified: 2026-09-08 (`npx vitest run`) at **TICKET-RACE-06 — races state their own rules**,
-the current count-setter at **4731** across 277 files — the **third build** of the v4.2
+_Last verified: 2026-09-08 (`npx vitest run`) at **TICKET-SKL-06 — skills state their own dials**,
+the current count-setter at **4753** across 277 files — the **fourth build** of the v4.2
 core-dials milestone. The checkpoints before it were
+**TICKET-RACE-06 — races state their own rules** at 4731 across 277 files,
 **TICKET-CORE-02 — a core dial cannot be deleted or renamed** at 4712 across 276 files,
 **TICKET-CORE-01 — the engine's dials are a named, seeded set** at 4632 across 274 files,
 **TICKET-STAT-05 — stat groups stack, never sit side by side** at 4573 across 273 files — the
@@ -81,12 +82,12 @@ CR-08, CR-20) at 1674._
 
 ## Summary
 
-- **Total tests**: 4731
-- **Passing**: 4731 (100%)
+- **Total tests**: 4753
+- **Passing**: 4753 (100%)
 - **Skipped**: 0
 - **Failing**: 0
 
-Split across **276 files**: `server` in node, everything else in happy-dom.
+Split across **277 files**: `server` in node, everything else in happy-dom.
 
 > **This block had gone three checkpoints stale** (it read 3863 / 232 files, last true at DM-03)
 > and was corrected at LIVE-01. A summary that disagrees with the header of the very file whose job
@@ -333,6 +334,68 @@ Split across **276 files**: `server` in node, everything else in happy-dom.
 > gap is not a regression — nothing was failing at either number — it is a checkpoint that was
 > written from a partial run. PLY-01's delta is stated against the measured 2827, and the rule this
 > corrects is worth writing down: **re-measure the baseline, don't quote the last row.**
+
+## TICKET-SKL-06 — +22 tests, no new file (4731 → 4753), and the ticket that paid for D4
+
+**Every case landed in a suite that already existed**, which is itself the shape of the ticket: the
+component, the hook and the protection were all built by the two tickets before it, and this one
+changed what they *mean* for two of the eight dials. +7 in `SkillsPanel.test.tsx` (a second `describe`
+for the three dials), +7 in `configStore.test.ts` (`setCoreDialValue`'s five shapes plus an `it.each`
+asserting a focus rename is still refused), +3 in `CoreDialField.test.tsx` (the empty box replacing
+RACE-06's *renders nothing*, the create, the delete, and the `0` it must not be confused with), +1 in
+`coreDialProtection.test.ts` and +1 round-trip in `importExport.constants.test.ts`.
+
+**The load-bearing work was the empty case, and it cost CORE-02 half a rule.** `coreDialRefusals`
+refused the removal of *any* stated dial — `coreDialProtection.test.ts` said so in a case named
+*"refuses the removal of a focus dial once a ruleset does state it"* — which would have meant a User
+who once typed a focus weight could never turn focus off again. That case is now
+*"lets a stated focus dial be un-stated, because unset is where it started"*, with a new sibling
+asserting a **rename** of one is still refused. The carve-out is keyed on `DIAL_READER` rather than on
+the two names, so it reads as *a dial whose reader can tell unset from set may be unset*. The store
+test flipped the same way, and both files say in a comment that SKL-06 reversed CORE-02 — a criterion
+whose behaviour was outgrown is worse than an open one.
+
+**One new store action, and it exists because the CRUD three cannot serve a dial.** `addConstant`
+refuses a registered name and `deleteConstant` is a guarded path a core dial never reaches, so
+`setCoreDialValue(dial, value | null)` states, retunes or clears one. It holds no rule of its own: it
+builds the candidate and asks `coreDialRefusals`, which is why clearing `bonus_divider` is refused with
+the Kernel's own sentence and clearing `focus_chosen` is not. `useCoreDial` writes through it alone and
+no longer calls `updateConstant`; `freshConfiguration.ts` grew `coreDialConstant(dial, value)` so the
+entry a late-stated dial gains is built by the same function the seeder uses.
+
+**`useCoreDial` stopped answering `null` for an unstated dial**, which is the half STAT-06 and RES-06
+inherit. It draws an empty box, and what an emptied box *does* is read off the registry: refused for a
+`namedConstant` dial, a removal for an `optionalConstant` one. The draft's `against` became
+`number | null` for the same reason — a draft typed over an unstated dial has to expire the moment the
+dial gains a value.
+
+**Nothing is owed to `docs/imports/`.** No persisted shape changed; `constants.json` already states
+both focus dials at the sheet's 1.5 / 0.3 (cells F7 and G7) and `bonus_divider` at 5, which is exactly
+the corpus the browser pass exercised. `sheetImport.test.ts` is unmoved.
+
+**One consequence the browser pass surfaced and the ticket records rather than fixes.** Clearing a
+focus dial deletes the entry, so the ruleset's own words for it go too: the corpus called it
+*"Focus multiplier — chosen"* and a re-stated dial reads the registry's *"Focus weight (chosen)"*.
+There is nowhere in the app to rename it back — CORE-02 filtered the dials off `/config/constants` and
+`CoreDialField` edits only the value — so *"a dial's display name stays the User's to change"* has no
+surface honouring it today. Written up under *Out of scope* on the ticket, because it is true of all
+six scalar dials rather than of these three.
+
+**`fallow`: nothing introduced.** `fallow audit --base main` — verdict **pass** over 11 changed files,
+`dead_code_introduced: 0`, `complexity_introduced: 0`, `duplication_introduced: 0`. The two findings it
+reports are the inherited pair every ticket since ROLL-09 has recorded (`RulesetHomeKind`, the `fallow`
+dependency itself) and the one complexity entry is `configStore.test.ts`'s pre-existing arrow, all
+`introduced: false`. `configStore.ts` comes back **Cooling** at 34.5 despite gaining an action.
+
+**Three hotspot rows are owed**, and all three are small — this ticket's diff is narrow and the two
+files that carry its weight (`useCoreDial.ts`, `coreDialProtection.ts`) have fewer than the three
+commits `fallow health` needs to rank a file at all. Scores are `main`'s:
+
+| File | Score | Trend | Ticket | Why |
+|---|---|---|---|---|
+| `shared/services/importExport.constants.test.ts` `[test]` | 7.3 ▲ | 3 commits / 170 churn, density 0.15 | TICKET-SKL-06 | The **highest-scoring** file this ticket touched, and the third consecutive core-dial ticket to add a case to it (CORE-02's completion, RACE-06's retuned race dial, now the focus pair both ways). It is doing its job — the round-trip claim *is* the constants contract — but the pattern to watch is that each ticket's case is *"and this dial too"*: the split to name if it grows again is a single `it.each` over the registry, asserting every constant dial round-trips, with only genuinely different claims (the **unstated** half of this ticket's case) written out |
+| `client/components/config/skills/skill/SkillsPanel.tsx` | 2.4 ▲ | 3 commits / 101 churn, density 0.05 | TICKET-SKL-06 | Accelerating on a very low base, and recorded because the acceleration *is* this ticket: 35 lines of `headerExtra` on a 90-line panel. The density stayed 0.05 — it is all JSX and one template string — so there is nothing to split yet. The number to watch is `RacesConfigPanel.tsx` (4.8 ▲), which is the same idiom one panel over and one `headerExtra` further along: **two panels now open with a dial group**, and if `/config/stats` and `/config/progression` make it four, the group's `<section>` + heading + sentence + grid is a `CoreDialGroup` waiting for its third caller |
+| `shared/services/freshConfiguration.ts` | 1.5 ▲ | 3 commits / 408 churn, density 0.03 | TICKET-SKL-06 | The lowest score in any table here, and the row exists for the *shape* rather than the number: this module is now the home of both *what a fresh ruleset holds* and *what one dial looks like as an entry*, and `coreDialConstant` has two callers in two roots (the seeder and the browser store). That is correct today — one builder, no second set of words — but if a third caller appears the builder belongs beside the registry rather than beside the seed table, and this row is where that argument starts |
 
 ## TICKET-RACE-06 — +19 tests, +1 file (4712 → 4731), and the field idiom the other three panels copy
 

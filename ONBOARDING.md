@@ -313,14 +313,19 @@ on every one of them, so internalise them before writing code:
    states each seeded one, derived from that list; a test walks the engine and fails on a call site
    naming a dial nobody registered. A constant only a **User formula** reads (`apt_value`) is not
    one of them.
-   **And a core dial cannot be deleted or renamed** (TICKET-CORE-02,
+   **And a core dial cannot be renamed, nor a seeded one deleted** (TICKET-CORE-02, amended by
+   TICKET-SKL-06,
    [Requirement 23](docs/v1.0_foundation/requirements.md#requirement-23-core-dials--the-numbers-the-engine-reads-by-name)),
    nor can `point_buy` lose its `main` / `sub` / `non` columns. One Kernel predicate
    ([`coreDialProtection.ts`](src/shared/engine/coreDialProtection.ts)) refuses the edit in the store
    *and* on the server, with **no *Delete anyway*** — the value stays editable, the entry does not
-   move. A ruleset arriving without a seeded dial **gains it on read**
+   move. The exception is a dial read through `optionalConstant` (`focus_chosen`, `focus_other`),
+   which may be **un-stated**: absent is where a fresh ruleset starts, and clearing its field on
+   `/config/skills` deletes the constant rather than writing a `0`. A ruleset arriving without a
+   seeded dial **gains it on read**
    ([`coreDialBackfill.ts`](src/shared/services/coreDialBackfill.ts)); the Constants and Curves pages
-   do not list the eight, because each gets a field on the panel it governs.
+   do not list the eight, because each gets a field on the panel it governs — written through the
+   store's `setCoreDialValue(dial, value | null)`, the one action that states, retunes or clears one.
 5. **Base components carry intrinsic styling only; feature components own layout.** See above.
 6. **Medieval theme tokens only.** No stock Tailwind palette, no hex literals. A new shade gets a
    named token in `styles.css`'s `@theme` block first.

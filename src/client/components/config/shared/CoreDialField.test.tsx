@@ -21,6 +21,7 @@ import {
   RACE_BLEND_DIVISOR,
   RACE_COUNT,
 } from '#shared/engine/coreDials';
+import { optionalConstant } from '#shared/engine/formula/constants';
 import type { Configuration, Constant } from '#shared/types/config';
 
 vi.mock('../../../services/storage', () => ({
@@ -82,10 +83,15 @@ function seededConfig(): Configuration {
   return configWith([raceCount, divisor, perLevel]);
 }
 
+/** The ruleset's constants as they now stand — what the engine's readers would be handed */
+function storedConstants(): Constant[] {
+  const { config } = useConfigStore.getState();
+  return config?.constants ?? [];
+}
+
 /** What the ruleset currently holds for one dial */
 function storedValue(name: string): number | undefined {
-  const { config } = useConfigStore.getState();
-  const constants = config?.constants ?? [];
+  const constants = storedConstants();
   const stated = constants.find((constant) => constant.name === name);
   return stated?.value;
 }
@@ -236,11 +242,125 @@ describe('CoreDialField', () => {
     expect(gone).toBeNull();
   });
 
-  it('should render nothing for a dial the ruleset does not state', () => {
+  it('should draw an empty box for a dial the ruleset does not state', () => {
     // The two focus dials are exempt from seeding (v4.2 D4), so absence is a real answer rather
-    // than a gap to fill with a zero. TICKET-SKL-06 gives that answer a field of its own.
-    const { container } = render(<CoreDialField dial={FOCUS_CHOSEN} />);
+    // than a gap to fill with a zero — and an empty box is how that answer is shown (TICKET-SKL-06)
+    render(<CoreDialField dial={FOCUS_CHOSEN} />);
 
-    expect(container.innerHTML).toBe('');
+    const box = screen.getByLabelText(FOCUS_CHOSEN.displayName) as HTMLInputElement;
+    expect(box.value).toBe('');
+
+    const guidance = screen.getByText(FOCUS_CHOSEN.description);
+    expect(guidance).toBeDefined();
+  });
+
+  it('should create the entry when an unstated dial is first given a value', () => {
+    // `addConstant` refuses a core dial's name, so this cannot go through it: the store's
+    // `setCoreDialValue` builds the entry from the registry
+    render(<CoreDialField dial={FOCUS_CHOSEN} />);
+
+    const box = screen.getByLabelText(FOCUS_CHOSEN.displayName);
+    fireEvent.change(box, { target: { value: '1.5' } });
+
+    const written = storedValue(FOCUS_CHOSEN.name);
+    expect(written).toBe(1.5);
+
+    // And the engine reads it, which is the half a stored number alone would not prove
+    const constants = storedConstants();
+    const read = optionalConstant(constants, FOCUS_CHOSEN.name, FOCUS_CHOSEN.accepts);
+    expect(read).toBe(1.5);
+  });
+
+  it('should delete the constant when an optional dial is cleared, not write a zero', () => {
+    // `focus_chosen: 0` says a focus slot is worth nothing; absent says this ruleset does not play
+    // with focus at all, and `optionalConstant` is what tells the two apart (v4.2 D4)
+    const stated = statedDial(FOCUS_CHOSEN.name, FOCUS_CHOSEN.displayName, 1.5);
+    const config = configWith([stated]);
+    useConfigStore.setState({ config, isLoaded: true });
+
+    render(<CoreDialField dial={FOCUS_CHOSEN} />);
+
+    const box = screen.getByLabelText(FOCUS_CHOSEN.displayName) as HTMLInputElement;
+    fireEvent.change(box, { target: { value: '' } });
+    fireEvent.blur(box);
+
+    const constants = storedConstants();
+    const read = optionalConstant(constants, FOCUS_CHOSEN.name, FOCUS_CHOSEN.accepts);
+    expect(read).toBeUndefined();
+
+    const gone = storedValue(FOCUS_CHOSEN.name);
+    expect(gone).toBeUndefined();
+
+    // The box says so rather than snapping back to the number it just removed
+    expect(box.value).toBe('');
+  });
+
+  it('should not remove the dial while a retype is merely passing through empty', () => {
+    // `<input type="number">` reports `''` for anything that is not yet a valid float, so
+    // backspacing 1.5 to retype it — and typing the leading `-` of a negative weight — both arrive
+    // here as an empty box. Removing on the keystroke would discard the entry, and with it the
+    // ruleset's own name and sentence for the dial, in the middle of an ordinary edit.
+    const stated = statedDial(FOCUS_CHOSEN.name, FOCUS_CHOSEN.displayName, 1.5);
+    const config = configWith([stated]);
+    useConfigStore.setState({ config, isLoaded: true });
+
+    render(<CoreDialField dial={FOCUS_CHOSEN} />);
+
+    const box = screen.getByLabelText(FOCUS_CHOSEN.displayName) as HTMLInputElement;
+    fireEvent.change(box, { target: { value: '' } });
+
+    const held = storedValue(FOCUS_CHOSEN.name);
+    expect(held).toBe(1.5);
+
+    fireEvent.change(box, { target: { value: '2' } });
+    fireEvent.blur(box);
+
+    const retyped = storedValue(FOCUS_CHOSEN.name);
+    expect(retyped).toBe(2);
+  });
+
+  it('should refuse to clear a dial a formula names, rather than orphaning it', () => {
+    // Un-stating a dial is a constant delete, so TICKET-REF-02's guard binds it like any other.
+    // Before SKL-06 the question could not arise: the Kernel refused the removal first.
+    const stated = statedDial(FOCUS_CHOSEN.name, FOCUS_CHOSEN.displayName, 1.5);
+    const config = configWith([stated]);
+    const naming = {
+      ...config,
+      stats: [
+        {
+          id: 'stat-focus',
+          name: 'Focus',
+          abbreviation: 'FOC',
+          description: '',
+          formula: `const.${FOCUS_CHOSEN.name} * 2`,
+        },
+      ],
+    } as Configuration;
+    useConfigStore.setState({ config: naming, isLoaded: true });
+
+    render(<CoreDialField dial={FOCUS_CHOSEN} />);
+
+    const box = screen.getByLabelText(FOCUS_CHOSEN.displayName) as HTMLInputElement;
+    fireEvent.change(box, { target: { value: '' } });
+    fireEvent.blur(box);
+
+    const kept = storedValue(FOCUS_CHOSEN.name);
+    expect(kept).toBe(1.5);
+
+    const refusal = screen.getByText(/undefined variable/i);
+    expect(refusal).toBeDefined();
+  });
+
+  it('should accept a focus weight of zero, which is a slot that is worth nothing', () => {
+    // The value the clearing case must not be confused with: `0` is a ruleset somebody may want,
+    // and it is stored as a stated dial
+    render(<CoreDialField dial={FOCUS_CHOSEN} />);
+
+    const box = screen.getByLabelText(FOCUS_CHOSEN.displayName);
+    fireEvent.change(box, { target: { value: '0' } });
+
+    const constants = storedConstants();
+    const read = optionalConstant(constants, FOCUS_CHOSEN.name, FOCUS_CHOSEN.accepts);
+    expect(read).toBe(0);
   });
 });

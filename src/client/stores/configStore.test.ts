@@ -7,8 +7,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CoreDialRefusal } from '#shared/engine/coreDialProtection';
 import { CORE_DIAL_LOSS } from '#shared/engine/coreDialProtection';
+import { BONUS_DIVIDER, FOCUS_CHOSEN, FOCUS_OTHER } from '#shared/engine/coreDials';
 import { creatureTermName } from '#shared/engine/creatureTerms';
 import type { EntityReference } from '#shared/engine/dependencies';
+import { optionalConstant } from '#shared/engine/formula/constants';
 import { toStoredConfiguration } from '#shared/engine/formula/references';
 // Two complementary validators, both used here: the engine's checks a loaded ruleset's referential
 // integrity, the service's checks *imported JSON shape* (CR-21 gave them names that say which).
@@ -2012,10 +2014,11 @@ describe('ConfigStore', () => {
     );
 
     it.each(['focus_chosen', 'focus_other'])(
-      'refuses to delete the %s constant once a ruleset states it, though nothing seeds it',
+      'lets a stated %s be taken away again, because unset is where it started',
       (name) => {
-        // The two exempt dials (v4.2 D4): absent is a real answer, so nothing puts them here — but
-        // a ruleset that *has* chosen to play with focus may not silently stop.
+        // TICKET-SKL-06 reversed what CORE-02 landed here. The two exempt dials (v4.2 D4) are read
+        // through `optionalConstant`, so absent is a reading rather than a gap — a ruleset that
+        // once stated a focus weight has to be able to turn focus off again.
         //
         // Arranged by writing the state rather than through `addConstant`, which refuses a core
         // dial's name: a focus dial reaches a ruleset by import or by the field SKL-06 gives it,
@@ -2032,11 +2035,34 @@ describe('ConfigStore', () => {
         useConfigStore.setState({ config: { ...before, constants } });
 
         const outcome = useConfigStore.getState().deleteConstant(stated.id);
-        const refusal = protectionIn(outcome);
 
-        expect(refusal.dial).toBe(name);
+        expect(outcome).toEqual([]);
+        const gone = dial(name);
+        expect(gone).toBeUndefined();
+      }
+    );
+
+    it.each(['focus_chosen', 'focus_other'])(
+      'still refuses to rename %s, which is not the same as clearing it',
+      (name) => {
+        const stated = {
+          id: `id-${name}`,
+          name,
+          displayName: name,
+          description: 'A focus weight this ruleset states.',
+          value: 1.5,
+        };
+        const before = useConfigStore.getState().config as Configuration;
+        const constants = [...(before.constants ?? []), stated];
+        useConfigStore.setState({ config: { ...before, constants } });
+
+        const refusal = useConfigStore
+          .getState()
+          .updateConstant(stated.id, { name: `${name}_renamed` });
+
+        expect(refusal).toMatchObject({ dial: name, loss: CORE_DIAL_LOSS.RENAMED });
         const survivor = dial(name);
-        expect(survivor).toBeDefined();
+        expect(survivor?.id).toBe(stated.id);
       }
     );
 
@@ -2189,6 +2215,89 @@ describe('ConfigStore', () => {
       expect(refusal?.message).toContain('point_buy');
       const added = dialCurve('point_buy');
       expect(added).toBeUndefined();
+    });
+  });
+
+  describe('setCoreDialValue (TICKET-SKL-06)', () => {
+    beforeEach(() => {
+      useConfigStore.getState().initializeConfig('Test');
+      useCharacterStore.setState({ characters: [], isLoaded: true });
+      vi.clearAllMocks();
+    });
+
+    /** The stored constant a registered dial's name belongs to */
+    function dial(name: string) {
+      const constants = useConfigStore.getState().config?.constants ?? [];
+      return constants.find((constant) => constant.name === name);
+    }
+
+    /** What the engine's own reader makes of a focus dial as the ruleset now stands */
+    function asRead(name: string, accepts: (value: number) => boolean) {
+      const constants = useConfigStore.getState().config?.constants ?? [];
+      return optionalConstant(constants, name, accepts);
+    }
+
+    it('states a dial the ruleset has never stated, in the registry’s words', () => {
+      // The path `addConstant` cannot serve: it refuses a core dial's name outright, so a focus
+      // dial reaches a fresh ruleset through this action or not at all
+      const before = dial(FOCUS_CHOSEN.name);
+      expect(before).toBeUndefined();
+
+      const refusal = useConfigStore.getState().setCoreDialValue(FOCUS_CHOSEN, 1.5);
+
+      expect(refusal).toBeNull();
+      const stated = dial(FOCUS_CHOSEN.name);
+      expect(stated?.value).toBe(1.5);
+      expect(stated?.displayName).toBe(FOCUS_CHOSEN.displayName);
+      expect(stated?.description).toBe(FOCUS_CHOSEN.description);
+      expect(storage.saveConfiguration).toHaveBeenCalled();
+    });
+
+    it('patches the dial a ruleset already states rather than adding a second entry', () => {
+      const seeded = dial(BONUS_DIVIDER.name);
+
+      const refusal = useConfigStore.getState().setCoreDialValue(BONUS_DIVIDER, 8);
+
+      expect(refusal).toBeNull();
+      const retuned = dial(BONUS_DIVIDER.name);
+      expect(retuned?.value).toBe(8);
+      expect(retuned?.id).toBe(seeded?.id);
+      const constants = useConfigStore.getState().config?.constants ?? [];
+      const named = constants.filter((constant) => constant.name === BONUS_DIVIDER.name);
+      expect(named).toHaveLength(1);
+    });
+
+    it('un-states an optional dial, so its reader is back to reading nothing', () => {
+      useConfigStore.getState().setCoreDialValue(FOCUS_OTHER, 0.3);
+
+      const refusal = useConfigStore.getState().setCoreDialValue(FOCUS_OTHER, null);
+
+      expect(refusal).toBeNull();
+      const gone = dial(FOCUS_OTHER.name);
+      expect(gone).toBeUndefined();
+      // The distinction the whole ticket turns on: `undefined`, not `0`
+      const read = asRead(FOCUS_OTHER.name, FOCUS_OTHER.accepts);
+      expect(read).toBeUndefined();
+    });
+
+    it('refuses to un-state a seeded dial, whose reader has no way to tell it happened', () => {
+      const refusal = useConfigStore.getState().setCoreDialValue(BONUS_DIVIDER, null);
+
+      expect(refusal).toMatchObject({
+        dial: BONUS_DIVIDER.name,
+        loss: CORE_DIAL_LOSS.DELETED,
+      });
+      const survivor = dial(BONUS_DIVIDER.name);
+      expect(survivor?.value).toBe(BONUS_DIVIDER.seed);
+    });
+
+    it('writes nothing at all when a dial nothing states is cleared', () => {
+      // A no-op that persisted would stamp `updatedAt` and push a PUT for a ruleset that did not
+      // change — which is what an empty focus box does on every render that reaches the store
+      const refusal = useConfigStore.getState().setCoreDialValue(FOCUS_CHOSEN, null);
+
+      expect(refusal).toBeNull();
+      expect(storage.saveConfiguration).not.toHaveBeenCalled();
     });
   });
 

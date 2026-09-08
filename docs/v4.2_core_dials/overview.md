@@ -40,7 +40,8 @@ things satisfy it:
 > registry — [`src/shared/engine/coreDials.ts`](../../src/shared/engine/coreDials.ts) — so every
 > "Read by" cell is now that module, and `race_count` is **seeded**. `focus_chosen` and `focus_other`
 > are still unseeded, deliberately, per D4. **TICKET-CORE-02 then made the eight load-bearing**: none
-> can be deleted or renamed (in the browser *or* on the server, through one Kernel predicate), a
+> can be renamed and none but the two unseeded ones can be deleted (in the browser *or* on the server,
+> through one Kernel predicate — TICKET-SKL-06 carved out the removal, and D4 says why), a
 > ruleset arriving without a seeded one gains it on read, and neither is listed on the Constants or
 > Curves page any more. It also minted
 > [Requirement 23](../v1.0_foundation/requirements.md#requirement-23-core-dials--the-numbers-the-engine-reads-by-name),
@@ -77,10 +78,11 @@ Curves panel draws, in a panel that owns it.
 > [`config/shared/CoreDialField.tsx`](../../src/client/components/config/shared/CoreDialField.tsx)
 > takes a registered `ConstantDial` and nothing else — the label, the sentence, the unit and the
 > refusal all come off the registry — so a panel writes `<CoreDialField dial={RACE_COUNT} />` and
-> owns only the titled group it sits in. TICKET-SKL-06 composes it three more times; the focus pair's
-> *may be left empty* is the one behaviour it does **not** have yet, because RACE-06's two dials are
-> both seeded and `useCoreDial` answers `null` for an unstated dial rather than drawing a blank.
-> That gap is SKL-06's work, and it is where D4 is actually paid for.
+> owns only the titled group it sits in. **TICKET-SKL-06 composed it three more times and closed the
+> one gap RACE-06 left**: `useCoreDial` answered `null` for an unstated dial rather than drawing a
+> blank, so a dial the ruleset does not state now draws an **empty box**, and what an emptied box
+> *means* is read off `DIAL_READER` — refused for a seeded dial, and a removal of the constant for an
+> `optionalConstant` one. See D4 below for what that cost.
 >
 > RACE-06 also added **`requires`** to the registry's constant dials — the sentence that goes with
 > `accepts`, paired in one object so a field cannot refuse one thing and say another — which is what
@@ -106,6 +108,20 @@ not asked to pick any**". Force-seeding them would switch focus skills on for ev
 So they get dedicated fields under D2 that **may be left empty**, and empty keeps focus off. They are
 core in the sense that a calculator reads them, and non-deletable in the sense that the field is
 always there; they are simply not always *valued*.
+
+> **TICKET-SKL-06 built those fields, and paying for D4 cost CORE-02 half a rule.** The sentence above
+> — *"non-deletable in the sense that the field is always there"* — turned out to be the whole of what
+> is true: `coreDialRefusals` was refusing the **removal** of a stated focus dial, so a User who once
+> typed a focus weight could never turn focus off again. An `optionalConstant` dial may now be
+> **un-stated**, because absent is the state a fresh ruleset is in; a **rename** of one is still
+> refused, because that leaves a value in the document under a name nothing reads while the User still
+> believes it is set. The rule is keyed on `DIAL_READER` rather than on the two names, so it is *a dial
+> whose reader can tell unset from set may be unset* rather than a carve-out for focus.
+>
+> Two things fell out of it. Neither `addConstant` nor `deleteConstant` can serve a dial's field, so
+> the store gained **`setCoreDialValue(dial, value | null)`** — state it, retune it, or drop it, with
+> `coreDialRefusals` deciding which is allowed. And `useCoreDial` stopped answering `null` for an
+> unstated dial: it draws an **empty box**, which is what the other three panel tickets inherit.
 
 ### D5 — Requirement 20.7 is amended, and a **new Requirement 23** is minted
 
@@ -228,7 +244,7 @@ once rather than built DM-only and then widened.
 - [x] [TICKET-CORE-01](./tickets/TICKET-CORE-01-the-engines-dials-are-a-named-set.md) — The engine's dials are a named, seeded set (D1, D5; Req 18.5, 18.6, **20.7 amended**; v3 Req 33.3) — **first**, and everything else needs it: it is the one module that answers *which* eight, and the test that keeps the answer true
 - [x] [TICKET-CORE-02](./tickets/TICKET-CORE-02-a-core-dial-cannot-be-deleted.md) — A core dial cannot be deleted or renamed (D1, D3, D5; **new Req 23**, Req 1.4-1.6, 2.6; v3 Req 33.3, 35.2) — needs CORE-01; the protection, the backfill and the panel filtering, and the ticket that mints the milestone's one new requirement
 - [x] [TICKET-RACE-06](./tickets/TICKET-RACE-06-races-state-their-own-rules.md) — Races state their own rules (D2; Req 8.1, **11.2**, 21.4, 21.5, 21.7) — needs CORE-01 and CORE-02; independent of the three below, and the one panel whose dial already has a numbered requirement behind it
-- [ ] [TICKET-SKL-06](./tickets/TICKET-SKL-06-skills-state-their-own-dials.md) — Skills state their own dials (D2, D4; Req 21.4, 21.5, 21.7; Concepts 02, 05) — needs CORE-01 and CORE-02; carries the one exemption, so it is the ticket to read before assuming every dial is seeded
+- [x] [TICKET-SKL-06](./tickets/TICKET-SKL-06-skills-state-their-own-dials.md) — Skills state their own dials (D2, D4; Req 21.4, 21.5, 21.7; Concepts 02, 05) — needs CORE-01 and CORE-02; carries the one exemption, so it is the ticket to read before assuming every dial is seeded
 - [ ] [TICKET-STAT-06](./tickets/TICKET-STAT-06-stats-state-what-a-point-buys.md) — Stats state what a point buys (D2; Req 21.4, 21.5, 21.7; Concepts 03, 06) — needs CORE-01 and CORE-02; the first of the two embedded grids, so it sets the idiom TICKET-RES-06 follows
 - [ ] [TICKET-RES-06](./tickets/TICKET-RES-06-progression-and-a-real-xp-curve.md) — Progression, and an XP curve that ships a real default (D2, D6; Req 19.4, 21.4, 21.5, 21.7; Concept 06 open question #8) — needs CORE-01, CORE-02 and STAT-06's grid idiom; the only ticket here that mints a navigation entry, and the one carrying the User's XP shape
 - [ ] [TICKET-PLY-02](./tickets/TICKET-PLY-02-a-player-levels-themselves.md) — A Player levels their own character (D7; **v3 Req 42.1 amended**, 42.2, 42.6; v3 Req 44.4, 45.1) — needs TICKET-RES-06; server-side only and no UI, so it lands before the button rather than inside it: a new player action, its route, its Event, and the requirement amendment that permits it
