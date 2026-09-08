@@ -66,8 +66,9 @@
 
 import type { Character } from '../../types/character';
 import type { Archetype, Configuration, Curve, StatAffinity } from '../../types/config';
-import { DEFAULT_STAT_AFFINITY, POINT_BUY_CURVE_NAME, STAT_AFFINITY } from '../../types/config';
+import { DEFAULT_STAT_AFFINITY, STAT_AFFINITY } from '../../types/config';
 import type { FormulaResult } from '../../types/formula';
+import { POINT_BUY_CURVE } from '../coreDials';
 import { lookupCurve } from '../formula/curves';
 import { isFormulaError } from '../formula/errors';
 
@@ -99,7 +100,7 @@ export function affinityFor(archetype: Archetype | undefined, statId: string): S
 
 /** The ruleset's point-buy curve, or undefined when it defines none */
 export function pointBuyCurve(config: Configuration): Curve | undefined {
-  return (config.curves ?? []).find((curve) => curve.name === POINT_BUY_CURVE_NAME);
+  return (config.curves ?? []).find((curve) => curve.name === POINT_BUY_CURVE.name);
 }
 
 /**

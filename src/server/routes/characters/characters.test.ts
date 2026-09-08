@@ -25,12 +25,8 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import {
-  FOCUS_CHOSEN_NAME,
-  FOCUS_OTHER_NAME,
-  FOCUS_SLOT_COUNT,
-  focusDials,
-} from '#shared/engine/focusSkills';
+import { FOCUS_CHOSEN, FOCUS_OTHER } from '#shared/engine/coreDials';
+import { FOCUS_SLOT_COUNT, focusDials } from '#shared/engine/focusSkills';
 import { racesRequired } from '#shared/engine/races';
 import {
   type CharacterCreateRequest,
@@ -182,7 +178,8 @@ function anUndialledTable(database: Database) {
   const player = seedAccount();
   const ruleset = seedRuleset(database, { owner: dm });
   const document = JSON.parse(ruleset.data) as Configuration;
-  const dials = new Set([FOCUS_CHOSEN_NAME, FOCUS_OTHER_NAME]);
+  const dialNames = [FOCUS_CHOSEN.name, FOCUS_OTHER.name];
+  const dials = new Set(dialNames);
   const kept = (document.constants ?? []).filter((constant) => !dials.has(constant.name));
   const undialled: Configuration = { ...document, constants: kept };
 

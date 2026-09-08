@@ -36,6 +36,11 @@ things satisfy it:
 | `point_buy` (curve) | [`pointBuy.ts:102`](../../src/shared/engine/calculators/pointBuy.ts) | yes |
 | `xp_thresholds` (curve) | [`characterSummary.ts:31`](../../src/shared/engine/characterSummary.ts) | shape only, one row |
 
+> **The table above is the as-was, kept as the milestone's starting point.** TICKET-CORE-01 landed the
+> registry — [`src/shared/engine/coreDials.ts`](../../src/shared/engine/coreDials.ts) — so every
+> "Read by" cell is now that module, and `race_count` is **seeded**. `focus_chosen` and `focus_other`
+> are still unseeded, deliberately, per D4.
+
 **`apt_value` is the case that proves the rule.** It is seeded today and it *looks* exactly like the
 others, but no calculator reads it — it reaches the engine only through the User's own stat formula
 `max(1, round(stats.speed / const.apt_value))`. Under D1 it stays an ordinary constant in the
@@ -200,7 +205,7 @@ or in parallel; the two *Give level* tickets come last because they are only wor
 curve they read ships a real default, and the server half precedes the button so the button is built
 once rather than built DM-only and then widened.
 
-- [ ] [TICKET-CORE-01](./tickets/TICKET-CORE-01-the-engines-dials-are-a-named-set.md) — The engine's dials are a named, seeded set (D1, D5; Req 18.5, 18.6, **20.7 amended**; v3 Req 33.3) — **first**, and everything else needs it: it is the one module that answers *which* eight, and the test that keeps the answer true
+- [x] [TICKET-CORE-01](./tickets/TICKET-CORE-01-the-engines-dials-are-a-named-set.md) — The engine's dials are a named, seeded set (D1, D5; Req 18.5, 18.6, **20.7 amended**; v3 Req 33.3) — **first**, and everything else needs it: it is the one module that answers *which* eight, and the test that keeps the answer true
 - [ ] [TICKET-CORE-02](./tickets/TICKET-CORE-02-a-core-dial-cannot-be-deleted.md) — A core dial cannot be deleted or renamed (D1, D3, D5; **new Req 23**, Req 1.4-1.6, 2.6; v3 Req 33.3, 35.2) — needs CORE-01; the protection, the backfill and the panel filtering, and the ticket that mints the milestone's one new requirement
 - [ ] [TICKET-RACE-06](./tickets/TICKET-RACE-06-races-state-their-own-rules.md) — Races state their own rules (D2; Req 8.1, **11.2**, 21.4, 21.5, 21.7) — needs CORE-01 and CORE-02; independent of the three below, and the one panel whose dial already has a numbered requirement behind it
 - [ ] [TICKET-SKL-06](./tickets/TICKET-SKL-06-skills-state-their-own-dials.md) — Skills state their own dials (D2, D4; Req 21.4, 21.5, 21.7; Concepts 02, 05) — needs CORE-01 and CORE-02; carries the one exemption, so it is the ticket to read before assuming every dial is seeded

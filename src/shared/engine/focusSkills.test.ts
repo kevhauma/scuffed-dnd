@@ -12,9 +12,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Character } from '../types/character';
 import type { Constant, Skill } from '../types/config';
+import { FOCUS_CHOSEN, FOCUS_OTHER } from './coreDials';
 import {
-  FOCUS_CHOSEN_NAME,
-  FOCUS_OTHER_NAME,
   FOCUS_SLOT_COUNT,
   focusDials,
   focusMultiplier,
@@ -27,14 +26,14 @@ import {
 const SHEET_DIALS: Constant[] = [
   {
     id: 'c1',
-    name: FOCUS_CHOSEN_NAME,
+    name: FOCUS_CHOSEN.name,
     displayName: 'Focus chosen',
     description: '',
     value: 1.5,
   },
   {
     id: 'c2',
-    name: FOCUS_OTHER_NAME,
+    name: FOCUS_OTHER.name,
     displayName: 'Focus other',
     description: '',
     value: 0.3,
@@ -123,7 +122,7 @@ describe('a ruleset that states no focus dials', () => {
 
   it('falls back to neutral for a dial that is not a usable number', () => {
     const broken: Constant[] = [
-      { id: 'c1', name: FOCUS_CHOSEN_NAME, displayName: '', description: '', value: Number.NaN },
+      { id: 'c1', name: FOCUS_CHOSEN.name, displayName: '', description: '', value: Number.NaN },
     ];
 
     const dials = focusDials(broken);

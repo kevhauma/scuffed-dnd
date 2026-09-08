@@ -28,6 +28,7 @@
 import type { Character } from '../../types/character';
 import type { Archetype, Constant, Curve, Race, Stat, StatModifier } from '../../types/config';
 import type { FormulaContext, FormulaResult } from '../../types/formula';
+import { RACE_BLEND_DIVISOR } from '../coreDials';
 import { dreamLevelOf } from '../dreamLevel';
 import { namedConstant } from '../formula/constants';
 import { asNumber, isFormulaError, withSource } from '../formula/errors';
@@ -52,9 +53,6 @@ export interface StatCompositionOptions {
   /** The `point_buy` curve; absent falls the invested term back to 1:1 — see `pointBuy.ts` */
   pointBuy?: Curve;
 }
-
-/** The constant the blend divides by */
-const RACE_BLEND_DIVISOR_NAME = 'race_blend_divisor';
 
 /**
  * What a blend that supplies nothing supplies instead — the sheet's `MAX(1, …)` (TICKET-RACE-03)
@@ -128,12 +126,18 @@ function withBlendFloor(value: number): number {
  * always had it), but the count is the first dial that moves what a character *is* rather than what
  * a number is worth, and a User turning it mid-campaign should be told rather than surprised.
  *
+ * **The one registered dial whose fallback is not its seed** (TICKET-CORE-01): the name and the
+ * usability rule come from {@link RACE_BLEND_DIVISOR}, and `count` is passed where every other
+ * reader passes `dial.seed`. That is deliberate and is this ticket's whole reasoning — a fresh
+ * ruleset *states* 2, so the seed and the count agree by construction rather than by coincidence,
+ * and a ruleset that has deleted the divisor follows its own race count instead of the seed.
+ *
  * @param constants The ruleset's constants; absent is the same as none
  * @param count The ruleset's race count, already read by the caller
  * @returns The divisor to blend by
  */
 function raceBlendDivisor(constants: Constant[] | undefined, count: number): number {
-  return namedConstant(constants, RACE_BLEND_DIVISOR_NAME, count, (value) => value > 0);
+  return namedConstant(constants, RACE_BLEND_DIVISOR.name, count, RACE_BLEND_DIVISOR.accepts);
 }
 
 /**

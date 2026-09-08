@@ -88,14 +88,11 @@ import type {
 } from '../../types/character';
 import type { Configuration, Skill } from '../../types/config';
 import type { FormulaResult } from '../../types/formula';
+import { BONUS_DIVIDER } from '../coreDials';
 import { type FocusDials, focusDials, focusMultiplier, focusPicksOf } from '../focusSkills';
 import { namedConstant } from '../formula/constants';
 import { asNumber, formulaError, isFormulaError, withSource } from '../formula/errors';
 import { roundAwayFromZero } from '../formula/functions';
-
-/** The constant a level is divided by to reach a bonus, and its Concept 05 seed */
-const BONUS_DIVIDER_NAME = 'bonus_divider';
-const DEFAULT_BONUS_DIVIDER = 5;
 
 /** Both of a skill's derived numbers plus the terms behind them, keyed by skill id */
 export interface CalculatedSkills {
@@ -126,20 +123,24 @@ export interface CalculatedSkills {
 }
 
 /**
- * The ruleset's bonus divider, or Concept 05's seeded 5
+ * The ruleset's bonus divider, or the seed the registry states for it
  *
  * Read by name through `namedConstant`, like the race blend's divisor and with the same
  * consequence: this is system arithmetic rather than a User formula, so there is nothing for
  * `references.ts` to re-spell and renaming the constant falls back rather than following. A zero,
  * negative or non-finite divider would make every bonus `Infinity` or `NaN`, which is a worse
  * answer than the seed.
+ *
+ * The name, the seed and *what counts as usable* all come from {@link BONUS_DIVIDER}
+ * (TICKET-CORE-01) rather than from three literals here — a fallback spelled beside its reader is
+ * how the seeded value and the computed one drift apart.
  */
 function bonusDivider(config: Configuration): number {
   return namedConstant(
     config.constants,
-    BONUS_DIVIDER_NAME,
-    DEFAULT_BONUS_DIVIDER,
-    (value) => value > 0
+    BONUS_DIVIDER.name,
+    BONUS_DIVIDER.seed,
+    BONUS_DIVIDER.accepts
   );
 }
 

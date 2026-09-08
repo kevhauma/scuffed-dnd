@@ -238,7 +238,12 @@ there is no sync between them —
 local half and the account half meet without touching. **A new ruleset is seeded identically in both
 homes**, by
 [`createFreshConfiguration`](../../../src/shared/services/freshConfiguration.ts) in the Kernel, which
-both `useConfigStore.initializeConfig` and `POST /api/rulesets` call (v3 Req 33.3).
+both `useConfigStore.initializeConfig` and `POST /api/rulesets` call (v3 Req 33.3). It seeds **five
+constants** (the four `namedConstant` core dials plus `apt_value`), two curves, one dice ladder and
+four rolls; the core half is derived from `engine/coreDials.ts` rather than listed there
+(TICKET-CORE-01), which is what keeps *what the engine reads* and *what a fresh document states* one
+set. Seeding is squared with Requirement 20.7's *"start with empty systems"* by that requirement's
+2026-09-07 amendment: 20.1–20.6 enumerate **content**, and constants and curves are not among them.
 
 A `Configuration` is: id, name, version, **`schemaVersion: 11`** (9 → 10 was v4.0's one bump,
 TICKET-INV-05; 10 → 11 is v4.1's, TICKET-RACE-05 — see the clean-break section below), timestamps,
@@ -627,7 +632,9 @@ in every slot is a pure-blood, which is what retired the old `Empty` placeholder
 lives in exactly one module,
 [engine/races.ts](../../../src/shared/engine/races.ts): `raceCount(constants)` is the dial (absent or
 unusable means the sheet's **2**, the reader's rule — nothing is backfilled and no schema bump is
-owed), `racesRequired(config)` is the creation rule's number with its one stated exception (**a
+owed, though a *fresh* ruleset has stated the constant outright since TICKET-CORE-01, which is where
+the name and the seed now live), `racesRequired(config)` is the creation rule's number with its one
+stated exception (**a
 ruleset that offers no races requires none**, which is where v1.0 Req 11.2's raceless character
 lives), and `resolveRaces(config, raceIds)` turns picks into blocks **in pick order, duplicates kept,
 capped at the count** — never `config.races.filter(r => raceIds.includes(r.id))`, which collapses a
@@ -769,6 +776,17 @@ Identity rules that the rest of the app depends on:
   points at one constant's id while `constantsNamespace` reads the other's number. Enforced in two
   places, both required: `validateConfigurationShape()` for untrusted import, and `useConstantManager`'s
   save path for User input (TICKET-CST-02).
+- **Eight of the constants and curves are *core dials*, and the app knows which eight**
+  (TICKET-CORE-01). A core dial is one a **calculator** reads by name from TypeScript rather than one
+  a **User formula** reads (v4.2 D1), and the set is
+  [`engine/coreDials.ts`](../../../src/shared/engine/coreDials.ts): `bonus_divider`,
+  `points_per_level`, `race_blend_divisor`, `race_count`, `focus_chosen`, `focus_other`, and the two
+  curves `point_buy` and `xp_thresholds`. **This is not a shape change** — they stay ordinary rows in
+  `config.constants` / `config.curves`, because `engine/formula/scoping.ts` builds the formula
+  namespace from those arrays and a dial the engine reads is still a name a User may legitimately
+  spell. What the registry changes is that the seeded set is **derived** from it, so a dial cannot be
+  read-but-unseeded the way `race_count` was for a milestone. `apt_value` is seeded and deliberately
+  **not** registered: no calculator reads it.
 - **A curve's `name` follows the same identifier rule as a constant's**, and so does each of its
   **column names**, which are formula segments (`curve.point_buy.main_type(3)`). Its `rows` must
   carry unique keys sorted ascending with one value per column, and a `reverse` curve's value

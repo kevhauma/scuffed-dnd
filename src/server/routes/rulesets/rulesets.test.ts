@@ -198,9 +198,21 @@ describe('POST /api/rulesets', () => {
       });
 
       const document = documentIn(database, created.body.id);
+      const constantNames = document.constants?.map((constant) => constant.name);
+      const curveNames = document.curves?.map((curve) => curve.name);
 
-      expect(document.constants?.map((constant) => constant.name)).toContain('points_per_level');
-      expect(document.curves?.map((curve) => curve.name)).toContain('point_buy');
+      // Every core dial, by name (TICKET-CORE-01) rather than one representative: v3 Req 33.3 asks
+      // that a server-created ruleset and a browser-created one be the same ruleset, and this is
+      // the assertion that would have caught `race_count` being read but never seeded. The two
+      // focus dials are absent on purpose — v4.2 D4 exempts them, on both homes alike.
+      expect(constantNames).toEqual([
+        'bonus_divider',
+        'points_per_level',
+        'race_blend_divisor',
+        'race_count',
+        'apt_value',
+      ]);
+      expect(curveNames).toEqual(['point_buy', 'xp_thresholds']);
       expect(document.diceLadders).toHaveLength(1);
       expect(document.rollDefinitions?.map((roll) => roll.name)).toEqual([
         'Melee',

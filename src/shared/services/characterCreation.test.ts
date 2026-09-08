@@ -15,7 +15,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { calculateCharacter } from '../engine/calculator';
-import { RACE_COUNT_NAME } from '../engine/races';
+import { RACE_COUNT } from '../engine/coreDials';
 import type { CharacterCreationData } from '../types/character';
 import type { Configuration } from '../types/config';
 import { buildCharacter, characterCreationErrors } from './characterCreation';
@@ -142,7 +142,7 @@ describe('characterCreationErrors', () => {
           : [
               {
                 id: 'const-race-count',
-                name: RACE_COUNT_NAME,
+                name: RACE_COUNT.name,
                 displayName: 'Races per character',
                 description: '',
                 value: count,

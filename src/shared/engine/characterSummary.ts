@@ -24,25 +24,29 @@
 import type { Character, CharacterSummary } from '../types/character';
 import type { Configuration, Curve } from '../types/config';
 import type { FormulaError, FormulaResult } from '../types/formula';
+import { XP_THRESHOLDS_CURVE } from './coreDials';
 import { lookupCurve } from './formula/curves';
 import { formulaError, isFormulaError } from './formula/errors';
-
-/** The curve a level is read out of, seeded by TICKET-CRV-03 */
-const XP_CURVE_NAME = 'xp_thresholds';
 
 /**
  * The ruleset's XP curve, or the error that stands in for it
  *
  * Both directions of the same table go through here, so *this ruleset has no such curve* is one
  * sentence rather than two that can drift.
+ *
+ * The name is {@link XP_THRESHOLDS_CURVE}'s (TICKET-CORE-01) — it was a module-private literal
+ * here, which is how a curve the seeder writes and a curve the engine looks for could stop being
+ * the same curve.
  */
 function experienceCurve(config: Configuration): Curve | FormulaError {
-  const curve = (config.curves ?? []).find((candidate) => candidate.name === XP_CURVE_NAME);
+  const curve = (config.curves ?? []).find(
+    (candidate) => candidate.name === XP_THRESHOLDS_CURVE.name
+  );
 
   if (curve === undefined) {
     return formulaError(
       'undefined-variable',
-      `This ruleset has no "${XP_CURVE_NAME}" curve, so there is nothing to read a level out of`
+      `This ruleset has no "${XP_THRESHOLDS_CURVE.name}" curve, so there is nothing to read a level out of`
     );
   }
 
@@ -114,7 +118,7 @@ export function experienceForLevel(
   if (reached !== level) {
     return formulaError(
       'out-of-range',
-      `curve.${XP_CURVE_NAME} cannot price level ${level} — ${experience} experience reads back as level ${reached}`
+      `curve.${XP_THRESHOLDS_CURVE.name} cannot price level ${level} — ${experience} experience reads back as level ${reached}`
     );
   }
 

@@ -37,8 +37,9 @@ import type {
   SpellCost,
   Stat,
 } from '../types/config';
-import { CREATURE_LIST, POINT_BUY_CURVE_NAME } from '../types/config';
+import { CREATURE_LIST } from '../types/config';
 import type { ValidationIssue, ValidationReport } from '../types/validation';
+import { POINT_BUY_CURVE } from './coreDials';
 import { creatureTermName, creatureTermsOf } from './creatureTerms';
 import { cellKey, isWithinLayout } from './equipmentLayout';
 import { buildReferenceResolver, skillMemberName, statMemberName } from './formula/references';
@@ -720,7 +721,7 @@ function pointBuyCurveIssues(config: Configuration): ValidationIssue[] {
   const hasArchetypes = (config.archetypes ?? []).length > 0;
   if (!hasArchetypes) return [];
 
-  const pointBuy = (config.curves ?? []).find((curve) => curve.name === POINT_BUY_CURVE_NAME);
+  const pointBuy = (config.curves ?? []).find((curve) => curve.name === POINT_BUY_CURVE.name);
   if (pointBuy === undefined) {
     // Strictly worse than a missing column, so it cannot be the quiet case: no curve means no
     // affinity routes anywhere at all
@@ -728,7 +729,7 @@ function pointBuyCurveIssues(config: Configuration): ValidationIssue[] {
       {
         severity: 'error',
         category: 'Reference Validation',
-        message: `This ruleset defines archetypes but has no "${POINT_BUY_CURVE_NAME}" curve, so no affinity has anything to route a spent point through`,
+        message: `This ruleset defines archetypes but has no "${POINT_BUY_CURVE.name}" curve, so no affinity has anything to route a spent point through`,
         entityType: 'curve',
       },
     ];
@@ -747,7 +748,7 @@ function pointBuyCurveIssues(config: Configuration): ValidationIssue[] {
     .map((affinity) => ({
       severity: 'error' as const,
       category: 'Reference Validation',
-      message: `The "${POINT_BUY_CURVE_NAME}" curve has no "${affinity}" column, so an archetype using that affinity has nothing to route a spent point through`,
+      message: `The "${POINT_BUY_CURVE.name}" curve has no "${affinity}" column, so an archetype using that affinity has nothing to route a spent point through`,
       entityType: 'curve',
       entityId: pointBuy.id,
       entityName: pointBuy.displayName,

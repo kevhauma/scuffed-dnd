@@ -6,23 +6,74 @@
  * `useConfigStore.initializeConfig` and `POST /api/rulesets`, and v3 Req 33.3 rests on both getting
  * the same ruleset, so what it seeds is worth stating here rather than in either caller's suite.
  *
- * **Validates: Requirements 1.1; v3 Req 33.3**
+ * **Validates: Requirements 1.1, 20.7 (as amended by TICKET-CORE-01); v3 Req 33.3**
  */
 
 import { describe, expect, it } from 'vitest';
-import { POINT_BUY_CURVE_NAME, SUPPORTED_SCHEMA_VERSION } from '../types/config';
+import {
+  CORE_DIALS,
+  DIAL_READER,
+  POINT_BUY_CURVE,
+  SEEDED_CONSTANT_DIALS,
+} from '../engine/coreDials';
+import { SUPPORTED_SCHEMA_VERSION } from '../types/config';
 import { createFreshConfiguration } from './freshConfiguration';
 
 describe('createFreshConfiguration', () => {
   it('is not empty — it arrives with the seed constants', () => {
     const config = createFreshConfiguration('Ducklets');
+    const seeded = config.constants?.map((constant) => constant.name);
 
-    expect(config.constants?.map((constant) => constant.name)).toEqual([
+    expect(seeded).toEqual([
       'bonus_divider',
-      'apt_value',
       'points_per_level',
       'race_blend_divisor',
+      'race_count',
+      'apt_value',
     ]);
+  });
+
+  it('seeds every registered core dial at the value the registry documents', () => {
+    // The criterion this whole ticket exists for: the set the engine *reads* and the set a fresh
+    // document *states* are one set, derived rather than kept in step by hand. `race_count` is the
+    // dial that was read for a milestone and never seeded.
+    const constants = createFreshConfiguration('Ducklets').constants ?? [];
+    const entries = constants.map((constant) => [constant.name, constant] as const);
+    const byName = new Map(entries);
+
+    for (const dial of SEEDED_CONSTANT_DIALS) {
+      const seeded = byName.get(dial.name);
+
+      expect(seeded?.value, dial.name).toBe(dial.seed);
+      expect(seeded?.displayName, dial.name).toBe(dial.displayName);
+      expect(seeded?.description, dial.name).toBe(dial.description);
+    }
+  });
+
+  it('leaves both focus dials unset, because unset is a real answer (v4.2 D4)', () => {
+    // Seeding them would switch focus skills on for every ruleset that has never mentioned them —
+    // a change to what characters compute, dressed as a UI change. `focusDials().stated` is the
+    // half that would silently stop being answerable.
+    const constants = createFreshConfiguration('Ducklets').constants ?? [];
+    const names = constants.map((constant) => constant.name);
+    const exempt = CORE_DIALS.filter((dial) => dial.read === DIAL_READER.OPTIONAL_CONSTANT);
+    const exemptNames = exempt.map((dial) => dial.name);
+
+    expect(exemptNames).toEqual(['focus_chosen', 'focus_other']);
+    for (const dial of exempt) {
+      expect(names, dial.name).not.toContain(dial.name);
+    }
+  });
+
+  it('seeds apt_value, which is not a core dial and is not registered as one', () => {
+    // v4.2 D1's case that proves the rule: no calculator reads it, so it stays an ordinary constant
+    // the User may delete, rewriting their own APT formula
+    const constants = createFreshConfiguration('Ducklets').constants ?? [];
+    const aptValue = constants.find((constant) => constant.name === 'apt_value');
+    const registered = CORE_DIALS.map((dial) => dial.name);
+
+    expect(aptValue?.value).toBe(30);
+    expect(registered).not.toContain('apt_value');
   });
 
   it('seeds the point-buy curve with its generated column already filled', () => {
@@ -30,7 +81,7 @@ describe('createFreshConfiguration', () => {
     // rather than as sixteen literals, so retuning it is a one-field edit. A table whose generated
     // column is still zeros is the regression this catches.
     const curve = createFreshConfiguration('Ducklets').curves?.find(
-      (candidate) => candidate.name === POINT_BUY_CURVE_NAME
+      (candidate) => candidate.name === POINT_BUY_CURVE.name
     );
 
     expect(curve?.columns.map((column) => column.name)).toEqual(['non', 'sub', 'main']);

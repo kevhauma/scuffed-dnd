@@ -18,6 +18,7 @@
  * **Validates: Requirements 1.1; v3 Req 33.3; Concept 05 §1, Concept 06 §2, Concepts 07-08**
  */
 
+import { POINT_BUY_CURVE, SEEDED_CONSTANT_DIALS, XP_THRESHOLDS_CURVE } from '../engine/coreDials';
 import { regenerateCurve as regenerateCurveTable } from '../engine/curveGenerator';
 import type {
   Configuration,
@@ -27,50 +28,50 @@ import type {
   RollCategory,
   RollDefinition,
 } from '../types/config';
-import { POINT_BUY_CURVE_NAME, SUPPORTED_SCHEMA_VERSION } from '../types/config';
+import { SUPPORTED_SCHEMA_VERSION } from '../types/config';
 
 /**
  * The constants a fresh ruleset starts with (Concept 05's seed table)
  *
  * Seeded rather than left empty because these are the levers the source sheet actually turns, and
- * a constant is data, not behaviour: `points_per_level` is here before anything reads it
- * (TICKET-RES-02 does), which is the point — the User can retune the ruleset before the feature
+ * a constant is data, not behaviour: `points_per_level` was here before anything read it
+ * (TICKET-RES-02 does now), which is the point — the User can retune the ruleset before the feature
  * that consumes the number exists.
+ *
+ * **The core dials are derived rather than restated** (TICKET-CORE-01). Their names, seeds and
+ * descriptions come from [`engine/coreDials.ts`](../engine/coreDials.ts), which is what makes the
+ * seeded set and the *read* set the same set — `race_count` was registered with a fallback and no
+ * seed entry for a whole milestone, and nothing noticed. Registering a ninth `namedConstant` dial
+ * now seeds it, with no edit here.
+ *
+ * **`apt_value` is not one of them and is still seeded**, which is v4.2 D1's point rather than an
+ * oversight: no calculator reads it — it enters the engine through the User's own stat formula
+ * `max(1, round(stats.speed / const.apt_value))` — so it is an ordinary constant the ruleset ships
+ * with, deletable like any other.
  */
 function createSeedConstants(): Constant[] {
-  return [
-    {
+  const coreDials = SEEDED_CONSTANT_DIALS.map((dial) => {
+    const constant: Constant = {
       id: crypto.randomUUID(),
-      name: 'bonus_divider',
-      displayName: 'Bonus divider',
-      description:
-        'How many skill levels are worth one point of bonus. Lower makes skills matter more.',
-      value: 5,
-    },
-    {
-      id: crypto.randomUUID(),
-      name: 'apt_value',
-      displayName: 'APT value',
-      description:
-        'Speed needed per attack per turn. Lower gives everyone more attacks at the same Speed.',
-      value: 30,
-    },
-    {
-      id: crypto.randomUUID(),
-      name: 'points_per_level',
-      displayName: 'Points per level',
-      description: 'Skill points a character receives for each level gained.',
-      value: 3,
-      unit: 'points',
-    },
-    {
-      id: crypto.randomUUID(),
-      name: 'race_blend_divisor',
-      displayName: 'Race blend divisor',
-      description: 'What a blended base is divided by when a character has more than one race.',
-      value: 2,
-    },
-  ];
+      name: dial.name,
+      displayName: dial.displayName,
+      description: dial.description,
+      value: dial.seed,
+    };
+    if (dial.unit !== undefined) constant.unit = dial.unit;
+    return constant;
+  });
+
+  const aptValue: Constant = {
+    id: crypto.randomUUID(),
+    name: 'apt_value',
+    displayName: 'APT value',
+    description:
+      'Speed needed per attack per turn. Lower gives everyone more attacks at the same Speed.',
+    value: 30,
+  };
+
+  return [...coreDials, aptValue];
 }
 
 /**
@@ -117,14 +118,19 @@ const POINT_BUY_HAND_ROWS: readonly (readonly [key: number, non: number, sub: nu
  * **`xp_thresholds`** is the shape only. Its numbers are Concept 06's open question #8 — the
  * single most campaign-defining lever in the ruleset — so it arrives with one row (level 1 costs
  * nothing) and waits for the User, rather than pretending a made-up progression is a default.
+ * (TICKET-RES-06 answers that question with the User's own generator.)
+ *
+ * Both are registered core dials, so their **names and sentences** come from
+ * [`engine/coreDials.ts`](../engine/coreDials.ts) (TICKET-CORE-01) and only their tables are
+ * authored here — a curve's shape is columns, rows, a generator and two lookup rules, none of which
+ * the registry is the place for.
  */
 function createSeedCurves(): Curve[] {
   const pointBuy: Curve = {
     id: crypto.randomUUID(),
-    name: POINT_BUY_CURVE_NAME,
-    displayName: 'Point buy',
-    description:
-      'What a point spent on a stat is worth, by how much the archetype favours that stat.',
+    name: POINT_BUY_CURVE.name,
+    displayName: POINT_BUY_CURVE.displayName,
+    description: POINT_BUY_CURVE.description,
     keyName: 'points',
     columns: [
       { id: crypto.randomUUID(), name: 'non' },
@@ -142,11 +148,9 @@ function createSeedCurves(): Curve[] {
     regenerateCurveTable(pointBuy).curve,
     {
       id: crypto.randomUUID(),
-      name: 'xp_thresholds',
-      displayName: 'XP thresholds',
-      description:
-        'Total experience needed for each level. Read backwards: given the XP, which level. ' +
-        'Placeholder — set your own thresholds before anyone levels.',
+      name: XP_THRESHOLDS_CURVE.name,
+      displayName: XP_THRESHOLDS_CURVE.displayName,
+      description: XP_THRESHOLDS_CURVE.description,
       keyName: 'level',
       columns: [{ id: crypto.randomUUID(), name: 'xp_required' }],
       rows: [{ key: 1, values: [0] }],

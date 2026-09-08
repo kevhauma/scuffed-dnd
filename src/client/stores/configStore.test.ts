@@ -1821,17 +1821,25 @@ describe('ConfigStore', () => {
     });
 
     it('seeds a fresh configuration with the concept-page constants, each described', () => {
+      // `race_count` joined the seeded set at TICKET-CORE-01: it had been read by `races.ts` for a
+      // whole milestone with a fallback and no entry here, which is the drift the core-dial
+      // registry ends. The core dials come first, then the constants a User's own formula reads.
       const constants = useConfigStore.getState().config?.constants ?? [];
+      const names = constants.map((constant) => constant.name).sort();
+      const values = constants.map((constant) => constant.value);
+      const described = constants.every((constant) => constant.description.length > 0);
+      const identified = constants.every((constant) => Boolean(constant.id));
 
-      expect(constants.map((constant) => constant.name).sort()).toEqual([
+      expect(names).toEqual([
         'apt_value',
         'bonus_divider',
         'points_per_level',
         'race_blend_divisor',
+        'race_count',
       ]);
-      expect(constants.map((constant) => constant.value)).toEqual([5, 30, 3, 2]);
-      expect(constants.every((constant) => constant.description.length > 0)).toBe(true);
-      expect(constants.every((constant) => Boolean(constant.id))).toBe(true);
+      expect(values).toEqual([5, 3, 2, 2, 30]);
+      expect(described).toBe(true);
+      expect(identified).toBe(true);
     });
 
     it('adds, updates and deletes through the store, persisting each time', () => {

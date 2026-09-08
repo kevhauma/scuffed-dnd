@@ -1005,16 +1005,6 @@ export const STAT_AFFINITIES: readonly StatAffinity[] = Object.values(STAT_AFFIN
 export const DEFAULT_STAT_AFFINITY: StatAffinity = STAT_AFFINITY.NON;
 
 /**
- * The curve an archetype's affinity selects a column of (Concept 03, Concept 06)
- *
- * Here rather than in either reader because the engine and the store both need it and the engine
- * cannot import the store: `createSeedCurves()` writes the curve and `validateConfiguration()`
- * checks its columns, and the two spelling it separately is how renaming the seed would silently
- * disable the check. TICKET-ARC-02 reads it a third time.
- */
-export const POINT_BUY_CURVE_NAME = 'point_buy';
-
-/**
  * Archetype - what a character is good at growing (Concept 03, TICKET-ARC-01)
  *
  * Replaces the focus stat, which was a flat adder on one stat and nothing the spec recognises;

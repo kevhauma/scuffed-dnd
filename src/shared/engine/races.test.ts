@@ -16,20 +16,15 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { Constant, Race } from '../types/config';
-import {
-  DEFAULT_RACE_COUNT,
-  RACE_COUNT_NAME,
-  raceCount,
-  racesRequired,
-  resolveRaces,
-} from './races';
+import { RACE_COUNT } from './coreDials';
+import { raceCount, racesRequired, resolveRaces } from './races';
 
 /** The ruleset's constants, holding a race count and nothing else */
 function withCount(value: number): Constant[] {
   return [
     {
       id: 'const-race-count',
-      name: RACE_COUNT_NAME,
+      name: RACE_COUNT.name,
       displayName: 'Races per character',
       description: '',
       value,
@@ -54,11 +49,14 @@ describe('raceCount — the ruleset’s dial', () => {
   });
 
   it('reads an absent constant as the sheet’s two', () => {
-    // The reader owns the default, so a ruleset written before this ticket behaves exactly as it
-    // did and round-trips without growing a constant
-    expect(raceCount()).toBe(DEFAULT_RACE_COUNT);
-    expect(raceCount([])).toBe(DEFAULT_RACE_COUNT);
-    expect(DEFAULT_RACE_COUNT).toBe(2);
+    // The reader owns the default, so a ruleset written before TICKET-CORE-01 seeded the dial
+    // behaves exactly as it did and round-trips without growing a constant
+    const absent = raceCount();
+    const empty = raceCount([]);
+
+    expect(absent).toBe(RACE_COUNT.seed);
+    expect(empty).toBe(RACE_COUNT.seed);
+    expect(RACE_COUNT.seed).toBe(2);
   });
 
   it('falls back rather than believing a number that cannot be a count', () => {
@@ -68,9 +66,9 @@ describe('raceCount — the ruleset’s dial', () => {
     const negative = withCount(-1);
     const unreadable = withCount(Number.NaN);
 
-    expect(raceCount(fractional)).toBe(DEFAULT_RACE_COUNT);
-    expect(raceCount(negative)).toBe(DEFAULT_RACE_COUNT);
-    expect(raceCount(unreadable)).toBe(DEFAULT_RACE_COUNT);
+    expect(raceCount(fractional)).toBe(RACE_COUNT.seed);
+    expect(raceCount(negative)).toBe(RACE_COUNT.seed);
+    expect(raceCount(unreadable)).toBe(RACE_COUNT.seed);
   });
 });
 
@@ -178,18 +176,26 @@ describe('the count lives in exactly one place', () => {
     expect(source).toMatch(/from '(#shared|\.\.)(\/engine)?\/races'/);
   });
 
-  it('is written as a literal nowhere but this module', () => {
-    // `race_count` the *string* is the constant's name, and only its reader may spell it: a second
-    // module resolving the constant itself would be the drift this ticket deleted, arriving back
-    const path = join(SOURCE_ROOT, 'shared/engine/races.ts');
-    const reader = readFileSync(path, 'utf8');
+  it('is written as a literal nowhere but the registry', () => {
+    // `race_count` the *string* is the constant's name, and exactly one module may spell it: a
+    // second module resolving the constant itself would be the drift this ticket deleted, arriving
+    // back. TICKET-CORE-01 moved that one module from `races.ts` to the core-dial registry, which
+    // is a stronger version of the same claim — the seeder now reads the name from there too, so
+    // the seeded dial and the read dial cannot be different dials.
+    const registryPath = join(SOURCE_ROOT, 'shared/engine/coreDials.ts');
+    const registry = readFileSync(registryPath, 'utf8');
 
-    expect(reader).toContain(`'${RACE_COUNT_NAME}'`);
+    expect(registry).toContain(`'${RACE_COUNT.name}'`);
+
+    const readerPath = join(SOURCE_ROOT, 'shared/engine/races.ts');
+    const reader = readFileSync(readerPath, 'utf8');
+
+    expect(reader).not.toContain(`'${RACE_COUNT.name}'`);
 
     for (const relative of FORMER_CALL_SITES) {
       const callSite = join(SOURCE_ROOT, relative);
       const source = readFileSync(callSite, 'utf8');
-      expect(source).not.toContain(`'${RACE_COUNT_NAME}'`);
+      expect(source).not.toContain(`'${RACE_COUNT.name}'`);
     }
   });
 });

@@ -67,11 +67,8 @@
 
 import type { Character } from '../types/character';
 import type { Constant, Skill } from '../types/config';
+import { FOCUS_CHOSEN, FOCUS_OTHER } from './coreDials';
 import { optionalConstant } from './formula/constants';
-
-/** The constants a ruleset states its two focus factors in, as a formula would spell them */
-export const FOCUS_CHOSEN_NAME = 'focus_chosen';
-export const FOCUS_OTHER_NAME = 'focus_other';
 
 /**
  * How many focus slots a character fills — the sheet's Setup form, `Setup` A14:B17
@@ -91,18 +88,6 @@ export const FOCUS_SLOT_COUNT = 3;
  * of the count.
  */
 const NEUTRAL_SLOT_SHARE = 1 / FOCUS_SLOT_COUNT;
-
-/**
- * Whether a number can be a focus factor — every finite one can
- *
- * There is no unusable focus factor the way there is an unusable divisor: `0` turns a slot off, a
- * negative one makes a focus a penalty, and a ruleset is entitled to both. The predicate exists
- * because {@link optionalConstant} asks each caller to state its rule, and *no further rule* is a
- * statement worth making explicitly — the alternative reads as an omission.
- */
-function isFocusFactor(value: number): boolean {
-  return Number.isFinite(value);
-}
 
 /**
  * What a ruleset says about focus — the two factors, and whether it said anything at all
@@ -127,12 +112,17 @@ export interface FocusDials {
  * the same reason: the caller that needs them most is the calculator, which is handed a ruleset's
  * pieces rather than its whole.
  *
+ * Both names and both usability rules come from {@link FOCUS_CHOSEN} / {@link FOCUS_OTHER}
+ * (TICKET-CORE-01), which is also where their **exemption from seeding** is recorded: they are
+ * registered core dials read through `optionalConstant`, so a fresh configuration states neither
+ * and `stated` below stays answerable ([v4.2 D4](../../../docs/v4.2_core_dials/overview.md#d4--the-focus-dials-are-exempt-from-seeding-because-unset-is-a-real-answer)).
+ *
  * @param constants The ruleset's constants; absent is the same as none
  * @returns Both factors, defaulted to the neutral share, and whether either was stated
  */
 export function focusDials(constants: Constant[] = []): FocusDials {
-  const chosen = optionalConstant(constants, FOCUS_CHOSEN_NAME, isFocusFactor);
-  const other = optionalConstant(constants, FOCUS_OTHER_NAME, isFocusFactor);
+  const chosen = optionalConstant(constants, FOCUS_CHOSEN.name, FOCUS_CHOSEN.accepts);
+  const other = optionalConstant(constants, FOCUS_OTHER.name, FOCUS_OTHER.accepts);
 
   return {
     chosen: chosen ?? NEUTRAL_SLOT_SHARE,

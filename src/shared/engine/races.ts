@@ -7,7 +7,8 @@
  * have is a default, not a rule
  * ([overview](../../../docs/v4.0_sheet_parity/overview.md#rulings-user-2026-08-29--ticket-review)).
  * So the count moves into the ruleset, where `points_per_level`, `bonus_divider` and
- * `race_blend_divisor` already live: `const.race_count`, absent meaning {@link DEFAULT_RACE_COUNT}.
+ * `race_blend_divisor` already live: `const.race_count`, absent meaning the seed
+ * [`coreDials.ts`](./coreDials.ts) states for it.
  *
  * **A `Constant` rather than a new `Configuration` field**, which the ticket left open. Constants are
  * the established home for a per-ruleset number the engine reads by name (TICKET-CST-01), the User
@@ -16,45 +17,17 @@
  * backfilled: the reader owns the default, the way `dreamLevelOf` owns *absent means 1*, so a ruleset
  * written before this ticket round-trips without growing a constant and behaves exactly as it did.
  *
+ * **TICKET-CORE-01 seeds it.** A *fresh* ruleset now states `race_count` outright, because a dial a
+ * User can only discover by reading engine source is a dial nobody tunes. The reader's fallback
+ * stays — a document written before this milestone still arrives without one, forever — so the
+ * paragraph above is still true of every existing ruleset.
+ *
  * **Validates: v4 systems/04 gap 2**
  */
 
 import type { Constant, Race } from '../types/config';
+import { RACE_COUNT } from './coreDials';
 import { namedConstant } from './formula/constants';
-
-/** The constant a ruleset states its race count in, as a formula would spell it after `const.` */
-export const RACE_COUNT_NAME = 'race_count';
-
-/**
- * How many races a character has when the ruleset does not say
- *
- * **The sheet's two**, which is the whole of why it is two: `Setup` A7:B9 has a Mothers row and a
- * Fathers row, and the blend chain reads exactly those.
- *
- * Exported for its test and for nothing else, which is the honest reason: a default that only
- * exists as a literal in {@link raceCount}'s argument list is a default no test can name, and
- * *absent means two* is the load-bearing half of this ticket's backwards compatibility. The
- * surfaces that show the number to a User do **not** import it — the wizard renders how many slots
- * it drew and the refusal renders what `racesRequired` answered, because both are talking about
- * *this ruleset's* count rather than about the seed.
- */
-export const DEFAULT_RACE_COUNT = 2;
-
-/**
- * Whether a number can be a count of races
- *
- * Integer and not negative. A fractional or negative count has no reading at all — half a parent is
- * not a thing the blend can divide by — so such a constant is unusable rather than clamped, and the
- * seeded default takes over the way an unusable divisor's does.
- *
- * **Zero is usable and means what it says**: a ruleset whose characters have no lineage at all. It
- * is the one value that makes the wizard's race step render nothing while the ruleset still defines
- * races, so it reads as *deliberately raceless* rather than as a mistake — which is why it is not
- * folded in with the unusable values above.
- */
-function isCountOfRaces(value: number): boolean {
-  return Number.isInteger(value) && value >= 0;
-}
 
 /**
  * How many races this ruleset gives a character
@@ -62,11 +35,16 @@ function isCountOfRaces(value: number): boolean {
  * The dial itself, read from the constants alone so the blend — which is handed a ruleset's
  * constants and never its whole `Configuration` — can read the same number the creation rules do.
  *
+ * The name, the seed and *what counts as a count* all come from {@link RACE_COUNT}
+ * (TICKET-CORE-01), which is also where the sheet's two is argued. `DEFAULT_RACE_COUNT` used to
+ * live here and is gone: a fresh ruleset now **states** the number, so a default nobody can see is
+ * a state a document only reaches by having been written before this milestone.
+ *
  * @param constants The ruleset's constants; absent is the same as none
- * @returns The ruleset's count, or {@link DEFAULT_RACE_COUNT} when it states none it can use
+ * @returns The ruleset's count, or {@link RACE_COUNT}'s seed when it states none it can use
  */
 export function raceCount(constants: Constant[] = []): number {
-  return namedConstant(constants, RACE_COUNT_NAME, DEFAULT_RACE_COUNT, isCountOfRaces);
+  return namedConstant(constants, RACE_COUNT.name, RACE_COUNT.seed, RACE_COUNT.accepts);
 }
 
 /**

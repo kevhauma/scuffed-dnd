@@ -305,17 +305,25 @@ on every one of them, so internalise them before writing code:
    pays for **stat points and skill points together**, so a spend on either side is refused with the
    overspend named rather than clamped.
 3. **All user-authored math goes through the formula engine.** See above.
-4. **Base components carry intrinsic styling only; feature components own layout.** See above.
-5. **Medieval theme tokens only.** No stock Tailwind palette, no hex literals. A new shade gets a
+4. **A number the *engine* reads out of the ruleset by name is a registered core dial**
+   (TICKET-CORE-01). Eight of them — `bonus_divider`, `points_per_level`, `race_blend_divisor`,
+   `race_count`, `focus_chosen`, `focus_other`, and the `point_buy` and `xp_thresholds` curves — are
+   declared in [`src/shared/engine/coreDials.ts`](src/shared/engine/coreDials.ts) with their seed
+   and their usability rule, and **no dial's name is spelled twice in `src/`**. A fresh ruleset
+   states each seeded one, derived from that list; a test walks the engine and fails on a call site
+   naming a dial nobody registered. A constant only a **User formula** reads (`apt_value`) is not
+   one of them.
+5. **Base components carry intrinsic styling only; feature components own layout.** See above.
+6. **Medieval theme tokens only.** No stock Tailwind palette, no hex literals. A new shade gets a
    named token in `styles.css`'s `@theme` block first.
-6. **`src/client/routeTree.gen.ts` is generated** — never hand-edit.
-7. **Skill codes are 3 letters and unique across all skill kinds.**
-8. **Imports are relative within a root and aliased across one** — `#shared/…`, `#client/…`,
+7. **`src/client/routeTree.gen.ts` is generated** — never hand-edit.
+8. **Skill codes are 3 letters and unique across all skill kinds.**
+9. **Imports are relative within a root and aliased across one** — `#shared/…`, `#client/…`,
    `#server/…`, never `../../shared/…`; new barrels use `export *`.
-9. **No new runtime dependencies without asking.** v3.0 adds exactly four, listed in
-   [D11](docs/v3.0_backend/overview.md#d11--new-dependencies-in-full); anything beyond that list is
-   a new decision there.
-10. **Never fix a failure by weakening the check** — no skipping tests, no suppressing lint to
+10. **No new runtime dependencies without asking.** v3.0 adds exactly four, listed in
+    [D11](docs/v3.0_backend/overview.md#d11--new-dependencies-in-full); anything beyond that list is
+    a new decision there.
+11. **Never fix a failure by weakening the check** — no skipping tests, no suppressing lint to
     get green.
 
 ---

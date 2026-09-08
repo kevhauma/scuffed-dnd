@@ -164,6 +164,24 @@ acceptance criteria.
   sheet holding it.
 - **All user-authored math goes through the formula engine** (`parseFormula` → `validateFormula` →
   `evaluateFormula`). No `eval`, no `new Function`, no hand-rolled arithmetic parsing.
+- **The numbers the engine reads *by name* are a registered set** (TICKET-CORE-01). A constant a
+  calculator reaches through `namedConstant` / `optionalConstant`, or a curve it finds with
+  `curve.name === …`, is a **core dial** and is declared in
+  [`src/shared/engine/coreDials.ts`](src/shared/engine/coreDials.ts) — name, seed, usability
+  predicate, and a docblock naming its reader. **No dial's name is spelled twice in `src/`**: the
+  readers take theirs from the registry, and `createSeedConstants()` / `createSeedCurves()` derive
+  the seeded set from it rather than restating it, so a dial cannot be read-but-unseeded the way
+  `race_count` was for a whole milestone. `coreDials.test.ts` walks `src/shared/engine/` and **fails**
+  on a call site naming an unregistered dial, the way `routeGuards.test.ts` walks the routes. Two
+  things this rule does *not* say. A constant only a **User formula** reads is not a core dial —
+  `apt_value` is seeded and deliberately unregistered, which is
+  [v4.2 D1](docs/v4.2_core_dials/overview.md#d1--a-core-dial-is-one-a-calculator-reads-not-one-a-formula-reads-user)'s
+  case that proves the rule. And a dial read through `optionalConstant` is **exempt from seeding**
+  ([D4](docs/v4.2_core_dials/overview.md#d4--the-focus-dials-are-exempt-from-seeding-because-unset-is-a-real-answer)):
+  `focus_chosen` and `focus_other` stay unstated, because their reader can tell *unset* from *set*
+  and forcing a value would switch focus skills on for every existing ruleset. Seeding is squared
+  with Requirement 20.7 by that requirement's **2026-09-07 amendment** — 20.1–20.6 enumerate
+  *content*, and constants and curves are not among them.
 - **Base components (`components/ui/`) carry intrinsic styling only** — no margin, flex/grid,
   `position`, z-index, or parent-imposed sizing **on their outermost element**; laying out a
   component's *own* sub-elements is fine. A **popover primitive anchors on an inner wrapper, never

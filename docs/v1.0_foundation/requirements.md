@@ -340,7 +340,23 @@ The original criteria, for the record:
 4. THE Application SHALL NOT include any predefined Items
 5. THE Application SHALL NOT include any predefined Races
 6. THE Application SHALL NOT include any predefined Currency_Tiers
-7. WHEN a new Configuration is created, THE Application SHALL start with empty systems requiring User input
+7. WHEN a new Configuration is created, THE Application SHALL start with **the content systems
+   enumerated in 20.1–20.6** empty, requiring User input; THE Application MAY seed the **dials the
+   engine itself reads** — the constants and curves consumed by a calculator rather than by a User
+   formula — at documented default values
+
+> **20.7 amended 2026-09-07 by [TICKET-CORE-01](../v4.2_core_dials/tickets/TICKET-CORE-01-the-engines-dials-are-a-named-set.md)
+> ([v4.2 D5](../v4.2_core_dials/overview.md#d5--requirement-207-is-amended-and-a-new-requirement-23-is-minted)).**
+> It previously read *"WHEN a new Configuration is created, THE Application SHALL start with empty
+> systems requiring User input"*, unconditionally — and the app had already failed that sentence
+> since TICKET-CST-01 and TICKET-CRV-03, which seeded six constants and curves with no amendment
+> note written. The distinction the requirement did not draw is the one 20.1–20.6 make for it:
+> those six enumerate **content** — Main_Skills, Stats, Materials, Items, Races, Currency_Tiers —
+> and constants and curves are not among them. No content is seeded, and none ever will be. What is
+> seeded is the handful of numbers TypeScript reads *by name*
+> ([`src/shared/engine/coreDials.ts`](../../src/shared/engine/coreDials.ts)), where an unset dial is
+> not User freedom but a calculator falling back to a number nobody chose, invisibly. The two focus
+> dials stay unseeded, because their reader can tell *unset* from *set* and unset is a real answer.
 
 ### Requirement 21: Component Library Architecture
 

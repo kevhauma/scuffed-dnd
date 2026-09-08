@@ -1,0 +1,331 @@
+/**
+ * Core dials — the constants and curves the engine itself reads by name (TICKET-CORE-01)
+ *
+ * Eight numbers and tables are reached **from TypeScript**, by name, rather than by a User writing
+ * `const.x` or `curve.x(n)` in a formula. Before this module each of them named itself privately
+ * beside its own reader — `BONUS_DIVIDER_NAME` in `calculators/skillCalculator.ts`,
+ * `RACE_COUNT_NAME` in `races.ts`, `XP_CURVE_NAME` in `characterSummary.ts` — so the *set* existed
+ * only as a fact about the code, and `race_count` could be added by TICKET-RACE-04 with a fallback
+ * and no seed without anything noticing. This is that set, written down once.
+ *
+ * ## What makes a dial core, and what does not
+ *
+ * [v4.2 D1](../../../docs/v4.2_core_dials/overview.md#d1--a-core-dial-is-one-a-calculator-reads-not-one-a-formula-reads-user)'s
+ * rule is a **provenance** rule, which is why it is checkable rather than a matter of taste: a dial
+ * is core when a calculator reaches it through `namedConstant` / `optionalConstant` (see
+ * [formula/constants.ts](./formula/constants.ts)) or a `curve.name ===` lookup. It is *not* core
+ * when the only thing that reaches it is a User's formula
+ * — `apt_value` is the case that proves it. That constant is seeded, looks exactly like the others,
+ * and no calculator reads it: it enters the engine only through the User's own stat formula
+ * `max(1, round(stats.speed / const.apt_value))`. Deleting it costs the User a formula they wrote;
+ * deleting `bonus_divider` makes a calculator fall back to a number nobody chose. So `apt_value`
+ * stays an ordinary constant and this registry does not claim it.
+ *
+ * `coreDials.test.ts` walks every `namedConstant(` / `optionalConstant(` call site and every
+ * curve-name lookup under `src/shared/engine/` and fails on one naming a dial that is not
+ * registered here. Without that walk this module would be documentation, and the ninth dial would
+ * arrive the way `race_count` did.
+ *
+ * ## How a dial is read decides whether it is seeded
+ *
+ * {@link DIAL_READER} is the discriminant, and the seeding rule falls out of it rather than being a
+ * second field that can disagree:
+ *
+ * - `namedConstant` — the reader has a fallback, so an unstated dial is a calculator quietly using
+ *   a number nobody chose. A fresh configuration therefore **states it**, at
+ *   {@link SeededConstantDial.seed}.
+ * - `optionalConstant` — *unset* is a real answer the reader can tell from *set*, so a fresh
+ *   configuration **leaves it alone**
+ *   ([D4](../../../docs/v4.2_core_dials/overview.md#d4--the-focus-dials-are-exempt-from-seeding-because-unset-is-a-real-answer)).
+ *   Seeding the two focus dials would switch focus skills on for every ruleset that has never
+ *   mentioned them — a change to what characters compute, dressed as a UI change.
+ * - `curveLookup` — a table, seeded as a shape by `freshConfiguration.ts`, which owns the rows.
+ *
+ * ## What this module exports, and what it deliberately does not
+ *
+ * {@link CoreDial} and {@link SeededConstantDial} are exported; the other two shapes are not.
+ * `SeededConstantDial` has to be — it is {@link SEEDED_CONSTANT_DIALS}' element type, so a caller
+ * annotating against that list names it. `UnseededConstantDial` and `CurveDial` are annotations used
+ * only in here and are reached from outside through the `CoreDial` union, so exporting them would be
+ * a claim that something imports them.
+ *
+ * ## Why it lives in `shared/`
+ *
+ * The server re-derives what it needs through the same Kernel
+ * ([v3 D5](../../../docs/v3.0_backend/overview.md#d5--the-engine-is-the-shared-kernel-and-the-server-is-authoritative)),
+ * so a dial the server cannot see is a dial the two sides disagree about. It is also what makes v3
+ * Req 33.3 hold by construction: both homes create a ruleset through `createFreshConfiguration()`,
+ * which seeds from this list.
+ *
+ * **Validates: Requirement 20.7 (as amended by TICKET-CORE-01); v3 Req 33.3; Concept 05, Concept 06**
+ */
+
+/**
+ * How TypeScript reaches a dial — the discriminant, and D1's entry criterion in runtime form
+ *
+ * The values are the spellings a reader actually uses, so the answer to *how is this one read?* and
+ * the answer to *what does the source say?* are the same string.
+ */
+export const DIAL_READER = {
+  /** `namedConstant(constants, dial.name, dial.seed, dial.accepts)` — a seeded fallback behind it */
+  NAMED_CONSTANT: 'namedConstant',
+  /** `optionalConstant(constants, dial.name, dial.accepts)` — unset is an answer, so it is unseeded */
+  OPTIONAL_CONSTANT: 'optionalConstant',
+  /** `(config.curves ?? []).find((curve) => curve.name === dial.name)` — a table found by name */
+  CURVE_LOOKUP: 'curveLookup',
+} as const;
+
+/** What every dial states about itself, whatever kind it is */
+interface DialIdentity {
+  /** The name a formula would spell after `const.` or `curve.`, and the document's key */
+  name: string;
+  /** What a configuration panel calls it */
+  displayName: string;
+  /** What it does, in the sentence a field label can carry */
+  description: string;
+}
+
+/**
+ * A constant with a seeded fallback — the four a fresh ruleset states outright
+ *
+ * `seed` is one number doing two jobs on purpose: it is what `createSeedConstants()` writes into a
+ * fresh document *and* what the reader falls back to when a ruleset states nothing usable. Two
+ * fields would be two numbers that can drift, and the drift would be silent — a ruleset seeded with
+ * one value and computed with another.
+ */
+export interface SeededConstantDial extends DialIdentity {
+  read: typeof DIAL_READER.NAMED_CONSTANT;
+  seed: number;
+  /** The unit a panel appends, when the number has one */
+  unit?: string;
+  /** What counts as usable, beyond being a finite number */
+  accepts: (value: number) => boolean;
+}
+
+/**
+ * A constant a fresh ruleset deliberately leaves unstated (D4)
+ *
+ * No `seed`, and the absence is the point rather than an omission: its reader distinguishes *unset*
+ * from *set to whatever the neutral value happens to be*, and only the reader knows what neutral
+ * means for it. Giving this shape a `seed` field would invite somebody to fill it in.
+ */
+interface UnseededConstantDial extends DialIdentity {
+  read: typeof DIAL_READER.OPTIONAL_CONSTANT;
+  /** What counts as usable, beyond being a finite number */
+  accepts: (value: number) => boolean;
+}
+
+/**
+ * A curve the engine finds by name
+ *
+ * It carries no table: a curve's seed is columns, rows, a generator, an interpolation and an
+ * out-of-range rule, and `freshConfiguration.ts` is where that shape is authored. What is registered
+ * here is the **name**, which is the part a reader spells and the part that must not be spelled
+ * twice.
+ */
+interface CurveDial extends DialIdentity {
+  read: typeof DIAL_READER.CURVE_LOOKUP;
+}
+
+export type CoreDial = SeededConstantDial | UnseededConstantDial | CurveDial;
+
+/** A divisor: zero or negative would make every value it produces `Infinity` or `NaN` */
+function isPositive(value: number): boolean {
+  return value > 0;
+}
+
+/**
+ * A per-level grant: zero is a legitimate ruleset
+ *
+ * "Levels grant no points" is a ruleset somebody may want, so only a negative or non-finite value
+ * falls back to the seed.
+ */
+function isGrantPerLevel(value: number): boolean {
+  return value >= 0;
+}
+
+/**
+ * A count of races: whole, and not negative
+ *
+ * A fractional or negative count has no reading at all — half a parent is not a thing the blend can
+ * divide by — so such a constant is unusable rather than clamped.
+ *
+ * **Zero is usable and means what it says**: a ruleset whose characters have no lineage. It is the
+ * one value that makes the wizard's race step render nothing while the ruleset still defines races,
+ * so it reads as *deliberately raceless* rather than as a mistake.
+ */
+function isCountOfRaces(value: number): boolean {
+  return Number.isInteger(value) && value >= 0;
+}
+
+/**
+ * A focus factor: every finite number is one
+ *
+ * There is no unusable focus factor the way there is an unusable divisor — `0` turns a slot off, a
+ * negative one makes a focus a penalty, and a ruleset is entitled to both. The predicate exists
+ * because `optionalConstant` asks each caller to state its rule, and *no further rule* is a
+ * statement worth making explicitly; the alternative reads as an omission.
+ */
+function isFocusFactor(value: number): boolean {
+  return Number.isFinite(value);
+}
+
+/**
+ * How many skill levels are worth one point of bonus
+ *
+ * Read by `calculators/skillCalculator.ts`'s `bonusDivider`.
+ */
+export const BONUS_DIVIDER: SeededConstantDial = {
+  read: DIAL_READER.NAMED_CONSTANT,
+  name: 'bonus_divider',
+  displayName: 'Bonus divider',
+  description:
+    'How many skill levels are worth one point of bonus. Lower makes skills matter more.',
+  seed: 5,
+  accepts: isPositive,
+};
+
+/**
+ * What one level adds to the shared stat-and-skill point budget
+ *
+ * Read by `skillAllocation.ts`'s `pointsPerLevel`. TICKET-RES-05 made the budget it funds a single
+ * pool both kinds of investment spend from, so this dial belongs to progression rather than to
+ * either panel — which is why v4.2 D2 puts its field on a new one.
+ */
+export const POINTS_PER_LEVEL: SeededConstantDial = {
+  read: DIAL_READER.NAMED_CONSTANT,
+  name: 'points_per_level',
+  displayName: 'Points per level',
+  description: 'Skill points a character receives for each level gained.',
+  seed: 3,
+  unit: 'points',
+  accepts: isGrantPerLevel,
+};
+
+/**
+ * What a blended racial base is divided by
+ *
+ * Read by `calculators/statCalculator.ts`'s `raceBlendDivisor` — which is the one reader that does
+ * **not** fall back to the seed below. TICKET-RACE-04 tied the unstated divisor to the ruleset's
+ * `race_count`, so a three-race ruleset averages by three; the seed is what a fresh document
+ * *states*, and stating it is what keeps the two numbers from being a coincidence.
+ */
+export const RACE_BLEND_DIVISOR: SeededConstantDial = {
+  read: DIAL_READER.NAMED_CONSTANT,
+  name: 'race_blend_divisor',
+  displayName: 'Race blend divisor',
+  description: 'What a blended base is divided by when a character has more than one race.',
+  seed: 2,
+  accepts: isPositive,
+};
+
+/**
+ * How many races a character is built from
+ *
+ * Read by `races.ts`'s `raceCount`. The seed is **the sheet's two** — `Setup` A7:B9 has a Mothers
+ * row and a Fathers row, and the blend chain reads exactly those — and it is a default rather than
+ * a rule (the User's ruling of 2026-08-29). Seeded here for the first time by TICKET-CORE-01; it
+ * previously existed only as a fallback in engine source, which is the drift this module ends.
+ */
+export const RACE_COUNT: SeededConstantDial = {
+  read: DIAL_READER.NAMED_CONSTANT,
+  name: 'race_count',
+  displayName: 'Race count',
+  description:
+    'How many races a character is built from. Zero means this ruleset gives them no lineage at all.',
+  seed: 2,
+  accepts: isCountOfRaces,
+};
+
+/**
+ * What a focus slot naming *this* skill contributes
+ *
+ * Read by `focusSkills.ts`'s `focusDials`, through `optionalConstant`, and therefore unseeded (D4).
+ * A ruleset stating neither focus dial computes every skill exactly as it did before focus existed
+ * and is not asked to pick any.
+ */
+export const FOCUS_CHOSEN: UnseededConstantDial = {
+  read: DIAL_READER.OPTIONAL_CONSTANT,
+  name: 'focus_chosen',
+  displayName: 'Focus weight (chosen)',
+  description:
+    'What a focus slot naming this skill contributes. Leave empty and focus does nothing at all.',
+  accepts: isFocusFactor,
+};
+
+/**
+ * What a focus slot naming *some other* skill contributes
+ *
+ * Read by `focusSkills.ts`'s `focusDials`, through `optionalConstant`, and therefore unseeded (D4).
+ * See {@link FOCUS_CHOSEN} — the two are stated together or not at all.
+ */
+export const FOCUS_OTHER: UnseededConstantDial = {
+  read: DIAL_READER.OPTIONAL_CONSTANT,
+  name: 'focus_other',
+  displayName: 'Focus weight (other)',
+  description:
+    'What a focus slot naming some other skill contributes. Leave empty and focus does nothing at all.',
+  accepts: isFocusFactor,
+};
+
+/**
+ * What a point spent on a stat is worth, by how much the archetype favours it
+ *
+ * Read by `calculators/pointBuy.ts`'s `pointBuyCurve` and checked by `validator.ts`'s
+ * `pointBuyCurveIssues`. Its name moved here from `types/config.ts`, which had held it since
+ * TICKET-ARC-02 for exactly this module's reason: two readers spelling it separately is how
+ * renaming the seed would silently disable the check.
+ */
+export const POINT_BUY_CURVE: CurveDial = {
+  read: DIAL_READER.CURVE_LOOKUP,
+  name: 'point_buy',
+  displayName: 'Point buy',
+  description:
+    'What a point spent on a stat is worth, by how much the archetype favours that stat.',
+};
+
+/**
+ * Total experience needed for each level
+ *
+ * Read by `characterSummary.ts`'s `experienceCurve`, in both directions: backwards for the level a
+ * character's XP has reached, forwards for what a DM's "set level to N" costs. It ships as a shape
+ * with one row; TICKET-RES-06 gives it the User's real progression.
+ */
+export const XP_THRESHOLDS_CURVE: CurveDial = {
+  read: DIAL_READER.CURVE_LOOKUP,
+  name: 'xp_thresholds',
+  displayName: 'XP thresholds',
+  description:
+    'Total experience needed for each level. Read backwards: given the XP, which level. ' +
+    'Placeholder — set your own thresholds before anyone levels.',
+};
+
+/**
+ * Every dial the engine reads by name — the answer to *is this one core?*
+ *
+ * Ordered as a reader meets them: the seeded constants, the two exempt ones, then the curves.
+ */
+export const CORE_DIALS: readonly CoreDial[] = [
+  BONUS_DIVIDER,
+  POINTS_PER_LEVEL,
+  RACE_BLEND_DIVISOR,
+  RACE_COUNT,
+  FOCUS_CHOSEN,
+  FOCUS_OTHER,
+  POINT_BUY_CURVE,
+  XP_THRESHOLDS_CURVE,
+];
+
+/** Whether a dial is one a fresh configuration states outright */
+function isSeededConstantDial(dial: CoreDial): dial is SeededConstantDial {
+  return dial.read === DIAL_READER.NAMED_CONSTANT;
+}
+
+/**
+ * The dials `createSeedConstants()` writes into a fresh document
+ *
+ * Derived rather than listed, so a ninth `namedConstant` dial registered above is seeded by the act
+ * of registering it — which is the whole of what TICKET-CORE-01 makes impossible to forget.
+ */
+export const SEEDED_CONSTANT_DIALS: readonly SeededConstantDial[] =
+  CORE_DIALS.filter(isSeededConstantDial);

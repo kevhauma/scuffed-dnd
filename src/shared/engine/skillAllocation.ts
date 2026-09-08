@@ -63,6 +63,7 @@ import type { Configuration, StatAffinity } from '../types/config';
 import type { FormulaResult } from '../types/formula';
 import { affinityFor, archetypeOf, pointBuyCurve, statGain } from './calculators/pointBuy';
 import { calculateCharacterLevel } from './characterSummary';
+import { POINTS_PER_LEVEL } from './coreDials';
 import { dreamLevelOf } from './dreamLevel';
 import { namedConstant } from './formula/constants';
 import { isFormulaError } from './formula/errors';
@@ -124,25 +125,22 @@ export interface SkillAllocationViolation {
   reason: SkillAllocationViolationReason;
 }
 
-/** The constant a level is multiplied by to reach a budget, and its Concept 05 seed */
-const POINTS_PER_LEVEL_NAME = 'points_per_level';
-const DEFAULT_POINTS_PER_LEVEL = 3;
-
 /**
- * The ruleset's points-per-level, or Concept 05's seeded 3
+ * The ruleset's points-per-level, or the seed the registry states for it
  *
  * Read **by name** through `namedConstant`, like `const.bonus_divider` and
  * `const.race_blend_divisor` and with the same consequence: this is system arithmetic rather than
  * a User formula, so there is nothing for `references.ts` to re-spell and renaming the constant
  * falls back to the seed rather than following. Zero is a legitimate ruleset ("levels grant no
- * points"), so only a negative or non-finite value falls back.
+ * points"), so only a negative or non-finite value falls back — which is {@link POINTS_PER_LEVEL}'s
+ * predicate rather than a rule written here (TICKET-CORE-01).
  */
 function pointsPerLevel(config: Configuration): number {
   return namedConstant(
     config.constants,
-    POINTS_PER_LEVEL_NAME,
-    DEFAULT_POINTS_PER_LEVEL,
-    (value) => value >= 0
+    POINTS_PER_LEVEL.name,
+    POINTS_PER_LEVEL.seed,
+    POINTS_PER_LEVEL.accepts
   );
 }
 

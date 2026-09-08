@@ -115,6 +115,16 @@ fixtures and tests. Three things follow, and they are the reason for the rule:
   [importExport.ts](../../../src/shared/services/importExport.ts) is that pattern already.
 - Grepping the constant finds every use; grepping a bare literal finds every *coincidence*.
 
+**A number the engine reads out of the ruleset by name is registered, never named privately**
+(TICKET-CORE-01). If a calculator reaches a constant through `namedConstant` / `optionalConstant`, or
+finds a curve with `curve.name === …`, its name, its seed and its usability predicate belong in
+[`engine/coreDials.ts`](../../../src/shared/engine/coreDials.ts) — and the seeder derives from that
+list rather than restating it, so a dial cannot be read-but-unseeded. A private
+`const BONUS_DIVIDER_NAME = 'bonus_divider'` beside its reader is the shape this replaces, and it is
+how `race_count` shipped for a milestone with a fallback nobody could see or tune.
+`coreDials.test.ts` walks the engine and fails on an unregistered one, so this is a check rather than
+a habit. A constant only a **User formula** names is not a core dial and does not go there.
+
 **Constrain a literal array with `satisfies`, never with an annotation** (TICKET-NAV-03).
 `const NAV: readonly NavItem[] = [{ to: '/config/skills', … }]` checks the shape and **throws the
 literals away** — `to` widens to `string`. That is not merely a lost autocomplete: TanStack's

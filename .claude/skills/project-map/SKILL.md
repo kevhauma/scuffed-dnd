@@ -179,6 +179,24 @@ list — it changes more often than this table.
 
 Pure functions, no React, no storage. Every user-authored number in the app resolves here.
 
+- `coreDials.ts` (TICKET-CORE-01) — **the eight constants and curves the engine reads by name**, and
+  the answer to *is this dial core?* Each entry carries its `name`, its seed, its usability predicate
+  and a docblock naming its reader: `BONUS_DIVIDER`, `POINTS_PER_LEVEL`, `RACE_BLEND_DIVISOR`,
+  `RACE_COUNT`, `FOCUS_CHOSEN`, `FOCUS_OTHER`, `POINT_BUY_CURVE`, `XP_THRESHOLDS_CURVE`, plus
+  `CORE_DIALS` and `SEEDED_CONSTANT_DIALS`. **No dial's name is *resolved* anywhere else in `src/`** —
+  two modules still quote one as prose rather than reading it: `services/importExport.ts` names
+  `points_per_level` in a retired-field message shown to a person, and
+  `components/sessions/roster/roster.fixtures.ts` spells `points_per_level` and `xp_thresholds` as
+  test-fixture literals —
+  the readers below take theirs from here, `POINT_BUY_CURVE_NAME` moved out of `types/config.ts`, and
+  `createSeedConstants()` derives the seeded set rather than restating it. `DIAL_READER` is the
+  discriminant and the seeding rule follows from it: a dial read through `namedConstant` is seeded,
+  one read through `optionalConstant` is **not** (v4.2 D4 — the two focus dials, where *unset* is a
+  real answer their reader can tell from *set*). `apt_value` is **not** registered and is still
+  seeded: no calculator reads it, only the User's own APT formula (v4.2 D1). `coreDials.test.ts`
+  walks this whole directory for `namedConstant(` / `optionalConstant(` call sites and curve-name
+  lookups and **fails on one naming an unregistered dial** — the `routeGuards.test.ts` idiom, because
+  the obligation is a call site rather than an import.
 - `formula/parser.ts` — tokenizer + an internal `FormulaParser` class behind
   `parseFormula(src): FormulaAST`, the module's whole surface (CR-39 un-exported the class).
   Supports `+ - * / ^` (`^` binds tighter than `*` and looser than unary minus, so `-2 ^ 2` is 4
@@ -289,12 +307,15 @@ Pure functions, no React, no storage. Every user-authored number in the app reso
   `const.race_count` blocks and divides by `const.race_blend_divisor`, which **defaults to that
   count** (TICKET-RACE-04) — the number itself lives in `engine/races.ts`, not here.
 - `races.ts` — **how many races a character has, and which** (TICKET-RACE-04). `raceCount(constants)`
-  reads `const.race_count` (absent means the sheet's 2); `racesRequired(config)` is the creation
+  reads `const.race_count` (absent means the sheet's 2, which a fresh ruleset now **states** —
+  TICKET-CORE-01 seeded it, and the name and seed come from `coreDials.ts`);
+  `racesRequired(config)` is the creation
   rule's number, which is that count except that a ruleset offering no races requires none;
   `resolveRaces(config, raceIds)` turns picks into blocks in **pick order, duplicates kept, capped at
   the count**, so a pure-blood picked twice is two blocks and a character stored at a higher count is
-  named and blended over one list. The one place the count is written — `MAX_RACE_COUNT` is
-  gone, and `races.test.ts` fails if a former call site spells the number again.
+  named and blended over one list. `MAX_RACE_COUNT` is gone, and `races.test.ts` fails if a former
+  call site spells the number again — or if `'race_count'` the **string** appears anywhere but
+  `coreDials.ts`, which is where TICKET-CORE-01 moved the one spelling of it.
 - `calculators/skillCalculator.ts` — `calculateSkills(config, statValues, character, gearBonuses)` → `{ levels, bonuses, contributions }`, all keyed by skill id (TICKET-SKL-02; `contributions` added by TICKET-SKL-03 — one `SkillStatContribution` per weight row with `weight × statValue` **already multiplied**, so the sheet labels terms it never recomputes; empty for a level that failed). `level = ceil(Σ(weight × stat)) + invested`, `bonus = ceil(level / const.bonus_divider) + Σ gear` — **both halves round up** since TICKET-SKL-04, through `roundAwayFromZero` — the formula library's Excel `ROUNDUP`, which settles binary noise to 15 significant digits before rounding so a duo skill's `3.0000000000000004` cannot buy a whole level (the settle lives in that shared function, so a User formula spelling the same arithmetic agrees). Invested points are added **after** the level's round-up, so a bought point stays whole; the rounding is an engine rule rather than a ruleset dial (the ticket records why), while the divider is still read **by name** and falls back to Concept 05's seeded 5. TICKET-SKL-05's focus multiplier multiplies the weighted sum *inside* the round-up. A weight naming a stat that no longer exists contributes nothing; a stat whose own formula failed yields an `upstream` error naming it, with the original as `cause`. The invested term is 1:1 and **provisional** — TICKET-ARC-02 routes it through the point-buy curve. **`gearBonuses` is a required fourth parameter** (TICKET-ITEM-01, on `statGain`'s precedent): the equipped templates' per-skill vector, already totalled by `equipmentBonusCalculator`, added to the **bonus** *outside* the round-up — put inside the divide it would be worth a fifth of itself, and put on the level it would be multiplied by focus picks it has nothing to do with. A caller with no gear passes a named empty map rather than relying on a default.
 - `calculators/rollCalculator.ts` — `calculateRollInputs(config, statValues, skills)` → `Record<rollId, FormulaResult>` (TICKET-ROLL-06). Each roll definition's input expression over the composed numbers — the value fed to the ladder. Replaced `combatSkillCalculator`, and the swap is the entity's argument: that produced a *bonus* added to a hand-typed pool, this produces the *input* a pool is derived from. Keyed by roll **id**; no equipment term (TICKET-MAT-02).
 - `calculators/equipmentBonusCalculator.ts` — what equipped gear is worth, on **both** axes. `calculateEquipmentBonuses` aggregates each worn build's **material tier row plus its inlay tier row** into one `StatModifier[]`, keyed by stat **id** (TICKET-INV-05 added the inlay half; the workbook puts Mana and Speed on the gem table alone, though nothing here knows that — it adds whatever rows each tier has); `indexStatModifiers(modifiers)` → `Record<statId, number>` turns any `StatModifier[]` into a per-stat lookup, for showing a stat's equipment contribution on its own. Since TICKET-ITEM-01 `calculateEquipmentSkillBonuses` does the same for the *template's own* per-skill vector → `Record<skillId, number>`, walking **`config.equipmentSlots`** so the slot count is the ruleset's (TICKET-INV-04). **The two terms cannot double-count**: a tier names a stat and a template names a skill, so no shape lets one modifier be both. **Both read one private `equippedCompositions` walk over `config.equipmentSlots`** (`equippedTemplates` until INV-05), which is what stops them disagreeing about what is worn: the stat term walked `Object.values(equippedItems)` until ITEM-01, and a slot force-deleted through `useGuardedDelete`'s *Delete anyway* left the same item granting its material's stats and none of its skill vector. A retired slot equips nothing on either axis now, and neither does a build whose *template* the ruleset has dropped — a build whose **tier** is missing keeps its skill vector and loses only that tier's stat rows. `materialTierOf` / `inlayTierOf` look a rung up by its **number**, never by array position: `Inlay.tiers` is insertion-ordered and a family may skip a rung.

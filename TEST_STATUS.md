@@ -1,9 +1,11 @@
 # Test Status
 
-_Last verified: 2026-09-05 (`npx vitest run`) at **TICKET-STAT-05 — stat groups stack, never sit side
-by side**, the current count-setter at **4573** across 273 files — the **last build** of the v4.1
-feedback milestone, whose two remaining lines (NAV-04, CHAR-06) wait on the User's signed-in browser
-pass rather than on any code. The checkpoints before it were
+_Last verified: 2026-09-07 (`npx vitest run`) at **TICKET-CORE-01 — the engine's dials are a named,
+seeded set**, the current count-setter at **4632** across 274 files — the **first build** of the v4.2
+core-dials milestone. The checkpoints before it were
+**TICKET-STAT-05 — stat groups stack, never sit side by side** at 4573 across 273 files — the
+**last build** of the v4.1 feedback milestone, whose two remaining lines (NAV-04, CHAR-06) wait on
+the User's signed-in browser pass rather than on any code —
 **TICKET-CHAR-05 — search the sheet's skills, with the match highlighted** at 4569 across 273 files,
 **TICKET-ROLL-09 — the sheet shows the dice, the table rolls them** at 4557 across 273 files — the
 **second** checkpoint in this file's history where the count went down, DX-09 being the first —
@@ -77,12 +79,12 @@ CR-08, CR-20) at 1674._
 
 ## Summary
 
-- **Total tests**: 4573
-- **Passing**: 4573 (100%)
+- **Total tests**: 4632
+- **Passing**: 4632 (100%)
 - **Skipped**: 0
 - **Failing**: 0
 
-Split across **273 files**: `server` in node, everything else in happy-dom.
+Split across **274 files**: `server` in node, everything else in happy-dom.
 
 > **This block had gone three checkpoints stale** (it read 3863 / 232 files, last true at DM-03)
 > and was corrected at LIVE-01. A summary that disagrees with the header of the very file whose job
@@ -329,6 +331,68 @@ Split across **273 files**: `server` in node, everything else in happy-dom.
 > gap is not a regression — nothing was failing at either number — it is a checkpoint that was
 > written from a partial run. PLY-01's delta is stated against the measured 2827, and the rule this
 > corrects is worth writing down: **re-measure the baseline, don't quote the last row.**
+
+## TICKET-CORE-01 — +59 tests, +1 file (4573 → 4632), and a check the compiler could not make
+
+**The whole ticket is one module and one scan.** `src/shared/engine/coreDials.ts` registers the eight
+constants and curves the engine reads *by name from TypeScript*, and `coreDials.test.ts` walks
+`src/shared/engine/` for every `namedConstant(` / `optionalConstant(` call site and every curve-name
+lookup, failing on one that names a dial the registry does not register. 53 of the +56 are that file
+(most of them the `it.each` over the corpus, one case per engine module); the other 3 are
+`freshConfiguration.test.ts`'s three new claims — every seeded dial at its documented value, both
+focus dials **absent**, and `apt_value` present and *not* registered.
+
+**Why a text scan rather than a type.** The obligation is about a **call site**, and nothing about it
+is an import or a signature: `namedConstant(constants, 'crit_window', 20, positive)` typechecks
+perfectly and is exactly how `race_count` was added — a private name and a private fallback beside one
+calculator, seeded nowhere. dependency-cruiser cannot see it either, for the same reason
+`routeGuards.test.ts` exists. The scan is the same idiom, one layer down.
+
+**The mutation proof is run over synthetic source, not over a real calculator.** `unregisteredDialsIn`
+is a pure function of `(module, source)`, so the three failure cases — an unregistered constant, an
+unregistered curve, and a name reached through a private `const` — are asserted as *findings it
+returns* rather than by temporarily breaking a real module. A check nobody can demonstrate firing is a
+check nobody should trust, and the demonstration should not depend on somebody remembering to undo it.
+
+**The one behaviour change, and it is a seed.** A fresh configuration now states `race_count` (2, the
+sheet's), which it never did: `races.ts` read it with a fallback for a whole milestone. Seven other
+dials keep their exact values, and every calculator keeps its exact answer. The `namedConstant`
+fallbacks all **stay** — TICKET-CORE-02 backfills on read, so an un-backfilled document is a real state
+and rulesets exported before this milestone keep arriving forever.
+
+**`race_blend_divisor` is registered with a seed its reader does not use, and that is deliberate.**
+TICKET-RACE-04 tied the *unstated* divisor to the ruleset's `race_count` rather than to a constant, so
+`statCalculator.ts` passes `count` where every other reader passes `dial.seed`. Seeding the dial is
+what makes the two numbers agree by construction instead of by coincidence; the entry's docblock says
+so, because a reader who found the mismatch and "fixed" it would silently re-value every three-race
+ruleset.
+
+**Nothing is owed to `docs/imports/`.** The constants fragment already states all six constant dials —
+`race_count`, `focus_chosen` and `focus_other` included, each with the range it was read from — so the
+corpus and the seeder have agreed since the v4.0 data pass and this ticket adds no persisted shape.
+`sheetImport.test.ts` is unmoved.
+
+**`fallow` findings: none introduced.** `fallow audit --base main` reports *no issues in 21 changed
+files*; its two complexity entries (`diceLadderErrors`, a `configStore.test.ts` arrow) are inherited
+and untouched. `fallow dead-code` finishes at the same 2 pre-existing issues every ticket since
+ROLL-09 has recorded — `rulesetSync.RulesetHomeKind` and the `fallow` dependency itself.
+
+**Six hotspot rows are owed**, all Accelerating and all touched by this ticket. Every score below is
+`main`'s, since `fallow health` reads git history rather than the working tree:
+
+| File | Score | Trend | Ticket | Why |
+|---|---|---|---|---|
+| `shared/engine/calculators/statCalculator.ts` | 7.7 ▲ | 5 commits / 518 churn, density 0.10, fan-in 8 | TICKET-CORE-01 | The engine's most-visited calculator, and this visit **removed** a rule from it — the private `RACE_BLEND_DIVISOR_NAME` went to the registry and `raceBlendDivisor` shrank to one line. Density is the number to watch: at 0.10 with 8 dependents it is the file where a composition change is most expensive, and the split to name if it grows again is the racial blend leaving `statCalculator` for a `raceBlend.ts` the way `pointBuy.ts` left it |
+| `shared/services/characterCreation.test.ts` | 6.9 ▲ | 5 commits / 417 churn, density 0.09 | TICKET-CORE-01 | The row the first pass missed and the conventions review caught. This ticket's edit to it is one identifier (`RACE_COUNT_NAME` → `RACE_COUNT.name`), but the file is the crossing point of five tickets' worth of creation rules, and its 417 churn against 0.09 density says the *suite* is where character creation is actually specified. The split to name if it grows again is the race step leaving it, since that is the half this milestone keeps returning to |
+| `shared/engine/focusSkills.test.ts` | 6.5 ▲ | 3 commits / 194 churn, density 0.14 | TICKET-CORE-01 | The highest **density** in this table, on a suite three tickets have now rewritten fixtures in (SKL-05, DX-09's sweep, this). The churn here is mechanical — the two dial names changed address — but a fourth fixture rewrite is the signal that `SHEET_DIALS` wants to be a builder rather than a literal pair |
+| `shared/engine/skillAllocation.ts` | 4.3 ▲ | 4 commits / 530 churn, density 0.07, fan-in 13 | TICKET-CORE-01 | The **highest fan-in** of anything this ticket touched: thirteen modules read the point budget. This visit deleted two private constants and added one import, so the module got smaller; the row exists because RES-05 made it fund stats *and* skills from one pool and v4.2's `/config/progression` will give that pool a panel — three tickets converging on one file is the pattern, not this diff |
+| `client/components/play/sheet/FocusSkillsSection.tsx` | 3.3 ▲ | 3 commits / 208 churn, density 0.07, fan-in 3 | TICKET-CORE-01 | CHAR-05 explicitly **declined** this row on the grounds that it had not touched the file. This ticket did — the caption's two dial names now come from the registry — so the row is taken rather than deferred a second time. It is a two-line change on a file whose churn is still SKL-05's |
+| `shared/engine/calculators/skillCalculator.ts` | 3.1 ▲ | 4 commits / 340 churn, density 0.05, fan-in 5 | TICKET-CORE-01 | The lowest-scoring row here and the most mechanical: `BONUS_DIVIDER_NAME` and `DEFAULT_BONUS_DIVIDER` deleted, one import added. Recorded because CLAUDE.md's obligation is on the **tag** rather than on crossing a threshold, and because it is the fourth of five engine files this one ticket touched — the *registry* is now the file that will absorb that churn instead |
+
+**Three touched files come back Cooling and get no row** — `configStore.test.ts` (26.8 ▼),
+`validator.ts` (24.0 ▼) and `characterSummary.test.ts` (7.8 ▼). And `statCalculator.test.ts` (7.7 ▲),
+`SkillAllocationStep.tsx` (5.0 ▲) and `pointBuy.test.ts` (10.1 ▼) appear in the list without being
+touched by this ticket at all; recording those would be rows about somebody else's work.
 
 ## TICKET-STAT-05 — +4 tests, +0 files (4569 → 4573), and one class string
 

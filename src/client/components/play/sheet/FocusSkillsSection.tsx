@@ -21,7 +21,7 @@
  * **Validates: Requirements 21.1-21.5; v3 Req 42.7, 49.10; v4 systems/06 gap 2**
  */
 
-import { FOCUS_CHOSEN_NAME, FOCUS_OTHER_NAME } from '#shared/engine/focusSkills';
+import { FOCUS_CHOSEN, FOCUS_OTHER } from '#shared/engine/coreDials';
 import { Card } from '../../ui/Card/Card';
 import { Combobox, type ComboboxOption } from '../../ui/Combobox/Combobox';
 import { Label } from '../../ui/Label/Label';
@@ -67,7 +67,7 @@ function caption(isDialled: boolean): string {
     // looking for a constant the ruleset no longer has
     return (
       'This ruleset sets no focus dials, so a pick is remembered but changes no number yet — ' +
-      `const.${FOCUS_CHOSEN_NAME} and const.${FOCUS_OTHER_NAME} are what give the slots their weight.`
+      `const.${FOCUS_CHOSEN.name} and const.${FOCUS_OTHER.name} are what give the slots their weight.`
     );
   }
 
