@@ -2357,4 +2357,78 @@ describe('validateConfiguration', () => {
       ]);
     });
   });
+
+  describe('core dials set to a value their reader cannot use (TICKET-CORE-02)', () => {
+    /** The minimal ruleset plus one constant, which is all these cases need */
+    function withConstant(name: string, value: number): Configuration {
+      const config = createMinimalConfig();
+      return {
+        ...config,
+        constants: [{ id: `id-${name}`, name, displayName: name, description: 'A dial.', value }],
+      };
+    }
+
+    it('reports a divider of zero, saying the engine will fall back instead', () => {
+      // The backfill adds a missing dial and never rewrites a stated one, so this is the only way
+      // the User learns their number is not the one being used
+      const config = withConstant('bonus_divider', 0);
+
+      const report = validateConfiguration(config);
+      const messages = report.warnings.map((issue) => issue.message);
+
+      expect(messages).toHaveLength(1);
+      expect(messages[0]).toContain('bonus_divider');
+      expect(messages[0]).toContain('fall back');
+      expect(report.isValid).toBe(true);
+    });
+
+    it('reports a fractional race count, which has no reading at all', () => {
+      const config = withConstant('race_count', 2.5);
+
+      const messages = validateConfiguration(config).warnings.map((issue) => issue.message);
+
+      expect(messages).toHaveLength(1);
+      expect(messages[0]).toContain('race_count');
+    });
+
+    it('says nothing about a dial whose value its reader accepts', () => {
+      // Zero points per level is a ruleset somebody may want, and zero races is a deliberate
+      // choice — each reader states its own rule, and this asks the reader
+      const perLevel = withConstant('points_per_level', 0);
+      const raceless = withConstant('race_count', 0);
+
+      const onPerLevel = validateConfiguration(perLevel);
+      const onRaceless = validateConfiguration(raceless);
+
+      expect(onPerLevel.warnings).toEqual([]);
+      expect(onRaceless.warnings).toEqual([]);
+    });
+
+    it('says nothing about a dial the ruleset does not state', () => {
+      const config = createMinimalConfig();
+
+      const report = validateConfiguration(config);
+
+      expect(report.warnings).toEqual([]);
+    });
+
+    it('checks the unseeded focus dials too, once a ruleset states one', () => {
+      // Absent is a real answer for these (v4.2 D4); present and unusable is the same defect it is
+      // anywhere else, and `Infinity` is what a cleared number box serialises through
+      const config = withConstant('focus_chosen', Number.POSITIVE_INFINITY);
+
+      const messages = validateConfiguration(config).warnings.map((issue) => issue.message);
+
+      expect(messages).toHaveLength(1);
+      expect(messages[0]).toContain('focus_chosen');
+    });
+
+    it('says nothing about an ordinary constant, however odd its value', () => {
+      const config = withConstant('apt_value', 0);
+
+      const report = validateConfiguration(config);
+
+      expect(report.warnings).toEqual([]);
+    });
+  });
 });

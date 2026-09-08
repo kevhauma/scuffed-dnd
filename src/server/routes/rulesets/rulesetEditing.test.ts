@@ -287,3 +287,158 @@ describe('PUT /api/rulesets/:id', () => {
       expect(findRuleset(row.id, database)?.revision).toBe(1);
     }));
 });
+
+describe('the core dials at the server boundary (TICKET-CORE-02)', () => {
+  /** The corpus with one entry taken out of it, as the JSON text a column holds */
+  function corpusWithout(name: string): string {
+    const configuration = realConfiguration();
+    const constants = (configuration.constants ?? []).filter((constant) => constant.name !== name);
+    const curves = (configuration.curves ?? []).filter((curve) => curve.name !== name);
+    return JSON.stringify({ ...configuration, constants, curves });
+  }
+
+  it('completes a stored ruleset that is missing a dial, on the way out', () =>
+    withTestDatabase(async (database) => {
+      // The **third** read boundary, beside LocalStorage and the import path: a row written before
+      // v4.2 opens with every dial present, so what a panel draws and what a calculator uses are
+      // the same number
+      const owner = seedAccount();
+      const row = seedRuleset(database, { owner, data: corpusWithout('race_count') });
+
+      const response = await callRoute<RulesetDocument>(getRuleset, {
+        as: owner,
+        path: pathFor(row.id),
+      });
+
+      const constants = response.body.configuration.constants ?? [];
+      const count = constants.find((constant) => constant.name === 'race_count');
+      expect(count?.value).toBe(2);
+      // The column itself is untouched — the completion is on the way out, and the client's next
+      // save is what carries it back
+      const column = storedIn(database, row.id);
+      const stillMissing = (column.constants ?? []).some(
+        (constant) => constant.name === 'race_count'
+      );
+      expect(stillMissing).toBe(false);
+    }));
+
+  it('refuses a save that deletes a core dial, naming it, and writes nothing', () =>
+    withTestDatabase(async (database) => {
+      // v3 Req 35.2: the same Kernel predicate the browser's store calls, asked here about the
+      // stored row and the submitted body. A client that skipped its own store meets this.
+      const owner = seedAccount();
+      const row = seedRuleset(database, { owner });
+      const submitted = realConfiguration();
+      const display = toDisplayConfiguration(submitted);
+      const without = {
+        ...display,
+        constants: (display.constants ?? []).filter(
+          (constant) => constant.name !== 'bonus_divider'
+        ),
+      };
+
+      const response = await save(row.id, owner, 1, without);
+
+      expect(response.status).toBe(400);
+      expect(response.body.error?.code).toBe(ERROR_CODE.BAD_REQUEST);
+      expect(response.body.error?.message).toContain('bonus_divider');
+      const unwritten = findRuleset(row.id, database);
+      expect(unwritten?.revision).toBe(1);
+    }));
+
+  it('refuses a save that renames a core curve', () =>
+    withTestDatabase(async (database) => {
+      const owner = seedAccount();
+      const row = seedRuleset(database, { owner });
+      const submitted = realConfiguration();
+      const display = toDisplayConfiguration(submitted);
+      const renamed = {
+        ...display,
+        curves: (display.curves ?? []).map((curve) =>
+          curve.name === 'point_buy' ? { ...curve, name: 'point_scale' } : curve
+        ),
+      };
+
+      const response = await save(row.id, owner, 1, renamed);
+
+      expect(response.status).toBe(400);
+      expect(response.body.error?.message).toContain('point_buy');
+      const unwritten = findRuleset(row.id, database);
+      expect(unwritten?.revision).toBe(1);
+    }));
+
+  it('refuses a save that drops one of point_buy’s affinity columns', () =>
+    withTestDatabase(async (database) => {
+      const owner = seedAccount();
+      const row = seedRuleset(database, { owner });
+      const submitted = realConfiguration();
+      const display = toDisplayConfiguration(submitted);
+      const trimmed = {
+        ...display,
+        curves: (display.curves ?? []).map((curve) => {
+          if (curve.name !== 'point_buy') return curve;
+          // Spliced out of all three arrays on one index, the way `engine/curveTable.ts` does it —
+          // otherwise the shape check refuses the body first and this proves nothing
+          const at = curve.columns.findIndex((column) => column.name === 'main');
+          const columns = curve.columns.filter((_column, index) => index !== at);
+          const rows = curve.rows.map((entry) => ({
+            ...entry,
+            values: entry.values.filter((_value, index) => index !== at),
+            ...(entry.overridden
+              ? { overridden: entry.overridden.filter((_flag, index) => index !== at) }
+              : {}),
+          }));
+          return { ...curve, columns, rows };
+        }),
+      };
+
+      const response = await save(row.id, owner, 1, trimmed);
+
+      expect(response.status).toBe(400);
+      expect(response.body.error?.message).toContain('main');
+      const unwritten = findRuleset(row.id, database);
+      expect(unwritten?.revision).toBe(1);
+    }));
+
+  it('accepts a save that retunes a core dial’s value', () =>
+    withTestDatabase(async (database) => {
+      // The entry is protected, not the number
+      const owner = seedAccount();
+      const row = seedRuleset(database, { owner });
+      const submitted = realConfiguration();
+      const display = toDisplayConfiguration(submitted);
+      const retuned = {
+        ...display,
+        constants: (display.constants ?? []).map((constant) =>
+          constant.name === 'bonus_divider' ? { ...constant, value: 4 } : constant
+        ),
+      };
+
+      const response = await save(row.id, owner, 1, retuned);
+
+      expect(response.status).toBe(200);
+      const stored = storedIn(database, row.id);
+      const divider = (stored.constants ?? []).find(
+        (constant) => constant.name === 'bonus_divider'
+      );
+      expect(divider?.value).toBe(4);
+    }));
+
+  it('does not hold a save against a dial the stored row never had', () =>
+    withTestDatabase(async (database) => {
+      // Removal is what is refused, not absence — and the focus dials are legitimately absent from
+      // any ruleset that has never played with focus (v4.2 D4)
+      const owner = seedAccount();
+      const row = seedRuleset(database, { owner, data: corpusWithout('focus_chosen') });
+      const submitted = realConfiguration();
+      const display = toDisplayConfiguration(submitted);
+      const stillWithout = {
+        ...display,
+        constants: (display.constants ?? []).filter((constant) => constant.name !== 'focus_chosen'),
+      };
+
+      const response = await save(row.id, owner, 1, stillWithout);
+
+      expect(response.status).toBe(200);
+    }));
+});

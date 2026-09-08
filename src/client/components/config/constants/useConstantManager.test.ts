@@ -22,7 +22,17 @@ vi.mock('../../../services/storage', () => ({
 }));
 
 import { useConfigStore } from '../../../stores/configStore';
+import type { BlockedDelete, ReferencedDelete } from '../shared/useGuardedDelete';
+import { DELETE_BLOCK } from '../shared/useGuardedDelete';
 import { useConstantManager } from './useConstantManager';
+
+/** The referenced arm of a refusal, or a failure — narrowing inline would read as noise */
+function referenced(blocked: BlockedDelete | null): ReferencedDelete {
+  if (blocked?.kind !== DELETE_BLOCK.REFERENCED) {
+    throw new Error(`Expected a referenced refusal, got ${String(blocked?.kind)}`);
+  }
+  return blocked;
+}
 
 const config: Configuration = {
   id: 'config1',
@@ -49,7 +59,7 @@ const config: Configuration = {
       countsTowardTotal: true,
       isResource: false,
       rounding: 'none',
-      formula: 'STR / const.bonus_divider',
+      formula: 'STR / const.crit_divider',
     },
   ],
   skills: [],
@@ -62,9 +72,9 @@ const config: Configuration = {
   constants: [
     {
       id: 'div-id',
-      name: 'bonus_divider',
-      displayName: 'Bonus divider',
-      description: 'Levels per point of bonus.',
+      name: 'crit_divider',
+      displayName: 'Crit divider',
+      description: 'Levels per point of crit.',
       value: 5,
     },
     {
@@ -74,6 +84,16 @@ const config: Configuration = {
       description: 'Speed per attack.',
       value: 30,
       unit: 'speed',
+    },
+    // A **core dial** (TICKET-CORE-02): registered in `engine/coreDials.ts`, so this panel does not
+    // list it and the store refuses to delete or rename it. Present in the fixture precisely so
+    // those two facts are asserted against a real registered name rather than a plausible one.
+    {
+      id: 'core-id',
+      name: 'bonus_divider',
+      displayName: 'Bonus divider',
+      description: 'Levels per point of bonus.',
+      value: 5,
     },
   ],
   createdAt: '2024-01-01',
@@ -136,13 +156,13 @@ describe('useConstantManager', () => {
       value: 2,
     });
 
-    expect(constants()).toHaveLength(3);
-    expect(constants()[2]).toMatchObject({
+    expect(constants()).toHaveLength(4);
+    expect(constants()[3]).toMatchObject({
       name: 'crit_multiplier',
       displayName: 'Crit multiplier',
       value: 2,
     });
-    expect(constants()[2].unit).toBeUndefined();
+    expect(constants()[3].unit).toBeUndefined();
     expect(result.current.isDialogOpen).toBe(false);
   });
 
@@ -150,16 +170,16 @@ describe('useConstantManager', () => {
     const { result } = renderConstantManager();
 
     act(() => result.current.handleEdit('div-id'));
-    expect(result.current.form.getValues('displayName')).toBe('Bonus divider');
+    expect(result.current.form.getValues('displayName')).toBe('Crit divider');
 
     await submit(result, {
-      name: 'bonus_divider',
-      displayName: 'Bonus divider',
-      description: 'Levels per point of bonus.',
+      name: 'crit_divider',
+      displayName: 'Crit divider',
+      description: 'Levels per point of crit.',
       value: 4,
     });
 
-    expect(constants()).toHaveLength(2);
+    expect(constants()).toHaveLength(3);
     expect(constants().find((constant) => constant.id === 'div-id')?.value).toBe(4);
   });
 
@@ -185,17 +205,17 @@ describe('useConstantManager', () => {
 
     act(() => result.current.handleEdit('div-id'));
     await submit(result, {
-      name: 'bonus_scale',
-      displayName: 'Bonus scale',
-      description: 'Levels per point of bonus.',
+      name: 'crit_scale',
+      displayName: 'Crit scale',
+      description: 'Levels per point of crit.',
       value: 5,
     });
 
     // TICKET-REF-01: the id is the identity, the spelling is display data
-    expect(constants().find((constant) => constant.id === 'div-id')?.name).toBe('bonus_scale');
+    expect(constants().find((constant) => constant.id === 'div-id')?.name).toBe('crit_scale');
     expect(
       useConfigStore.getState().config?.stats.find((candidate) => candidate.formula)?.formula
-    ).toBe('STR / const.bonus_scale');
+    ).toBe('STR / const.crit_scale');
   });
 
   it('should refuse an identifier a formula could not spell, and keep the dialog open', async () => {
@@ -210,7 +230,7 @@ describe('useConstantManager', () => {
     });
 
     expect(result.current.form.formState.errors.name?.message).toMatch(/lowercase/i);
-    expect(constants()).toHaveLength(2);
+    expect(constants()).toHaveLength(3);
     expect(result.current.isDialogOpen).toBe(true);
   });
 
@@ -226,7 +246,7 @@ describe('useConstantManager', () => {
     });
 
     expect(result.current.form.formState.errors.name?.message).toContain('apt_value');
-    expect(constants()).toHaveLength(2);
+    expect(constants()).toHaveLength(3);
   });
 
   it('should let a constant keep its own name while being edited', async () => {
@@ -258,10 +278,11 @@ describe('useConstantManager', () => {
 
     act(() => result.current.handleDelete('div-id'));
 
-    expect(constants()).toHaveLength(2);
-    expect(result.current.blocked?.label).toContain('Bonus divider');
-    expect(result.current.blocked?.references).toHaveLength(1);
-    expect(result.current.blocked?.references[0].holderName).toBe('Bonus');
+    expect(constants()).toHaveLength(3);
+    const blocked = referenced(result.current.blocked);
+    expect(blocked.label).toContain('Crit divider');
+    expect(blocked.references).toHaveLength(1);
+    expect(blocked.references[0].holderName).toBe('Bonus');
   });
 
   it('should delete an unreferenced constant without asking', () => {
@@ -269,7 +290,8 @@ describe('useConstantManager', () => {
 
     act(() => result.current.handleDelete('apt-id'));
 
-    expect(constants().map((constant) => constant.id)).toEqual(['div-id']);
+    const ids = constants().map((constant) => constant.id);
+    expect(ids).toEqual(['div-id', 'core-id']);
     expect(result.current.blocked).toBeNull();
   });
 
@@ -277,9 +299,61 @@ describe('useConstantManager', () => {
     const { result } = renderConstantManager();
 
     act(() => result.current.handleDelete('div-id'));
-    act(() => result.current.blocked?.force());
+    act(() => {
+      const blocked = referenced(result.current.blocked);
+      blocked.force();
+    });
 
-    expect(constants().map((constant) => constant.id)).toEqual(['apt-id']);
+    const ids = constants().map((constant) => constant.id);
+    expect(ids).toEqual(['apt-id', 'core-id']);
     expect(result.current.blocked).toBeNull();
+  });
+
+  describe('core dials (TICKET-CORE-02)', () => {
+    it('should leave the engine’s own dials out of the list it draws', () => {
+      // v4.2 D3: a display filter, not a data move — the entry is still in `config.constants`
+      const { result } = renderConstantManager();
+
+      const listed = result.current.constants.map((constant) => constant.name);
+      expect(listed).toEqual(['crit_divider', 'apt_value']);
+
+      const stored = constants().map((constant) => constant.name);
+      expect(stored).toContain('bonus_divider');
+    });
+
+    it('should show the empty state for a ruleset whose only constants are core', () => {
+      const onlyCore = structuredClone(config);
+      onlyCore.constants = (onlyCore.constants ?? []).filter(
+        (constant) => constant.name === 'bonus_divider'
+      );
+      useConfigStore.setState({ config: onlyCore, isLoaded: true });
+
+      const { result } = renderConstantManager();
+
+      // The panel draws its empty state and hides the search box off `constants.length`, so an
+      // empty filtered list is what makes both read correctly
+      expect(result.current.constants).toEqual([]);
+      expect(result.current.matchingConstants).toEqual([]);
+    });
+
+    it('should search only what it lists', () => {
+      const { result } = renderConstantManager();
+
+      act(() => result.current.search.setTerm('divider'));
+
+      const matched = result.current.matchingConstants.map((constant) => constant.name);
+      expect(matched).toEqual(['crit_divider']);
+    });
+
+    it('should refuse to delete a core dial, with no way to insist', () => {
+      const { result } = renderConstantManager();
+
+      act(() => result.current.handleDelete('core-id'));
+
+      expect(result.current.blocked?.kind).toBe(DELETE_BLOCK.PROTECTED);
+      expect(result.current.blocked).not.toHaveProperty('force');
+      const names = constants().map((constant) => constant.name);
+      expect(names).toContain('bonus_divider');
+    });
   });
 });

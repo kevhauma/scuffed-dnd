@@ -55,6 +55,14 @@
  *    One that defines archetypes *without* the curve is **reported by `validateConfiguration` and
  *    still repriced 1:1 at play time** (TICKET-ARC-01) — the report is what makes the fallback a
  *    stated compromise rather than a silent one, but it does not stop the ruleset being playable.
+ *
+ *    > **Narrowed 2026-09-08 by TICKET-CORE-02.** This fallback now covers only a document nothing
+ *    > has read yet. `backfillCoreDials` completes a ruleset missing the curve **on read**, from
+ *    > every home, so a pre-v4.2 ruleset that never had `point_buy` opens with the seeded table and
+ *    > prices a spend by it rather than 1:1. That is a real change to what a point buys, and the one
+ *    > place in the milestone where completing a document moves a number — the four constant seeds
+ *    > all equal the fallback their reader already used. It is recorded on TICKET-ARC-02 as a
+ *    > correction to its own note, not smuggled in here.
  * 3. **A lookup that fails is an error value, not a number.** The seed's `outOfRange` is `error`
  *    and its last row is 15 points, so a character who has spent more than the table covers is
  *    entirely reachable — and answering that with a confident 1:1 would hand them a *larger* gain

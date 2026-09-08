@@ -196,7 +196,19 @@ Pure functions, no React, no storage. Every user-authored number in the app reso
   seeded: no calculator reads it, only the User's own APT formula (v4.2 D1). `coreDials.test.ts`
   walks this whole directory for `namedConstant(` / `optionalConstant(` call sites and curve-name
   lookups and **fails on one naming an unregistered dial** — the `routeGuards.test.ts` idiom, because
-  the obligation is a call site rather than an import.
+  the obligation is a call site rather than an import. Since TICKET-CORE-02 it also answers
+  `isCoreDialName(name)` — which the Constants and Curves panels filter their lists with (v4.2 D3) —
+  and `isConstantDial(dial)`, the discriminant read the other way round.
+- `coreDialProtection.ts` (TICKET-CORE-02) — **what may not happen to a core dial**, as one predicate
+  over two documents: `coreDialRefusals(before, after)` answers *what would this edit take away* and
+  returns a `CoreDialRefusal` per dial or `point_buy` column lost, carrying a `CORE_DIAL_LOSS` and a
+  whole sentence the caller renders unedited. **Two callers, deliberately**: `configStore`'s
+  `protectedDelete` / `updateConstant` / `updateCurve` ask it about their candidate, and
+  `routes/rulesets/rulesetPayloads.assertCoreDialsIntact` asks it about a submitted `PUT` — one
+  implementation, so the rule cannot be routed around (v3 Req 35.2). It is a rule about a **loss, not
+  about presence**, which is what lets the two unseeded focus dials be legitimately absent and still
+  undeletable; and its refusal deliberately carries **no override**, unlike `useGuardedDelete`'s
+  reference list, because nothing *points* at a dial for an override to be informed by.
 - `formula/parser.ts` — tokenizer + an internal `FormulaParser` class behind
   `parseFormula(src): FormulaAST`, the module's whole surface (CR-39 un-exported the class).
   Supports `+ - * / ^` (`^` binds tighter than `*` and looser than unary minus, so `-2 ^ 2` is 4
@@ -678,9 +690,25 @@ between the roots is exactly *"does this touch a browser API"*.
   ruleset arrives holding: Concept 05's seed constants, Concept 06's seed curves and Concept 07/08's
   ladder and four rolls. **Moved here from `configStore` rather than copied**, because v3 Req 33.3
   asks that a server-created ruleset and a browser-created one be the same ruleset — so
-  `useConfigStore.initializeConfig` and `POST /api/rulesets` call one function.
+  `useConfigStore.initializeConfig` and `POST /api/rulesets` call one function. It exports
+  `createCoreDialConstants()` and `createCoreDialCurves()` too (TICKET-CORE-02), so the backfill
+  seeds from the same builders a fresh ruleset does rather than from a second table.
+- `coreDialBackfill.ts` (TICKET-CORE-02) — `backfillCoreDials(config)`: a ruleset missing a core dial
+  gains it at its seed, **on read and nowhere else**. Three boundaries call it —
+  `client/services/storage.ts`, `importParsedConfiguration`, and the server's `displayDocumentOf` —
+  so a document reaches a store, a route or a calculator with the set complete however it arrived. It
+  **adds only** (a stated dial keeps the User's value even when it equals the seed; an unusable one
+  is `validateConfiguration`'s to report, never rewritten), seeds neither focus dial (v4.2 D4) nor
+  `apt_value` (D1), and **returns the identical object** when nothing is missing. A Game_Session's
+  pinned Snapshot is deliberately not a read path — quietly completing it would change what a table
+  computes without the DM asking (v3 D7).
 - `importExport.fixtures.ts` — `makeValidConfiguration()`, the one ruleset both halves' tests are
-  written against.
+  written against; complete through `withCoreDials` since TICKET-CORE-02, so a round trip is an
+  identity.
+- `coreDialBackfill.fixtures.ts` — `withCoreDials(config)`, which fills a test ruleset's missing
+  dials at **stable, dial-named ids**. Eight suites across both roots use it: a fixture that
+  round-trips a whole document has to state all eight, or the comparison is against a completed copy
+  of itself.
 
 **`src/client/services/` — browser-only:**
 
@@ -1459,6 +1487,15 @@ refused, and `BlockedDeleteDialog` renders the reference list with a "Delete Any
 decides whether a delete is safe; `configStore`'s delete actions return the reference list
 (empty = deleted) and take `{ force: true }`. The advisory `useSkillDependencies` hook and the
 `alert()`/`confirm()` guards it sat beside are gone.
+
+**The pair carries two refusals since TICKET-CORE-02, and they are told apart by shape.** A delete
+action answers `DeleteResult` — an `EntityReference[]` (REF-02's *something points at this*, with
+the list and the override) or a `CoreDialRefusal` object (*the engine reads this by name*, with a
+sentence and nothing else). `useGuardedDelete` branches on `Array.isArray` and holds a
+`BlockedDelete` discriminated by `DELETE_BLOCK`; `BlockedDeleteDialog` draws *Still In Use* or *Read
+By The Engine*, and the protected arm **has no `force` field at all** rather than an unused one — a
+shape that cannot express an override is one no later edit quietly grows one on. Every other panel's
+call site is unchanged, because an empty array still means *it was deleted*.
 
 **`play/`** — barrelled by `play/index.ts`, mirroring `config/`'s domain-folder shape.
 `shared/` is play mode's cross-domain folder, the counterpart to `config/shared/`: `derivedValue.ts`

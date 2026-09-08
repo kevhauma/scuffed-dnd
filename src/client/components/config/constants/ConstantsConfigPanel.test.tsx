@@ -51,7 +51,7 @@ const config: Configuration = {
       countsTowardTotal: true,
       isResource: false,
       rounding: 'none',
-      formula: 'STR / const.bonus_divider',
+      formula: 'STR / const.crit_divider',
     },
     // Names the *stat* member, not the constant — the walker keeps namespaces apart
     {
@@ -76,8 +76,8 @@ const config: Configuration = {
   constants: [
     {
       id: 'div-id',
-      name: 'bonus_divider',
-      displayName: 'Bonus divider',
+      name: 'crit_divider',
+      displayName: 'Crit divider',
       description: 'Levels per point of bonus.',
       value: 5,
     },
@@ -121,8 +121,8 @@ describe('ConstantsConfigPanel', () => {
   it('should show each constant with its formula name, value and description', () => {
     render(<ConstantsConfigPanel />);
 
-    const card = cardFor('Bonus divider');
-    expect(within(card).getByText('const.bonus_divider')).toBeDefined();
+    const card = cardFor('Crit divider');
+    expect(within(card).getByText('const.crit_divider')).toBeDefined();
     expect(within(card).getByText('5')).toBeDefined();
     expect(within(card).getByText('Levels per point of bonus.')).toBeDefined();
     expect(within(cardFor('APT value')).getByText('speed')).toBeDefined();
@@ -131,7 +131,7 @@ describe('ConstantsConfigPanel', () => {
   it('should list the formulas that name a constant, and only those', () => {
     render(<ConstantsConfigPanel />);
 
-    const used = within(cardFor('Bonus divider'));
+    const used = within(cardFor('Crit divider'));
     expect(used.getByText(/Stat: Bonus/)).toBeDefined();
     expect(used.queryByText(/Stat: Plain/)).toBeNull();
 
@@ -147,8 +147,8 @@ describe('ConstantsConfigPanel', () => {
         constants: [
           {
             id: 'div-id',
-            name: 'bonus_scale',
-            displayName: 'Bonus divider',
+            name: 'crit_scale',
+            displayName: 'Crit divider',
             description: 'Levels per point of bonus.',
             value: 5,
           },
@@ -163,7 +163,7 @@ describe('ConstantsConfigPanel', () => {
             countsTowardTotal: true,
             isResource: false,
             rounding: 'none',
-            formula: 'STR / const.bonus_scale',
+            formula: 'STR / const.crit_scale',
           },
         ],
       },
@@ -171,16 +171,16 @@ describe('ConstantsConfigPanel', () => {
 
     render(<ConstantsConfigPanel />);
 
-    expect(within(cardFor('Bonus divider')).getByText(/Stat: Bonus/)).toBeDefined();
+    expect(within(cardFor('Crit divider')).getByText(/Stat: Bonus/)).toBeDefined();
   });
 
   it('should refuse to delete a referenced constant, naming what points at it', () => {
     render(<ConstantsConfigPanel />);
 
-    clickRowAction('Bonus divider', 'Delete');
+    clickRowAction('Crit divider', 'Delete');
 
     const dialog = within(screen.getByRole('dialog', { name: 'Still In Use' }));
-    expect(dialog.getByText(/Constant Bonus divider cannot be deleted/)).toBeDefined();
+    expect(dialog.getByText(/Constant Crit divider cannot be deleted/)).toBeDefined();
     expect(dialog.getByText(/Stat: Bonus/)).toBeDefined();
     expect(useConfigStore.getState().config?.constants).toHaveLength(2);
   });
@@ -232,9 +232,9 @@ describe('ConstantsConfigPanel', () => {
 
     it('should narrow by display name', () => {
       render(<ConstantsConfigPanel />);
-      searchFor('bonus');
+      searchFor('crit');
 
-      const divider = isShown('Bonus divider');
+      const divider = isShown('Crit divider');
       const apt = isShown('APT value');
       expect(divider).toBe(true);
       expect(apt).toBe(false);
@@ -246,7 +246,7 @@ describe('ConstantsConfigPanel', () => {
       searchFor('apt_value');
 
       const apt = isShown('APT value');
-      const divider = isShown('Bonus divider');
+      const divider = isShown('Crit divider');
       expect(apt).toBe(true);
       expect(divider).toBe(false);
     });
@@ -258,7 +258,7 @@ describe('ConstantsConfigPanel', () => {
       searchFor('30');
 
       const apt = isShown('APT value');
-      const divider = isShown('Bonus divider');
+      const divider = isShown('Crit divider');
       expect(apt).toBe(true);
       expect(divider).toBe(false);
     });
@@ -267,7 +267,7 @@ describe('ConstantsConfigPanel', () => {
       render(<ConstantsConfigPanel />);
       searchFor('divider');
 
-      // Once in the display name, once inside `const.bonus_divider`
+      // Once in the display name, once inside `const.crit_divider`
       const marked = markedText();
       expect(marked).toEqual(['divider', 'divider']);
     });
@@ -294,6 +294,62 @@ describe('ConstantsConfigPanel', () => {
 
       render(<ConstantsConfigPanel />);
 
+      expect(screen.queryByLabelText('Search constants')).toBeNull();
+    });
+  });
+
+  describe('the core set is not listed here (TICKET-CORE-02, v4.2 D3)', () => {
+    /** The ruleset above plus one registered dial, which is what this panel must not draw */
+    function withDial(): Configuration {
+      const base = structuredClone(config);
+      return {
+        ...base,
+        constants: [
+          ...(base.constants ?? []),
+          {
+            id: 'core-id',
+            name: 'bonus_divider',
+            displayName: 'Bonus divider',
+            description: 'Levels per point of bonus.',
+            value: 5,
+          },
+        ],
+      };
+    }
+
+    it('should draw no card for a constant the engine reads by name', () => {
+      useConfigStore.setState({ config: withDial(), isLoaded: true });
+
+      render(<ConstantsConfigPanel />);
+
+      const heading = screen.queryByRole('heading', { name: 'Bonus divider' });
+      expect(heading).toBeNull();
+      expect(screen.getByRole('heading', { name: 'Crit divider' })).toBeDefined();
+    });
+
+    it('should leave the entry in the document, so a formula still resolves it', () => {
+      // v4.2 D3 in one assertion: a display filter, not a data move — `scoping.ts` builds the
+      // `const.*` namespace from this array, so removing the entry would stop autocomplete offering
+      // it and stop `const.bonus_divider` resolving in a User's formula
+      useConfigStore.setState({ config: withDial(), isLoaded: true });
+
+      render(<ConstantsConfigPanel />);
+
+      const stored = useConfigStore.getState().config?.constants ?? [];
+      const names = stored.map((constant) => constant.name);
+      expect(names).toContain('bonus_divider');
+    });
+
+    it('should read as empty, not as a short list, when every constant is core', () => {
+      const base = structuredClone(config);
+      const onlyCore = withDial().constants?.filter(
+        (constant) => constant.name === 'bonus_divider'
+      );
+      useConfigStore.setState({ config: { ...base, constants: onlyCore }, isLoaded: true });
+
+      render(<ConstantsConfigPanel />);
+
+      expect(screen.getByText(/No constants configured yet/)).toBeDefined();
       expect(screen.queryByLabelText('Search constants')).toBeNull();
     });
   });

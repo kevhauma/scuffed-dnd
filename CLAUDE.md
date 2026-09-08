@@ -182,6 +182,37 @@ acceptance criteria.
   and forcing a value would switch focus skills on for every existing ruleset. Seeding is squared
   with Requirement 20.7 by that requirement's **2026-09-07 amendment** — 20.1–20.6 enumerate
   *content*, and constants and curves are not among them.
+- **A core dial cannot be deleted or renamed** (TICKET-CORE-02,
+  [Requirement 23](docs/v1.0_foundation/requirements.md#requirement-23-core-dials--the-numbers-the-engine-reads-by-name)),
+  and neither can `point_buy`'s `main` / `sub` / `non` columns, which are what an archetype routes a
+  spent point through. **One predicate, both homes**:
+  [`engine/coreDialProtection.ts`](src/shared/engine/coreDialProtection.ts)'s
+  `coreDialRefusals(before, after)` answers *what would this edit take away*, the store asks it about
+  its candidate and `PUT /api/rulesets/:id` asks it about the submitted document, so the rule is not
+  something a client can route around (v3 Req 35.2). It is a rule about a **loss, not about
+  presence** — the two exempt dials are legitimately absent and still undeletable — and the refusal
+  carries **no *Delete anyway***, unlike TICKET-REF-02's referenced-entity guard: nothing *points* at
+  `bonus_divider`, so there is no list an override could be informed by. Its **value stays fully
+  editable**; it is the entry that is protected, not the number.
+- **A ruleset missing a core dial gains it on read**, at the seed a fresh one states —
+  [`services/coreDialBackfill.ts`](src/shared/services/coreDialBackfill.ts), applied in
+  `client/services/storage.ts`, `importParsedConfiguration` and the server's `displayDocumentOf`, and
+  **nowhere else**. It **adds only**: a stated dial keeps the User's value even when it equals the
+  seed, and one set to an *unusable* value is reported by `validateConfiguration` rather than
+  rewritten. A pinned Snapshot is **never completed on read** (v3 D7) — minting or refreshing one is
+  a deliberate act and takes the completed ruleset, but an existing Snapshot is what the table agreed
+  to play and nothing quietly reprices it. No schema bump: the change is additive-optional and a bump
+  would refuse the very documents the completion exists to keep readable. **The one number the
+  completion moves** is `point_buy` — `pointBuy.ts` priced a missing curve 1:1 and the seed is a
+  table, so a pre-v4.2 ruleset that never had it opens repriced; the four constant seeds each equal
+  the fallback their reader was already using, so those move nothing.
+- **The Constants and Curves panels do not list the core set**
+  ([v4.2 D3](docs/v4.2_core_dials/overview.md#d3--hiding-a-dial-from-the-constants-and-curves-tabs-is-a-display-filter-not-a-data-move)),
+  because the four v4.2 panel tickets give each dial a labelled home next to what it affects. That is
+  a **filter over a list, never a data move**: the entries stay in `config.constants` /
+  `config.curves`, since `engine/formula/scoping.ts` builds the formula namespace from those arrays
+  and a dial the engine reads is still a name a User may legitimately spell. `isCoreDialName` is the
+  registry's own answer; a surface never compares against a list of its own.
 - **Base components (`components/ui/`) carry intrinsic styling only** — no margin, flex/grid,
   `position`, z-index, or parent-imposed sizing **on their outermost element**; laying out a
   component's *own* sub-elements is fine. A **popover primitive anchors on an inner wrapper, never

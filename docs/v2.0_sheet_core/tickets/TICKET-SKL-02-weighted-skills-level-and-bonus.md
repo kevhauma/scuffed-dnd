@@ -48,6 +48,14 @@ the entity and derivation; panel, sheet grid, and skill validation are TICKET-SK
 
 ## Implementation notes (2026-08-14)
 
+> **`const.bonus_divider` is a protected core dial since 2026-09-08**
+> ([TICKET-CORE-02](../../v4.2_core_dials/tickets/TICKET-CORE-02-a-core-dial-cannot-be-deleted.md),
+> [Requirement 23](../../v1.0_foundation/requirements.md#requirement-23-core-dials--the-numbers-the-engine-reads-by-name)).
+> Deleting or renaming it is refused by the store *and* by the server, with no *Delete anyway*, and
+> it is not listed on the Constants page any more. The fallback described below stays and is not
+> dead code — a document that has not been read yet is a real state — but "removing it makes the
+> engine fall back" is no longer something a User can do.
+
 1. **The source landed before the tests did.** Commits `02e779a`, `8b8e00d` and `7877707` migrated
    the source to the weighted `Skill` and left the whole test layer on `SpecialitySkill`: 171
    failing tests and 83 new type errors, from one cause. The pre-commit hook did not catch it

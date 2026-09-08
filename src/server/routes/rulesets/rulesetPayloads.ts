@@ -13,7 +13,9 @@
  * **Validates: v3 Req 33.1, 33.4, 33.8**
  */
 
+import { coreDialRefusals } from '#shared/engine/coreDialProtection';
 import { toDisplayConfiguration } from '#shared/engine/formula/references';
+import { backfillCoreDials } from '#shared/services/coreDialBackfill';
 import {
   assertSupportedSchemaVersion,
   importParsedConfiguration,
@@ -133,12 +135,64 @@ export function documentOf(row: RulesetRow): Configuration {
  * import/export path (TICKET-REF-01), not a new kind — the pair is the same pair, applied at the
  * wire instead of at a file.
  *
+ * **And it is a third core-dial read boundary too** (TICKET-CORE-02): a row stored before v4.2 can
+ * be missing a dial the engine reads by name, so it gains it here at its seed, exactly as
+ * LocalStorage and the import path do. Two consequences worth knowing. The column is **not**
+ * rewritten — the backfill is on the way out, so the row stays as it is until the client's next
+ * save carries the completed document back. And an appended entry is minted with a fresh id per
+ * call, so two `GET`s of an un-backfilled ruleset name the same dial under different ids; that is
+ * `ensureReferenceIds`' behaviour on an authored import, and it settles the first time the ruleset
+ * is saved.
+ *
  * @param row The stored ruleset
- * @returns Its document with references spelled out
+ * @returns Its document with references spelled out and every core dial present
  * @throws {AppError} 409 when the row is at a schema version this build does not read
  */
 export function displayDocumentOf(row: RulesetRow): Configuration {
-  return toDisplayConfiguration(documentOf(row));
+  const stored = documentOf(row);
+  const spelled = toDisplayConfiguration(stored);
+  return backfillCoreDials(spelled);
+}
+
+/**
+ * Refuse a submitted document that drops a dial the stored one states (v3 Req 35.2)
+ *
+ * The server's half of TICKET-CORE-02's protection, and it is the **same predicate** the browser's
+ * store calls — `coreDialRefusals(before, after)` from the Kernel, asked here about the row and the
+ * body instead of about the state and the candidate. That is what makes the rule un-routable-around
+ * rather than a courtesy the API would accept a way past: a client that skipped its own store and
+ * `PUT` a ruleset with `bonus_divider` deleted meets the identical sentence.
+ *
+ * **A 400, like every other refusal of what the caller sent.** Nothing is wrong with the stored row
+ * and nothing else is contending for it, so a 409 would send the client to the one remedy that does
+ * not apply here (reload and re-apply).
+ *
+ * The comparison is by **name**, and it works on the stored form: `toStoredConfiguration` resolves
+ * references *inside formulas* and leaves an entity's own `name` alone, so a document read out of
+ * the column and one submitted in display form spell a dial identically.
+ *
+ * **It puts the version gate on the write path**, which it was not on before: `documentOf` throws
+ * 409 for a row this build cannot read, and `PUT` never read the stored document until now. That is
+ * the right answer rather than a side effect — `getRuleset` already 409s on the same row, so no
+ * editor can be holding it, and a caller repairing such a row through the API is exactly the caller
+ * who should be told the build cannot read what they are overwriting.
+ *
+ * @param row The stored ruleset, as the guard loaded it
+ * @param submitted The document the caller sent — untyped on the wire, and cast here because
+ *   {@link storableDocument} has already run the shape check that makes the cast true
+ * @throws {AppError} 400 naming each dial the write would take away
+ */
+export function assertCoreDialsIntact(row: RulesetRow, submitted: unknown): void {
+  const stored = documentOf(row);
+  const refusals = coreDialRefusals(stored, submitted as Configuration);
+  if (refusals.length === 0) return;
+
+  // The Kernel's sentences, unedited and joined — they already name each dial and say what the
+  // write would have done to it, which is the whole of what a caller can act on. No `details`
+  // channel: a `dials` array with no reader would be wire surface nothing consumes
+  const sentences = refusals.map((refusal) => refusal.message);
+  const sentence = sentences.join(' ');
+  throw badRequest(sentence);
 }
 
 /**

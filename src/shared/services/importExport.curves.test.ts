@@ -8,6 +8,7 @@
 
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Configuration } from '../types/config';
+import { withCoreDials } from './coreDialBackfill.fixtures';
 import {
   importConfiguration,
   serializeConfiguration,
@@ -22,39 +23,43 @@ describe('Import/Export — curves round-trip (TICKET-CRV-01)', () => {
     validConfig = makeValidConfiguration();
   });
 
-  const withCurves = (): Configuration => ({
-    ...validConfig,
-    curves: [
-      {
-        id: 'id-xp',
-        name: 'xp_thresholds',
-        displayName: 'XP thresholds',
-        description: 'Cumulative XP per level',
-        keyName: 'level',
-        columns: [{ id: 'col-xp', name: 'xp_required' }],
-        rows: [
-          { key: 1, values: [0] },
-          { key: 2, values: [300] },
-        ],
-        interpolation: 'step',
-        outOfRange: 'extrapolate',
-        lookupDirection: 'reverse',
-      },
-    ],
-    stats: [
-      {
-        id: 'health',
-        name: 'Health',
-        abbreviation: 'HEA',
-        description: '',
-        order: 0,
-        countsTowardTotal: true,
-        isResource: true,
-        rounding: 'none',
-        formula: 'curve.xp_thresholds(10)',
-      },
-    ],
-  });
+  // Completed through `withCoreDials` because this replaces the fixture's whole curve list, and a
+  // ruleset missing a core dial gains it on import (TICKET-CORE-02). The `xp_thresholds` written
+  // out here is stated, so it keeps its own id and table; `point_buy` is what gets appended.
+  const withCurves = (): Configuration =>
+    withCoreDials({
+      ...validConfig,
+      curves: [
+        {
+          id: 'id-xp',
+          name: 'xp_thresholds',
+          displayName: 'XP thresholds',
+          description: 'Cumulative XP per level',
+          keyName: 'level',
+          columns: [{ id: 'col-xp', name: 'xp_required' }],
+          rows: [
+            { key: 1, values: [0] },
+            { key: 2, values: [300] },
+          ],
+          interpolation: 'step',
+          outOfRange: 'extrapolate',
+          lookupDirection: 'reverse',
+        },
+      ],
+      stats: [
+        {
+          id: 'health',
+          name: 'Health',
+          abbreviation: 'HEA',
+          description: '',
+          order: 0,
+          countsTowardTotal: true,
+          isResource: true,
+          rounding: 'none',
+          formula: 'curve.xp_thresholds(10)',
+        },
+      ],
+    });
 
   it('survives export then import, call and all', () => {
     const config = withCurves();
@@ -118,7 +123,7 @@ describe('Import/Export — curves round-trip (TICKET-CRV-01)', () => {
 
   it('round-trips a generated column and its override flags (TICKET-CRV-02)', () => {
     const [sound] = withCurves().curves ?? [];
-    const config: Configuration = {
+    const config: Configuration = withCoreDials({
       ...withCurves(),
       curves: [
         {
@@ -130,10 +135,12 @@ describe('Import/Export — curves round-trip (TICKET-CRV-01)', () => {
           ],
         },
       ],
-    };
+    });
 
-    expect(validateConfigurationShape(config).isValid).toBe(true);
-    expect(importConfiguration(serializeConfiguration(config))).toEqual(config);
+    const shape = validateConfigurationShape(config);
+    expect(shape.isValid).toBe(true);
+    const exported = serializeConfiguration(config);
+    expect(importConfiguration(exported)).toEqual(config);
   });
 
   it('rejects a non-string generator or a non-boolean override flag', () => {
@@ -172,7 +179,7 @@ describe('Import/Export — curves round-trip (TICKET-CRV-01)', () => {
 
   it('id-resolves a generator so it survives a rename on either side (TICKET-CRV-02)', () => {
     const [sound] = withCurves().curves ?? [];
-    const config: Configuration = {
+    const config: Configuration = withCoreDials({
       ...withCurves(),
       constants: [
         {
@@ -184,7 +191,7 @@ describe('Import/Export — curves round-trip (TICKET-CRV-01)', () => {
         },
       ],
       curves: [{ ...sound, columns: [{ ...sound.columns[0], generator: 'key * const.xp_step' }] }],
-    };
+    });
 
     const exported = serializeConfiguration(config);
 

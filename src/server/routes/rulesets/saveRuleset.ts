@@ -17,7 +17,11 @@
  * `Configuration` is authored data throughout — formulas, weights, curve rows — and every value the
  * engine *derives* from it is derived again at read time on whichever side is asking.
  *
- * **Validates: v3 Req 32.2, 32.5, 33.4, 33.5, 33.6, 33.8, 45.1**
+ * **A save may not take a core dial away** (TICKET-CORE-02). The browser's store refuses the delete
+ * and the rename, and this refuses the *document* that results from one — the same Kernel predicate,
+ * so the protection is not something a client could route around by writing the whole ruleset.
+ *
+ * **Validates: Requirement 23; v3 Req 32.2, 32.5, 33.4, 33.5, 33.6, 33.8, 35.2, 45.1**
  */
 
 import type { RulesetDocument, RulesetSaveRequest } from '#shared/types/api';
@@ -29,7 +33,13 @@ import {
   updateRulesetData,
   WRITE_OUTCOME,
 } from '../../repositories/rulesetRepository';
-import { displayDocumentOf, rulesetIdFrom, storableDocument, toSummary } from './rulesetPayloads';
+import {
+  assertCoreDialsIntact,
+  displayDocumentOf,
+  rulesetIdFrom,
+  storableDocument,
+  toSummary,
+} from './rulesetPayloads';
 
 /** The base revision a body stated, or a refusal */
 function revisionFrom(body: RulesetSaveRequest): number {
@@ -45,11 +55,16 @@ export const saveRuleset = defineHandler(async (context): Promise<RulesetDocumen
   // The guard first, so a caller who may not touch this ruleset never gets as far as having their
   // document validated — a 404 that came *after* a field-by-field critique of the body would say
   // plenty about a resource they were not allowed to know exists
-  requireOwner(context, findRuleset(rulesetId));
+  const stored = findRuleset(rulesetId);
+  const row = requireOwner(context, stored);
 
   const body = await context.json<RulesetSaveRequest>();
   const baseRevision = revisionFrom(body);
   const data = storableDocument(body.configuration);
+
+  // After the shape check, because a document the server cannot read has nothing coherent to
+  // compare against; before the write, because the point is that it does not happen (TICKET-CORE-02)
+  assertCoreDialsIntact(row, body.configuration);
 
   const result = updateRulesetData(rulesetId, baseRevision, data, Date.now());
 

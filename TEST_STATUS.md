@@ -1,8 +1,9 @@
 # Test Status
 
-_Last verified: 2026-09-07 (`npx vitest run`) at **TICKET-CORE-01 — the engine's dials are a named,
-seeded set**, the current count-setter at **4632** across 274 files — the **first build** of the v4.2
+_Last verified: 2026-09-08 (`npx vitest run`) at **TICKET-CORE-02 — a core dial cannot be deleted or
+renamed**, the current count-setter at **4712** across 276 files — the **second build** of the v4.2
 core-dials milestone. The checkpoints before it were
+**TICKET-CORE-01 — the engine's dials are a named, seeded set** at 4632 across 274 files,
 **TICKET-STAT-05 — stat groups stack, never sit side by side** at 4573 across 273 files — the
 **last build** of the v4.1 feedback milestone, whose two remaining lines (NAV-04, CHAR-06) wait on
 the User's signed-in browser pass rather than on any code —
@@ -79,12 +80,12 @@ CR-08, CR-20) at 1674._
 
 ## Summary
 
-- **Total tests**: 4632
-- **Passing**: 4632 (100%)
+- **Total tests**: 4712
+- **Passing**: 4712 (100%)
 - **Skipped**: 0
 - **Failing**: 0
 
-Split across **274 files**: `server` in node, everything else in happy-dom.
+Split across **276 files**: `server` in node, everything else in happy-dom.
 
 > **This block had gone three checkpoints stale** (it read 3863 / 232 files, last true at DM-03)
 > and was corrected at LIVE-01. A summary that disagrees with the header of the very file whose job
@@ -331,6 +332,85 @@ Split across **274 files**: `server` in node, everything else in happy-dom.
 > gap is not a regression — nothing was failing at either number — it is a checkpoint that was
 > written from a partial run. PLY-01's delta is stated against the measured 2827, and the rule this
 > corrects is worth writing down: **re-measure the baseline, don't quote the last row.**
+
+## TICKET-CORE-02 — +80 tests, +2 files (4632 → 4712), and a rule written once for two homes
+
+**One predicate, two callers, and that is the whole design.**
+`shared/engine/coreDialProtection.ts` answers `coreDialRefusals(before, after)` — *what would this
+edit take away* — and the browser's store asks it about the ruleset it holds versus the candidate,
+while `PUT /api/rulesets/:id` asks it about the stored row versus the submitted body. v3 Req 35.2
+asks for exactly that and it is what makes the refusal un-routable-around; the alternative was a
+client-side rule the API would accept a way past.
+
+**Why a *removal* rule rather than a *presence* rule**, which is the decision the module exists to
+record. "A valid ruleset states all eight" cannot be written: `focus_chosen` and `focus_other` are
+read through `optionalConstant` and are exempt from seeding (v4.2 D4), so absent is a real answer
+for them and a presence rule would refuse every ruleset that has never mentioned focus. What is
+protected is the **entry** — a dial the ruleset *has* may not stop being there — and the two
+exempt dials are therefore undeletable and unseeded at the same time, which the tests assert
+directly.
+
+**The two refusals stay distinguishable all the way to the dialog.** A delete action now answers
+`EntityReference[] | CoreDialRefusal`, `useGuardedDelete` tells them apart with `Array.isArray`, and
+`BlockedDeleteDialog` draws *Still In Use* (a reference list plus *Delete Anyway*) or *Read By The
+Engine* (a sentence and a Close). The protected arm has **no `force` field at all** rather than an
+unused one — a shape that cannot represent an override is one no later edit grows one on. Only the
+three actions whose target can be a dial were widened; folding the check into `guardedDelete` would
+have made twenty panels read a refusal they can never receive.
+
+**The backfill has one behaviour consequence worth naming, and it is not the constants.** A document
+with no `point_buy` curve used to buy stat points **1:1** (ARC-02's documented fallback) and now buys
+off the seeded Concept-06 table, because the curve is one of the eight and is backfilled on read. So
+this is a real change to what a spent point is worth for a pre-v4.2 ruleset that never had the curve
+— the constants' seeds all match their readers' fallbacks, and this one does not. It was found by
+`integration.test.ts`'s rename round-trip going red, and ARC-02's note now says so.
+
+**No `SUPPORTED_SCHEMA_VERSION` bump**, decided against the `data-model` skill's *bump **or**
+migrate; a change cannot do both* rule. A bump makes `loadConfiguration` **refuse** the document,
+which is precisely the data this conversion exists to keep readable; and the change is
+additive-optional in both directions besides, with no field moved or removed. Recorded on the ticket.
+
+**Nothing is owed to `docs/imports/`.** The corpus already states all ten constants and both curves —
+the eight dials plus `apt_value` and the three roll divisors — so `backfillCoreDials` is a no-op over
+it and `sheetImport.test.ts` is unmoved. No persisted shape changed.
+
+**Fixture churn is most of the +77, and the reason is one property.** Eight suites compare a ruleset
+against itself across a round trip (export → import, LocalStorage in and out, the stored form and
+back), and an incomplete fixture now comes back *completed*. `shared/services/coreDialBackfill.fixtures.ts`
+is the answer — `withCoreDials(config)` fills a fixture at **stable, dial-named ids**, so the round
+trip is an identity again and Req 1.4-1.6 is asserted on a ruleset holding all eight, which is the
+case the ticket asks to be byte-identical.
+
+**Four panel/store fixtures were renamed rather than adapted.** `useConstantManager.test.ts`,
+`ConstantsConfigPanel.test.tsx`, `CurvesConfigPanel.test.tsx` and `FormulaPreviewPlacements.test.tsx`
+all used a **core dial's name** (`bonus_divider`, `point_buy`) for what was really a User's own entry;
+those became `crit_divider` and `stat_gain`, and the dial names were re-introduced deliberately in new
+cases that assert the filter and the refusal. A test that keeps using a protected name to exercise an
+ordinary path passes for the wrong reason.
+
+**`fallow` findings: two introduced, both deleted in this change.**
+`fallow audit --base main` first reported `POINT_BUY_REQUIRED_COLUMNS` (an export nothing outside its
+own module read) and `DeleteBlock` (a derived type nothing named); both were made module-private and
+the re-run verdict is **pass**, with `introduced complexity: []` and the single inherited
+`fallow` dependency finding every ticket since ROLL-09 has recorded. The six complexity entries are
+all `introduced: false`.
+
+**Three hotspot rows are owed** — the two manager hooks this ticket added a filter to, and the
+round-trip suite that had to learn about `withCoreDials`. Scores are `main`'s, since `fallow health`
+reads git history rather than the working tree:
+
+| File | Score | Trend | Ticket | Why |
+|---|---|---|---|---|
+| `shared/services/importExport.test.ts` `[test]` | 19.7 ▲ | 8 commits / 2646 churn, density 0.16 | TICKET-CORE-02 | The **highest-scoring** file this ticket touched, and the one the conventions review caught. Seventeen lines, all of them teaching the round-trip cases that a completed ruleset is what comes back. The 2646 churn against a 0.16 density says this suite is where the import contract is actually specified, and the split to name is the per-collection split SPL-01 began (`importExport.<collection>.test.ts`) finally taking the service-level round-trip cases too — which is the half every ticket since has added to |
+| `client/components/config/curves/useCurveManager.ts` | 13.2 ▲ | 4 commits / 370 churn, density **0.21**, fan-in 5 | TICKET-CORE-02 | The **highest complexity density** of anything this ticket touched, and the diff is four lines: a `useMemo` that filters the core set out of the list. The number to watch is that density against a 360-line hook holding two forms, a grid, three identifier rules and a guarded delete — v4.2's STAT-06 and RES-06 embed `CurveGrid` on their own panels, and the split to name if this grows again is the **column** editor leaving for a `useCurveColumns` hook, which is the half both of those tickets will reach for |
+| `client/components/config/constants/useConstantManager.ts` | 7.1 ▲ | 3 commits / 181 churn, density 0.15 | TICKET-CORE-02 | The same four-line filter one entity over, on the hook POL-05 gave a search predicate and CST-02 gave the identifier rule. It earns a row on the tag rather than on the score: three tickets in six months have each added *one* decision to it, and the fourth — the four v4.2 panel tickets giving each dial a dedicated field — is what will decide whether *which constants does this page draw* stays a line in a hook |
+
+**Four other touched files come back Cooling and get no row** — `configStore.ts` (31.7 ▼),
+`importExport.ts` (28.3 ▼), `validator.ts` (26.4 ▼) and `rulesetPayloads.ts` (6.4 ▼) — and
+`storage.ts` (8.1) is Stable. `ConstantsConfigPanel.tsx` (4.3 ▲) and `CurvesConfigPanel.tsx` (3.3 ▲)
+appear Accelerating in the list and are **not** rows here: this ticket edited their *test* files and
+left both components untouched, and CORE-01 set the rule that recording those would be rows about
+somebody else's work.
 
 ## TICKET-CORE-01 — +59 tests, +1 file (4573 → 4632), and a check the compiler could not make
 

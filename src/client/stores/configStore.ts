@@ -7,10 +7,21 @@
  * Deletes are guarded here (TICKET-REF-02): an entity something still points at is refused, and
  * the action hands the caller the reference list instead of a silent success.
  *
- * **Validates: Requirements 1.1, 1.2, 1.3, 2.5, 2.6, 17.1, 17.3; Concept 00 §6**
+ * **A second, stricter guard sits in front of that one for the eight core dials** (TICKET-CORE-02).
+ * Deleting or renaming a constant or curve the engine reads by name — or one of `point_buy`'s
+ * affinity columns — is refused outright, with no *Delete anyway*, because there is no reference
+ * list to inform an override with: a **calculator** reads the dial, not a formula. The rule itself
+ * is the Kernel's ([`coreDialProtection.ts`](../../shared/engine/coreDialProtection.ts)) so the
+ * server refuses the same edit; what lives here is calling it before the write, which is the
+ * store-owns-persistence rule applied to a refusal.
+ *
+ * **Validates: Requirement 23; Requirements 1.1, 1.2, 1.3, 2.5, 2.6, 17.1, 17.3; Concept 00 §6**
  */
 
 import { create } from 'zustand';
+import type { CoreDialRefusal } from '#shared/engine/coreDialProtection';
+import { coreDialRefusals } from '#shared/engine/coreDialProtection';
+import { isCoreDialName } from '#shared/engine/coreDials';
 import { creatureTermsOf } from '#shared/engine/creatureTerms';
 import type { RegenerationReport } from '#shared/engine/curveGenerator';
 import {
@@ -111,6 +122,32 @@ export interface UniquenessRefusal {
   /** What holds it already, as a sentence a dialog can render verbatim */
   message: string;
 }
+
+/**
+ * Why a write was refused, whichever of the two rules refused it (TICKET-CORE-02)
+ *
+ * A collision and a core-dial edit are different refusals with the same job at the call site: they
+ * carry a sentence the form renders on the field the User was typing in. The union exists so an
+ * action can return either without every manager learning to tell them apart — both have `message`,
+ * which is all a `form.setError` needs. A caller that genuinely cares which happened narrows on
+ * `loss`, which only a {@link CoreDialRefusal} carries.
+ */
+export type WriteRefusal = UniquenessRefusal | CoreDialRefusal;
+
+/**
+ * What a delete action answers with when it did not delete
+ *
+ * **Two refusals, and they are deliberately not one.** An `EntityReference[]` is TICKET-REF-02's
+ * *something still points at this*, which the User may override because the dialog shows them
+ * exactly what they would break. A {@link CoreDialRefusal} is *the engine reads this by name*, which
+ * has no reference list and no override — nothing points at `bonus_divider`, so a *Delete anyway*
+ * there would be a button labelled break my ruleset silently
+ * ([`coreDialProtection.ts`](../../shared/engine/coreDialProtection.ts) has the argument in full).
+ *
+ * An **empty array still means it was deleted**, so no existing caller's reading changed;
+ * `useGuardedDelete` tells the two refusals apart with `Array.isArray`.
+ */
+export type DeleteResult = EntityReference[] | CoreDialRefusal;
 
 /**
  * The browser's own ruleset, reduced to what a row on `/rulesets` renders (TICKET-RUL-02)
@@ -348,16 +385,24 @@ interface ConfigState {
   // Constants CRUD
   /** Write a new constant, refusing an id or name already in use (CR-17) */
   addConstant: (constant: Constant) => UniquenessRefusal | null;
-  /** Patch a constant, refusing a rename onto another constant's name (CR-17) */
-  updateConstant: (id: string, updates: Partial<Constant>) => UniquenessRefusal | null;
-  deleteConstant: (id: string, options?: DeleteOptions) => EntityReference[];
+  /**
+   * Patch a constant, refusing a rename onto another constant's name (CR-17) — or **any** rename of
+   * one of the eight dials the engine reads by name (TICKET-CORE-02). Its value, display name,
+   * description and unit stay editable.
+   */
+  updateConstant: (id: string, updates: Partial<Constant>) => WriteRefusal | null;
+  deleteConstant: (id: string, options?: DeleteOptions) => DeleteResult;
 
   // Curves CRUD
   /** Write a new curve, refusing an id or name already in use (CR-17) */
   addCurve: (curve: Curve) => UniquenessRefusal | null;
-  /** Patch a curve, refusing a rename onto another curve's name (CR-17) */
-  updateCurve: (id: string, updates: Partial<Curve>) => UniquenessRefusal | null;
-  deleteCurve: (id: string, options?: DeleteOptions) => EntityReference[];
+  /**
+   * Patch a curve, refusing a rename onto another curve's name (CR-17) — or a rename of `point_buy`
+   * / `xp_thresholds`, or of one of `point_buy`'s affinity columns (TICKET-CORE-02). Rows,
+   * generators and the lookup settings stay editable.
+   */
+  updateCurve: (id: string, updates: Partial<Curve>) => WriteRefusal | null;
+  deleteCurve: (id: string, options?: DeleteOptions) => DeleteResult;
   /** Refill a curve's generated cells, keeping every override (TICKET-CRV-02) */
   regenerateCurve: (id: string) => RegenerationReport;
 
@@ -373,12 +418,12 @@ interface ConfigState {
   /**
    * Guarded like every other delete: a column is a referenceable entity now that it is renamable,
    * so a formula reading `curve.point_buy.main(x)` refuses the removal of `main`.
+   *
+   * And **protected** for `point_buy`'s `main` / `sub` / `non` (TICKET-CORE-02): those three are
+   * what an archetype routes a spent point through, so they are refused with no override even when
+   * no formula happens to name them. A fourth column the User added is theirs.
    */
-  deleteCurveColumn: (
-    curveId: string,
-    columnId: string,
-    options?: DeleteOptions
-  ) => EntityReference[];
+  deleteCurveColumn: (curveId: string, columnId: string, options?: DeleteOptions) => DeleteResult;
   addCurveRow: (curveId: string, key: number) => void;
   deleteCurveRow: (curveId: string, key: number) => void;
   /** Type a number into a cell — which is what makes a generated cell an override */
@@ -712,6 +757,89 @@ function guardedDelete(
 
   set({ config: autoSave(remove(config)) });
   return [];
+}
+
+/**
+ * Whether an edit would take a core dial away, as the refusal to hand back (TICKET-CORE-02)
+ *
+ * The one shape every protected write shares: build what the ruleset *would* look like, ask the
+ * Kernel, and refuse before anything is persisted. The predicate reports every dial an edit would
+ * lose, and a single store action can only ever lose one thing, so the first is the whole answer —
+ * the array shape exists for the server, which compares two whole documents.
+ *
+ * @param config The ruleset as it stands
+ * @param candidate What the action would leave behind
+ * @returns The refusal, or `null` when the edit may go through
+ */
+function coreDialRefusal(config: Configuration, candidate: Configuration): CoreDialRefusal | null {
+  const refusals = coreDialRefusals(config, candidate);
+  return refusals[0] ?? null;
+}
+
+/**
+ * Whether a new entity is claiming a core dial's name, as a refusal on the name field
+ *
+ * `coreDialRefusals` cannot answer this one and should not be widened to: its question is *what
+ * would this edit take away*, and adding is a gain. So the add paths ask the registry directly.
+ *
+ * The four seeded dials and both curves are present in every ruleset that has been read, so a
+ * collision check already covers them. **The two focus dials are the case that needs this**: D4
+ * keeps them unseeded and unbackfilled, so nothing collides — and without this a User could type
+ * `focus_chosen` into the Add dialog, watch it save, and see no row, because the panel filters the
+ * core set out of its list (D3). A successful write that produces nothing visible is worse than a
+ * refusal that says why.
+ *
+ * @param name The name being claimed
+ * @param kind What to call the entity in the sentence the User reads
+ * @returns The refusal, or `null` when the name is the User's to take
+ */
+function coreDialNameClaim(name: string, kind: string): UniquenessRefusal | null {
+  if (!isCoreDialName(name)) return null;
+
+  return {
+    field: 'name',
+    value: name,
+    message: `${name} is a dial the engine reads by name, so it is not an ordinary ${kind}. It has a field of its own in the section it governs.`,
+  };
+}
+
+/**
+ * Delete an entity that might be a core dial (TICKET-CORE-02)
+ *
+ * {@link guardedDelete} with the stricter guard in front of it, for the three actions whose target
+ * can be one of the eight — a constant, a curve, and a curve column. It is deliberately **not**
+ * folded into `guardedDelete` itself: no other entity kind can hold a dial, and widening twenty
+ * delete signatures to express a rule that applies to three of them would make every panel read a
+ * refusal it can never receive.
+ *
+ * The candidate is built by calling `remove` twice — once to ask the question, once inside
+ * `guardedDelete` to answer it. `remove` is pure and the documents are small; the alternative is
+ * threading a pre-computed candidate through a function whose whole job is producing one.
+ *
+ * @param kind Which entity kind is being deleted
+ * @param id Its identifier
+ * @param options `force` overrides the *reference* guard — it does **not** override this one
+ * @param remove Removes the entity from a configuration
+ * @returns The core-dial refusal, or the references that blocked it, or an empty array when deleted
+ */
+function protectedDelete(
+  set: (partial: Partial<ConfigState>) => void,
+  get: () => ConfigState,
+  kind: ReferenceTargetKind,
+  id: string,
+  options: DeleteOptions | undefined,
+  remove: (config: Configuration) => Configuration
+): DeleteResult {
+  const { config } = get();
+  if (!config) return [];
+
+  const candidate = remove(config);
+  const refusal = coreDialRefusal(config, candidate);
+  // `force` is REF-02's override and stops at REF-02's guard: a dial has no reference list for the
+  // User to have weighed, so there is nothing here for them to be overriding knowingly
+  if (refusal) return refusal;
+
+  return guardedDelete(set, get, kind, id, options, remove);
 }
 
 /**
@@ -1641,6 +1769,9 @@ export const useConfigStore = create<ConfigState>((set, get) => ({
     const refusal = constantCollision(config, undefined, constant);
     if (refusal) return refusal;
 
+    const claim = coreDialNameClaim(constant.name, 'constant');
+    if (claim) return claim;
+
     const updated = autoSave({
       ...config,
       constants: [...(config.constants ?? []), constant],
@@ -1653,8 +1784,21 @@ export const useConfigStore = create<ConfigState>((set, get) => ({
     const { config } = get();
     if (!config) return null;
 
-    const refusal = constantCollision(config, id, updates);
-    if (refusal) return refusal;
+    const collision = constantCollision(config, id, updates);
+    if (collision) return collision;
+
+    // Renaming a core dial is refused rather than followed: `namedConstant` looks the constant up
+    // by the name in the registry, and re-spelling every formula that reads it — which
+    // `applyRenameSafely` below correctly does for a User's constant — re-spells nothing in the
+    // calculator (TICKET-CORE-02)
+    const renamed = {
+      ...config,
+      constants: (config.constants ?? []).map((constant) =>
+        constant.id === id ? { ...constant, ...updates } : constant
+      ),
+    };
+    const protection = coreDialRefusal(config, renamed);
+    if (protection) return protection;
 
     const updated = autoSave(
       applyRenameSafely(config, (current) => ({
@@ -1669,7 +1813,7 @@ export const useConfigStore = create<ConfigState>((set, get) => ({
   },
 
   deleteConstant: (id: string, options?: DeleteOptions) =>
-    guardedDelete(set, get, REFERENCE_TARGET_KIND.CONSTANT, id, options, (config) => ({
+    protectedDelete(set, get, REFERENCE_TARGET_KIND.CONSTANT, id, options, (config) => ({
       ...config,
       constants: (config.constants ?? []).filter((constant) => constant.id !== id),
     })),
@@ -1681,6 +1825,9 @@ export const useConfigStore = create<ConfigState>((set, get) => ({
 
     const refusal = curveCollision(config, undefined, curve);
     if (refusal) return refusal;
+
+    const claim = coreDialNameClaim(curve.name, 'curve');
+    if (claim) return claim;
 
     const updated = autoSave({
       ...config,
@@ -1694,8 +1841,21 @@ export const useConfigStore = create<ConfigState>((set, get) => ({
     const { config } = get();
     if (!config) return null;
 
-    const refusal = curveCollision(config, id, updates);
-    if (refusal) return refusal;
+    const collision = curveCollision(config, id, updates);
+    if (collision) return collision;
+
+    // Two things this catches, because `updateCurve` is how both are spelled: renaming `point_buy`
+    // or `xp_thresholds`, which `pointBuy.ts` and `characterSummary.ts` match by string, and
+    // renaming one of `point_buy`'s affinity columns, which is a column delete as far as an
+    // archetype routing a spent point is concerned (TICKET-CORE-02)
+    const renamed = {
+      ...config,
+      curves: (config.curves ?? []).map((curve) =>
+        curve.id === id ? { ...curve, ...updates } : curve
+      ),
+    };
+    const protection = coreDialRefusal(config, renamed);
+    if (protection) return protection;
 
     const updated = autoSave(
       applyRenameSafely(config, (current) => ({
@@ -1710,7 +1870,7 @@ export const useConfigStore = create<ConfigState>((set, get) => ({
   },
 
   deleteCurve: (id: string, options?: DeleteOptions) =>
-    guardedDelete(set, get, REFERENCE_TARGET_KIND.CURVE, id, options, (config) => ({
+    protectedDelete(set, get, REFERENCE_TARGET_KIND.CURVE, id, options, (config) => ({
       ...config,
       curves: (config.curves ?? []).filter((curve) => curve.id !== id),
     })),
@@ -1719,7 +1879,7 @@ export const useConfigStore = create<ConfigState>((set, get) => ({
     editCurve(set, get, curveId, (curve) => addColumnToCurve(curve, column)),
 
   deleteCurveColumn: (curveId: string, columnId: string, options?: DeleteOptions) =>
-    guardedDelete(set, get, REFERENCE_TARGET_KIND.CURVE_COLUMN, columnId, options, (config) => ({
+    protectedDelete(set, get, REFERENCE_TARGET_KIND.CURVE_COLUMN, columnId, options, (config) => ({
       ...config,
       curves: (config.curves ?? []).map((curve) =>
         curve.id === curveId ? removeCurveColumn(curve, columnId) : curve

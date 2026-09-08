@@ -39,7 +39,14 @@ things satisfy it:
 > **The table above is the as-was, kept as the milestone's starting point.** TICKET-CORE-01 landed the
 > registry — [`src/shared/engine/coreDials.ts`](../../src/shared/engine/coreDials.ts) — so every
 > "Read by" cell is now that module, and `race_count` is **seeded**. `focus_chosen` and `focus_other`
-> are still unseeded, deliberately, per D4.
+> are still unseeded, deliberately, per D4. **TICKET-CORE-02 then made the eight load-bearing**: none
+> can be deleted or renamed (in the browser *or* on the server, through one Kernel predicate), a
+> ruleset arriving without a seeded one gains it on read, and neither is listed on the Constants or
+> Curves page any more. It also minted
+> [Requirement 23](../v1.0_foundation/requirements.md#requirement-23-core-dials--the-numbers-the-engine-reads-by-name),
+> and recorded one behaviour change the seeding table above does not predict: backfilling `point_buy`
+> replaces ARC-02's 1:1 fallback with the seeded table, so a pre-v4.2 ruleset that never had the curve
+> computes different stat gains.
 
 **`apt_value` is the case that proves the rule.** It is seeded today and it *looks* exactly like the
 others, but no calculator reads it — it reaches the engine only through the User's own stat formula
@@ -206,7 +213,7 @@ curve they read ships a real default, and the server half precedes the button so
 once rather than built DM-only and then widened.
 
 - [x] [TICKET-CORE-01](./tickets/TICKET-CORE-01-the-engines-dials-are-a-named-set.md) — The engine's dials are a named, seeded set (D1, D5; Req 18.5, 18.6, **20.7 amended**; v3 Req 33.3) — **first**, and everything else needs it: it is the one module that answers *which* eight, and the test that keeps the answer true
-- [ ] [TICKET-CORE-02](./tickets/TICKET-CORE-02-a-core-dial-cannot-be-deleted.md) — A core dial cannot be deleted or renamed (D1, D3, D5; **new Req 23**, Req 1.4-1.6, 2.6; v3 Req 33.3, 35.2) — needs CORE-01; the protection, the backfill and the panel filtering, and the ticket that mints the milestone's one new requirement
+- [x] [TICKET-CORE-02](./tickets/TICKET-CORE-02-a-core-dial-cannot-be-deleted.md) — A core dial cannot be deleted or renamed (D1, D3, D5; **new Req 23**, Req 1.4-1.6, 2.6; v3 Req 33.3, 35.2) — needs CORE-01; the protection, the backfill and the panel filtering, and the ticket that mints the milestone's one new requirement
 - [ ] [TICKET-RACE-06](./tickets/TICKET-RACE-06-races-state-their-own-rules.md) — Races state their own rules (D2; Req 8.1, **11.2**, 21.4, 21.5, 21.7) — needs CORE-01 and CORE-02; independent of the three below, and the one panel whose dial already has a numbered requirement behind it
 - [ ] [TICKET-SKL-06](./tickets/TICKET-SKL-06-skills-state-their-own-dials.md) — Skills state their own dials (D2, D4; Req 21.4, 21.5, 21.7; Concepts 02, 05) — needs CORE-01 and CORE-02; carries the one exemption, so it is the ticket to read before assuming every dial is seeded
 - [ ] [TICKET-STAT-06](./tickets/TICKET-STAT-06-stats-state-what-a-point-buys.md) — Stats state what a point buys (D2; Req 21.4, 21.5, 21.7; Concepts 03, 06) — needs CORE-01 and CORE-02; the first of the two embedded grids, so it sets the idiom TICKET-RES-06 follows

@@ -27,6 +27,7 @@ import {
   STAT_AFFINITIES,
   SUPPORTED_SCHEMA_VERSION,
 } from '../types/config';
+import { backfillCoreDials } from './coreDialBackfill';
 
 /**
  * Import/Export error types
@@ -1335,8 +1336,15 @@ export function validateConfigurationShape(data: unknown): ValidationResult {
  * request body it has already parsed; making one of them re-serialise so the other could parse
  * would be a round-trip performed to satisfy a signature.
  *
+ * **A fourth step since TICKET-CORE-02**: any core dial the file does not state is appended at its
+ * seed. It runs **last**, after the shape check has passed, because a document that is not going to
+ * apply has nothing to gain from being completed — and after `ensureReferenceIds`, since a
+ * backfilled entry arrives with an id already. A file that states all eight round-trips byte for
+ * byte, which is what keeps Req 1.4-1.6 true.
+ *
  * @param data The parsed document, from a file or from a request body
- * @returns The configuration in **display** form, with every reference id minted
+ * @returns The configuration in **display** form, with every reference id minted and every core
+ *   dial present
  * @throws {SchemaVersionError} If the document was written against another persisted shape
  * @throws {ValidationError} If the shape check finds anything
  */
@@ -1349,9 +1357,9 @@ export function importParsedConfiguration(data: unknown): Configuration {
     throw new ValidationError('Configuration validation failed', validation.errors);
   }
 
-  return toDisplayConfiguration(
-    ensureReferenceIds(data as Configuration, () => crypto.randomUUID())
-  );
+  const identified = ensureReferenceIds(data as Configuration, () => crypto.randomUUID());
+  const spelled = toDisplayConfiguration(identified);
+  return backfillCoreDials(spelled);
 }
 
 /**

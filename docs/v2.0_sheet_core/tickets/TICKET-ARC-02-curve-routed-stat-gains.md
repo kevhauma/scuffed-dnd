@@ -54,6 +54,13 @@ ARC-01's affinities and CRV-03's `point_buy` seed.
    - **No `point_buy` curve means 1:1.** Every ruleset written before this ticket is that ruleset,
      and they keep working. A ruleset that defines archetypes *without* the curve is ARC-01's
      validation error, so the quiet fallback only covers the case where nothing is being routed.
+     > **Narrowed 2026-09-08 by [TICKET-CORE-02](../../v4.2_core_dials/tickets/TICKET-CORE-02-a-core-dial-cannot-be-deleted.md)
+     > ([Requirement 23](../../v1.0_foundation/requirements.md#requirement-23-core-dials--the-numbers-the-engine-reads-by-name)):**
+     > `point_buy` is a core dial. It cannot be deleted or renamed, its `main` / `sub` / `non`
+     > columns cannot be deleted, and a ruleset that arrives without the curve **gains the seeded
+     > table on read** — so this fallback now covers only a document nothing has read yet. Note what
+     > that means for an old ruleset: a document with no `point_buy` used to buy 1:1 and now buys off
+     > the seeded table, which is a real change to what a spent point is worth. Recorded on CORE-02.
    - **A failed lookup is an error value, not a number.** The seed's `outOfRange` is `error` and its
      last row is 15 points, so a character past the table is entirely reachable — and answering with
      a confident 1:1 would hand them **more** than the main column ever grants (20 points → 20,

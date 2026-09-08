@@ -8,6 +8,7 @@
 
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Configuration } from '../types/config';
+import { withCoreDials } from './coreDialBackfill.fixtures';
 import {
   importConfiguration,
   serializeConfiguration,
@@ -22,31 +23,35 @@ describe('Import/Export — constants round-trip (TICKET-CST-01)', () => {
     validConfig = makeValidConfiguration();
   });
 
-  const withConstants = (): Configuration => ({
-    ...validConfig,
-    constants: [
-      {
-        id: 'id-div',
-        name: 'bonus_divider',
-        displayName: 'Bonus divider',
-        description: 'Levels per point of bonus',
-        value: 5,
-      },
-    ],
-    stats: [
-      {
-        id: 'health',
-        name: 'Health',
-        abbreviation: 'HEA',
-        description: '',
-        order: 0,
-        countsTowardTotal: true,
-        isResource: true,
-        rounding: 'none',
-        formula: '10 / const.bonus_divider',
-      },
-    ],
-  });
+  // Completed through `withCoreDials` because this replaces the fixture's whole constant list: a
+  // ruleset missing a core dial gains it on import (TICKET-CORE-02), so a round-trip is only an
+  // identity for one that states all eight. `bonus_divider` is stated here and keeps its own id.
+  const withConstants = (): Configuration =>
+    withCoreDials({
+      ...validConfig,
+      constants: [
+        {
+          id: 'id-div',
+          name: 'bonus_divider',
+          displayName: 'Bonus divider',
+          description: 'Levels per point of bonus',
+          value: 5,
+        },
+      ],
+      stats: [
+        {
+          id: 'health',
+          name: 'Health',
+          abbreviation: 'HEA',
+          description: '',
+          order: 0,
+          countsTowardTotal: true,
+          isResource: true,
+          rounding: 'none',
+          formula: '10 / const.bonus_divider',
+        },
+      ],
+    });
 
   it('survives export then import, formula and all', () => {
     const config = withConstants();

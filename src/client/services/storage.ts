@@ -20,6 +20,7 @@ import {
 // The rule lives in the Kernel since TICKET-IO-04, because the upload asks the server the same
 // question about the same records — see `shared/services/characterShape.ts`
 import { isReadableCharacter } from '#shared/services/characterShape';
+import { backfillCoreDials } from '#shared/services/coreDialBackfill';
 import type { Character } from '#shared/types/character';
 import { type Configuration, SUPPORTED_SCHEMA_VERSION } from '#shared/types/config';
 
@@ -133,6 +134,13 @@ export function readStoredSnapshot(): StoredSnapshot {
 /**
  * Load configuration from LocalStorage
  *
+ * **A ruleset missing a core dial gains it here** (TICKET-CORE-02), at the seed a fresh ruleset
+ * states. This is not a conversion and not a schema concern: it is additive-optional in both
+ * directions, and it exists so that what the User reads on a configuration page and what a
+ * calculator computes with are the same number rather than the calculator's private fallback. See
+ * [`coreDialBackfill.ts`](../../shared/services/coreDialBackfill.ts) for what is deliberately *not*
+ * backfilled.
+ *
  * @returns Configuration object or null if not found
  * @throws {StorageSchemaError} When the stored `schemaVersion` is anything but the one this build
  *   reads — an older shape or a newer one, both refused rather than converted (v4.0 D6)
@@ -151,7 +159,9 @@ export function loadConfiguration(): Configuration | null {
       throw new StorageSchemaError(INCOMPATIBLE_DATA_MESSAGE);
     }
 
-    return toDisplayConfiguration(ensureReferenceIds(config, () => crypto.randomUUID()));
+    const identified = ensureReferenceIds(config, () => crypto.randomUUID());
+    const spelled = toDisplayConfiguration(identified);
+    return backfillCoreDials(spelled);
   } catch (error) {
     if (error instanceof StorageSchemaError) {
       throw error;

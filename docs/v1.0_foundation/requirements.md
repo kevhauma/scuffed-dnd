@@ -384,3 +384,50 @@ The original criteria, for the record:
 4. THE Application SHALL use design elements that suggest a fantasy/medieval context (e.g., parchment-like backgrounds, serif or medieval-style fonts, earthy color palettes, subtle textures)
 5. THE medieval theme SHALL remain subtle enough to not interfere with usability and readability
 6. THE Application SHALL maintain accessibility standards while applying the medieval theme
+
+### Requirement 23: Core Dials — The Numbers The Engine Reads By Name
+
+*Minted 2026-09-08 by
+[TICKET-CORE-02](../v4.2_core_dials/tickets/TICKET-CORE-02-a-core-dial-cannot-be-deleted.md)
+([v4.2 D5](../v4.2_core_dials/overview.md#d5--requirement-207-is-amended-and-a-new-requirement-23-is-minted)).
+The first new numbered requirement since the foundation, taking the free slot before v3's block at
+30. It belongs in this file rather than v3's because it is a rule about the Configuration document,
+not about the server.*
+
+**User Story:** As a User, I want the dials the engine reads to be impossible to delete or rename by
+accident, so that my ruleset cannot quietly start computing with numbers I never chose.
+
+A **Core_Dial** is a Constant or a Curve that a *calculator* reaches **by name from application
+code** — rather than one a User reaches by writing `const.x` or `curve.x(n)` in a formula. The set is
+declared in [`src/shared/engine/coreDials.ts`](../../src/shared/engine/coreDials.ts) and is the
+app's own answer to *which*; a constant only a User formula reads is **not** one (`apt_value` is the
+case that proves the rule).
+
+#### Acceptance Criteria
+
+1. THE Application MAY seed **Constants** and **Curves** at documented default values when a
+   Configuration is created, and SHALL seed every Core_Dial whose reader carries a fallback
+2. THE Application SHALL NOT seed any of the content systems Requirement 20.1-20.6 enumerates —
+   Main_Skills, Stats, Materials, Items, Races, Currency_Tiers — under this requirement or any
+   other
+3. WHERE a Core_Dial's reader can distinguish *unset* from *set*, THE Application SHALL leave it
+   unseeded, because an unstated value is a meaningful answer for it
+4. WHEN a User attempts to delete a Core_Dial, THE Application SHALL refuse, naming the dial, and
+   SHALL NOT delete it
+5. WHEN a User attempts to rename a Core_Dial, THE Application SHALL refuse, naming the dial, and
+   SHALL NOT rename it — a rename is not followed into the reader
+6. WHERE a Core_Dial is a Curve whose columns are named by another entity's stored values, THE
+   Application SHALL refuse the deletion of any such column, naming it; further columns SHALL stay
+   deletable
+7. THE refusals in 23.4, 23.5 and 23.6 SHALL offer **no override** — unlike the referenced-entity
+   guard of Requirement 2.6, which is knowingly overridable because it shows the User what they
+   would break
+8. THE Application SHALL keep a Core_Dial's value, display name, description, unit, rows, generators
+   and lookup settings fully editable — it is the entry that is protected, not the number
+9. WHEN a Configuration is read from any home — a JSON file, browser storage, or an account — THE
+   Application SHALL add every seeded Core_Dial the document does not state, at its seed value, and
+   SHALL leave every Core_Dial the document does state exactly as it is
+10. WHERE a stated Core_Dial holds a value its reader cannot use, THE Application SHALL report it
+    through configuration validation and SHALL NOT overwrite it
+11. THE Application SHALL enforce 23.4 through 23.6 in **one** implementation that both the browser
+    and the server call, so that a refusal cannot be routed around by writing the document directly

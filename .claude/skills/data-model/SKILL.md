@@ -787,6 +787,34 @@ Identity rules that the rest of the app depends on:
   spell. What the registry changes is that the seeded set is **derived** from it, so a dial cannot be
   read-but-unseeded the way `race_count` was for a milestone. `apt_value` is seeded and deliberately
   **not** registered: no calculator reads it.
+- **A core dial cannot be deleted or renamed, and a document missing one is completed on read**
+  (TICKET-CORE-02, [Requirement 23](../../../docs/v1.0_foundation/requirements.md#requirement-23-core-dials--the-numbers-the-engine-reads-by-name)).
+  Two halves, and neither is a shape change:
+  - **The protection** is [`engine/coreDialProtection.ts`](../../../src/shared/engine/coreDialProtection.ts)'s
+    `coreDialRefusals(before, after)`, called by the store's delete/update actions *and* by
+    `PUT /api/rulesets/:id` — one implementation, so a client cannot write the document directly to
+    get around it (v3 Req 35.2). `point_buy`'s `main` / `sub` / `non` columns are protected too,
+    because an archetype's stored affinity **is** a column name. The refusal carries **no *Delete
+    anyway***, unlike Req 2.6's referenced-entity guard: nothing points at a dial, so there is no
+    list an override could be informed by. The **value** stays fully editable — it is the entry that
+    is protected, not the number.
+  - **The backfill** is [`services/coreDialBackfill.ts`](../../../src/shared/services/coreDialBackfill.ts),
+    applied at the three read boundaries (`client/services/storage.ts`,
+    `importParsedConfiguration`, the server's `displayDocumentOf`) and nowhere else. It **adds
+    only**: a stated dial keeps the User's value even when it equals the seed, and one set to an
+    *unusable* value is reported by `validateConfiguration` rather than rewritten. Neither focus dial
+    is seeded (v4.2 D4) and neither is `apt_value` (D1). A Game_Session's pinned Snapshot is
+    deliberately **not** a read path — completing it would change what a table computes without the
+    DM asking (v3 D7).
+  **No `SUPPORTED_SCHEMA_VERSION` bump**, and this is the worked example of *bump **or** migrate*
+  from the other branch: a bump makes `loadConfiguration` refuse the document, which is exactly the
+  data the completion exists to keep readable, and the change is additive-optional in both directions
+  with no field moved. One consequence worth knowing, because it is **not** a no-op: a ruleset with
+  no `point_buy` curve used to buy stat points 1:1 (ARC-02's fallback) and now buys off the seeded
+  table. The constants' seeds all match their readers' fallbacks; that curve's does not.
+  A **test fixture that round-trips a whole ruleset must state all eight** —
+  `services/coreDialBackfill.fixtures.ts`'s `withCoreDials` fills one at stable ids — and a fixture
+  must not borrow a dial's name for an ordinary entry, since the panels no longer list those.
 - **A curve's `name` follows the same identifier rule as a constant's**, and so does each of its
   **column names**, which are formula segments (`curve.point_buy.main_type(3)`). Its `rows` must
   carry unique keys sorted ascending with one value per column, and a `reverse` curve's value

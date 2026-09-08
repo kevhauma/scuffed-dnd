@@ -14,11 +14,17 @@
  * Characters are deliberately not passed to `findReferences` — a constant is only ever named from
  * a configuration formula, and no character field can point at one.
  *
- * **Validates: Concept 05; Concept 00 §6; Requirements 2.5, 2.6**
+ * **Since TICKET-CORE-02 the list this panel draws is the User's constants only** — the dials a
+ * calculator reads by name are filtered out and get dedicated fields on the panels they govern
+ * (v4.2 D2, D3). See {@link useConstantManager}'s `constants` for why that is a filter over a list
+ * rather than a move of the data.
+ *
+ * **Validates: Requirement 23; Concept 05; Concept 00 §6; Requirements 2.5, 2.6**
  */
 
 import { useMemo } from 'react';
 import { useForm } from 'react-hook-form';
+import { isCoreDialName } from '#shared/engine/coreDials';
 import {
   type EntityReference,
   findReferences,
@@ -60,7 +66,27 @@ export function useConstantManager() {
   const form = useForm<ConstantFormData>({ defaultValues: EMPTY_FORM });
   const dialog = useEntityDialog(form);
 
-  const constants = useMemo(() => config?.constants ?? [], [config]);
+  /**
+   * The constants this panel is about — the User's, not the engine's (TICKET-CORE-02, v4.2 D3)
+   *
+   * The eight dials a calculator reads by name are filtered **out of the list**, because the four
+   * panel tickets of v4.2 give each one a labelled home next to what it affects. This is a display
+   * filter and nothing more: the entries stay in `config.constants`, so `const.points_per_level`
+   * keeps resolving in a User formula and keeps appearing in autocomplete
+   * ([`scoping.ts`](../../../../shared/engine/formula/scoping.ts) builds the namespace from that
+   * array). Moving them out of the document would break the formula namespace; hiding them from one
+   * list does not.
+   *
+   * Everything downstream reads this rather than the config — the search, the empty state, the
+   * usage index and the shell's search box — so the panel counts what it draws.
+   */
+  const constants = useMemo(() => {
+    const stated = config?.constants ?? [];
+    return stated.filter((constant) => {
+      const isDial = isCoreDialName(constant.name);
+      return !isDial;
+    });
+  }, [config]);
 
   const search = useSearch();
   /**
@@ -142,15 +168,15 @@ export function useConstantManager() {
       ...(unit ? { unit } : {}),
     };
 
-    const collision = dialog.editingId
+    const refusal = dialog.editingId
       ? // Goes through the store's rename-safe update, so renaming re-spells every formula. The
         // unit is spelled out rather than omitted: `updateConstant` shallow-merges, where a missing
         // key means "unchanged", so an emptied field would otherwise come straight back.
         updateConstant(dialog.editingId, { ...constant, unit: unit || undefined })
       : addConstant(constant);
 
-    if (collision) {
-      form.setError('name', { message: collision.message });
+    if (refusal) {
+      form.setError('name', { message: refusal.message });
       return;
     }
 

@@ -15,11 +15,17 @@
  * `overridden` are three arrays on one index. **The reports** are session state — what the last
  * regeneration did — so they are local rather than persisted.
  *
- * **Validates: Concept 06; Concept 00 §1.1, §6**
+ * **Since TICKET-CORE-02 the list this panel draws is the User's curves only** — `point_buy` and
+ * `xp_thresholds` are filtered out and get embedded grids on the panels that own them (v4.2 D2,
+ * D3). A rename that would take `point_buy`'s `main` column away is refused by `updateCurve`, which
+ * is why this hook renders whatever that action hands back rather than deciding for itself.
+ *
+ * **Validates: Requirement 23; Concept 06; Concept 00 §1.1, §6**
  */
 
 import { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { isCoreDialName } from '#shared/engine/coreDials';
 import type { RegenerationReport } from '#shared/engine/curveGenerator';
 import { flagColumnAsOverridden } from '#shared/engine/curveGenerator';
 import {
@@ -30,7 +36,7 @@ import {
 import { validateFormulaChange } from '#shared/engine/formula/formulaChange';
 import { FORMULA_OWNER, scopeFor } from '#shared/engine/formula/scoping';
 import type { Curve, CurveColumn } from '#shared/types';
-import type { UniquenessRefusal } from '../../../stores/configStore';
+import type { WriteRefusal } from '../../../stores/configStore';
 import { useConfigStore } from '../../../stores/configStore';
 import { useSearch } from '../../shared/useSearch';
 import { useGuardedDelete } from '../shared/useGuardedDelete';
@@ -85,7 +91,22 @@ export function useCurveManager() {
   const curveForm = useForm<CurveFormData>({ defaultValues: EMPTY_CURVE });
   const columnForm = useForm<ColumnFormData>({ defaultValues: EMPTY_COLUMN });
 
-  const curves = useMemo(() => config?.curves ?? [], [config]);
+  /**
+   * The curves this panel is about — the User's, not the engine's (TICKET-CORE-02, v4.2 D3)
+   *
+   * `point_buy` and `xp_thresholds` are filtered out and given embedded grids on the panels that
+   * own them (v4.2 D2: point buy on Stats, XP thresholds on Progression). A **display filter**, not
+   * a data move — both stay in `config.curves`, so `curve.point_buy.main(x)` keeps resolving and
+   * keeps appearing in autocomplete. `useConstantManager` says the same thing about the constants
+   * at more length.
+   */
+  const curves = useMemo(() => {
+    const stated = config?.curves ?? [];
+    return stated.filter((curve) => {
+      const isDial = isCoreDialName(curve.name);
+      return !isDial;
+    });
+  }, [config]);
 
   const search = useSearch();
   // Both spellings, for the reason `ConstantsConfigPanel` searches both: a formula reads a curve as
@@ -151,7 +172,7 @@ export function useCurveManager() {
 
     // The name-is-taken rule lives in `addCurve`/`updateCurve` (CR-17), which every write path goes
     // through; this renders what they refuse
-    let collision: UniquenessRefusal | null = null;
+    let collision: WriteRefusal | null = null;
 
     if (editingCurveId) {
       // The rename-safe update, so re-spelling a curve re-spells every formula calling it

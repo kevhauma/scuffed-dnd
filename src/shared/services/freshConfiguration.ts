@@ -31,26 +31,22 @@ import type {
 import { SUPPORTED_SCHEMA_VERSION } from '../types/config';
 
 /**
- * The constants a fresh ruleset starts with (Concept 05's seed table)
+ * The seeded core dials, as constants a document can hold (TICKET-CORE-01)
  *
- * Seeded rather than left empty because these are the levers the source sheet actually turns, and
- * a constant is data, not behaviour: `points_per_level` was here before anything read it
- * (TICKET-RES-02 does now), which is the point — the User can retune the ruleset before the feature
- * that consumes the number exists.
+ * **Derived rather than restated.** Their names, seeds and descriptions come from
+ * [`engine/coreDials.ts`](../engine/coreDials.ts), which is what makes the seeded set and the
+ * *read* set the same set — `race_count` was registered with a fallback and no seed entry for a
+ * whole milestone, and nothing noticed. Registering a ninth `namedConstant` dial now seeds it, with
+ * no edit here.
  *
- * **The core dials are derived rather than restated** (TICKET-CORE-01). Their names, seeds and
- * descriptions come from [`engine/coreDials.ts`](../engine/coreDials.ts), which is what makes the
- * seeded set and the *read* set the same set — `race_count` was registered with a fallback and no
- * seed entry for a whole milestone, and nothing noticed. Registering a ninth `namedConstant` dial
- * now seeds it, with no edit here.
+ * Exported since TICKET-CORE-02, because a ruleset that arrives **missing** one gains it at exactly
+ * these values on read ([`coreDialBackfill.ts`](./coreDialBackfill.ts)). A second builder there
+ * would be a second set of seeds to keep in step, which is the drift CORE-01 exists to end.
  *
- * **`apt_value` is not one of them and is still seeded**, which is v4.2 D1's point rather than an
- * oversight: no calculator reads it — it enters the engine through the User's own stat formula
- * `max(1, round(stats.speed / const.apt_value))` — so it is an ordinary constant the ruleset ships
- * with, deletable like any other.
+ * @returns One fresh `Constant` per seeded dial, with a new id each call
  */
-function createSeedConstants(): Constant[] {
-  const coreDials = SEEDED_CONSTANT_DIALS.map((dial) => {
+export function createCoreDialConstants(): Constant[] {
+  return SEEDED_CONSTANT_DIALS.map((dial) => {
     const constant: Constant = {
       id: crypto.randomUUID(),
       name: dial.name,
@@ -61,6 +57,24 @@ function createSeedConstants(): Constant[] {
     if (dial.unit !== undefined) constant.unit = dial.unit;
     return constant;
   });
+}
+
+/**
+ * The constants a fresh ruleset starts with (Concept 05's seed table)
+ *
+ * Seeded rather than left empty because these are the levers the source sheet actually turns, and
+ * a constant is data, not behaviour: `points_per_level` was here before anything read it
+ * (TICKET-RES-02 does now), which is the point — the User can retune the ruleset before the feature
+ * that consumes the number exists.
+ *
+ * **`apt_value` is not a core dial and is still seeded**, which is v4.2 D1's point rather than an
+ * oversight: no calculator reads it — it enters the engine through the User's own stat formula
+ * `max(1, round(stats.speed / const.apt_value))` — so it is an ordinary constant the ruleset ships
+ * with, deletable like any other, and it is deliberately **not** backfilled onto a ruleset that
+ * dropped it.
+ */
+function createSeedConstants(): Constant[] {
+  const coreDials = createCoreDialConstants();
 
   const aptValue: Constant = {
     id: crypto.randomUUID(),
@@ -124,8 +138,14 @@ const POINT_BUY_HAND_ROWS: readonly (readonly [key: number, non: number, sub: nu
  * [`engine/coreDials.ts`](../engine/coreDials.ts) (TICKET-CORE-01) and only their tables are
  * authored here — a curve's shape is columns, rows, a generator and two lookup rules, none of which
  * the registry is the place for.
+ *
+ * Exported since TICKET-CORE-02 for {@link createCoreDialConstants}' reason: a ruleset arriving
+ * without one of them gains this exact table on read, rather than a second one authored beside the
+ * backfill.
+ *
+ * @returns Both core curves, with fresh ids each call
  */
-function createSeedCurves(): Curve[] {
+export function createCoreDialCurves(): Curve[] {
   const pointBuy: Curve = {
     id: crypto.randomUUID(),
     name: POINT_BUY_CURVE.name,
@@ -255,7 +275,7 @@ export function createFreshConfiguration(name: string): Configuration {
     races: [],
     currencyTiers: [],
     constants: createSeedConstants(),
-    curves: createSeedCurves(),
+    curves: createCoreDialCurves(),
     diceLadders: ladders,
     rollDefinitions: rolls,
     createdAt: now,

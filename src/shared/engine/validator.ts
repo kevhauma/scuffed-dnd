@@ -39,7 +39,7 @@ import type {
 } from '../types/config';
 import { CREATURE_LIST } from '../types/config';
 import type { ValidationIssue, ValidationReport } from '../types/validation';
-import { POINT_BUY_CURVE } from './coreDials';
+import { CORE_DIALS, isConstantDial, POINT_BUY_CURVE } from './coreDials';
 import { creatureTermName, creatureTermsOf } from './creatureTerms';
 import { cellKey, isWithinLayout } from './equipmentLayout';
 import { buildReferenceResolver, skillMemberName, statMemberName } from './formula/references';
@@ -112,6 +112,7 @@ const ISSUE_SOURCES: readonly ((config: Configuration) => ValidationIssue[])[] =
   raceIdentityIssues,
   archetypeIssues,
   pointBuyCurveIssues,
+  coreDialValueIssues,
   currencyTierIssues,
   statAbbreviationIssues,
   duplicateNameIssues,
@@ -753,6 +754,50 @@ function pointBuyCurveIssues(config: Configuration): ValidationIssue[] {
       entityId: pointBuy.id,
       entityName: pointBuy.displayName,
     }));
+}
+
+/**
+ * Core dials the ruleset states at a value their reader cannot use (TICKET-CORE-02)
+ *
+ * **Reported rather than repaired**, which is the half of the backfill rule that needs saying out
+ * loud. [`coreDialBackfill.ts`](../services/coreDialBackfill.ts) *adds* a dial a document is
+ * missing; it never rewrites one a document states, so `race_count: 2.5` and `bonus_divider: 0`
+ * survive the read exactly as the User typed them. What happens then is invisible without this: the
+ * reader's own predicate rejects the value and `namedConstant` falls back to the seed, so the page
+ * shows one number and the calculator uses another. A warning rather than an error, because the
+ * ruleset still computes — with the documented default, which is what the message says.
+ *
+ * Both kinds of constant dial are checked, the two unseeded focus ones included: *absent* is a real
+ * answer for those (v4.2 D4) and is silent here, but *present and unusable* is the same defect it
+ * is anywhere else. Curve dials have no `accepts` — a table's usability is `curveIssues`' subject.
+ *
+ * @param config - The ruleset to check
+ * @returns One warning per stated dial whose value its reader will not take
+ */
+function coreDialValueIssues(config: Configuration): ValidationIssue[] {
+  const constants = config.constants ?? [];
+
+  const reachable = CORE_DIALS.filter(isConstantDial);
+
+  return reachable.flatMap((dial) => {
+    const stated = constants.find((constant) => constant.name === dial.name);
+    if (stated === undefined) return [];
+
+    const finite = Number.isFinite(stated.value);
+    const usable = finite && dial.accepts(stated.value);
+    if (usable) return [];
+
+    return [
+      {
+        severity: 'warning' as const,
+        category: 'Data Consistency',
+        message: `The "${dial.name}" constant is set to ${stated.value}, which the engine cannot use — it will fall back to its default instead. ${dial.description}`,
+        entityType: 'constant',
+        entityId: stated.id,
+        entityName: stated.displayName,
+      },
+    ];
+  });
 }
 
 /**

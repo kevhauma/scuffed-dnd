@@ -59,6 +59,11 @@ stat blocks into the composition and enforces the cardinality.
    same constant here as in every formula, and a zero/negative/non-finite value falls back too
    (TICKET-FORM-07's no-`NaN`/`Infinity` rule applied outside the evaluator). If the ruleset ever
    needs the divisor to survive a rename, that is a `references.ts` scope of its own.
+   > **Superseded 2026-09-08 by [TICKET-CORE-02](../../v4.2_core_dials/tickets/TICKET-CORE-02-a-core-dial-cannot-be-deleted.md)
+   > ([Requirement 23](../../v1.0_foundation/requirements.md#requirement-23-core-dials--the-numbers-the-engine-reads-by-name)):**
+   > `race_blend_divisor` can no longer be renamed or deleted at all — the store and the server both
+   > refuse. The *fallback* stays, because a document that has not been read yet is a real state; what
+   > is gone is the User's ability to reach it by accident.
 4. **`createCharacter` is nullable now** — `Character | null`, the first thing the character store
    refuses outright. One production call site (`useCharacterCreation.handleConfirm`) handles it by
    staying put; `identityStepError` mirrors the same rule at the step that owns the choice, so the

@@ -129,6 +129,20 @@ interface CurveDial extends DialIdentity {
 
 export type CoreDial = SeededConstantDial | UnseededConstantDial | CurveDial;
 
+/**
+ * A dial that lives among a ruleset's **constants** — one number, with a rule for what counts
+ *
+ * Extracted on {@link DIAL_READER}, the union's discriminant, rather than on the `accepts` member
+ * the two constant shapes happen to share: {@link isConstantDial} narrows on `read`, and a type and
+ * its predicate keyed on different fields is a pair that can disagree without anything failing.
+ * (Give a future `CurveDial` an `accepts` — `coreDialValueIssues` leaves that door open — and an
+ * `accepts`-keyed `Extract` would silently take it in while the predicate still refused it.)
+ */
+export type ConstantDial = Extract<
+  CoreDial,
+  { read: typeof DIAL_READER.NAMED_CONSTANT | typeof DIAL_READER.OPTIONAL_CONSTANT }
+>;
+
 /** A divisor: zero or negative would make every value it produces `Infinity` or `NaN` */
 function isPositive(value: number): boolean {
   return value > 0;
@@ -315,6 +329,36 @@ export const CORE_DIALS: readonly CoreDial[] = [
   POINT_BUY_CURVE,
   XP_THRESHOLDS_CURVE,
 ];
+
+/**
+ * Whether a dial is one of a ruleset's constants rather than one of its curves (TICKET-CORE-02)
+ *
+ * The discriminant read the other way round: `curveLookup` is the only reader that finds a table,
+ * so everything else is a constant. Written here rather than at the two call sites — the protection
+ * predicate, which picks which collection to look in, and the validator, which asks each stated
+ * dial whether its value is usable — because both would otherwise reach for a cast.
+ *
+ * @param dial A registered dial
+ * @returns Whether it is a constant, narrowed to {@link ConstantDial}
+ */
+export function isConstantDial(dial: CoreDial): dial is ConstantDial {
+  return dial.read !== DIAL_READER.CURVE_LOOKUP;
+}
+
+/**
+ * Whether a constant or curve name is one the engine reads by name (TICKET-CORE-02)
+ *
+ * The registry's own answer to *is this one of ours?*, which is what the Constants and Curves
+ * panels filter their lists with (v4.2 D3) and what a future surface should ask rather than
+ * comparing against a list of its own. Names are unique across the registry and a constant and a
+ * curve cannot share one, so one predicate serves both collections.
+ *
+ * @param name The `name` a constant or curve carries — the spelling a formula would use
+ * @returns Whether the registry claims it
+ */
+export function isCoreDialName(name: string): boolean {
+  return CORE_DIALS.some((dial) => dial.name === name);
+}
 
 /** Whether a dial is one a fresh configuration states outright */
 function isSeededConstantDial(dial: CoreDial): dial is SeededConstantDial {

@@ -460,6 +460,18 @@ Two families of judgement, both concrete here rather than generic.
   unrelated changes.
 - **Persistence belongs to the store action**: patch state, then call the storage service in the
   same action. Components never call `saveConfiguration`/`saveCharacters`/`localStorage`.
+- **A refusal a store action can give belongs in the Kernel when the server has to give it too**
+  (TICKET-CORE-02). `coreDialRefusals(before, after)` is one predicate over *two documents*, so the
+  browser asks it about `(state, candidate)` and the route asks it about `(stored row, submitted
+  body)` — which is what makes the rule un-routable-around rather than a courtesy. Build the
+  candidate, ask, refuse before persisting; the store owns *when* the question is asked and the
+  Kernel owns the answer and its sentence, so all three surfaces render one wording.
+- **Two refusals down one channel are told apart by shape, never by a nullable field.** Deletes
+  answer `EntityReference[] | CoreDialRefusal`, and the protected arm's `BlockedDelete` has **no
+  `force` field at all** rather than an unused one — a shape that cannot represent an override is one
+  no later edit quietly grows one on. Widen only the actions that can actually produce the second
+  refusal (three of twenty here); widening all of them would make every panel read an outcome it can
+  never receive.
 - **A store action with two destinations branches once, and the rule it applies is the Kernel's.**
   `rulesetSync.ts` and `characterSync.ts` are the two modules that know how the server is reached;
   `playerActions.ts` holds the rules both roots run. An action is then a line deciding *where* and a

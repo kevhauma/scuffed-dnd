@@ -15,6 +15,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { calculateCharacter } from '#shared/engine/calculator';
 import { describeFormulaError, isFormulaError, numberOr } from '#shared/engine/formula/errors';
+import { withCoreDials } from '#shared/services/coreDialBackfill.fixtures';
 import type { Character } from '#shared/types/character';
 import type { Configuration } from '#shared/types/config';
 import type { FormulaError } from '#shared/types/formula';
@@ -407,7 +408,12 @@ describe('recalculation flows', () => {
     expect(withRaceless.statValues.DEX).toBe(5);
   });
   it('keeps a character computing the same numbers after a skill is renamed (TICKET-REF-01)', () => {
-    const config = createConfig();
+    // Completed first, because this one compares a ruleset against *itself* after a storage round
+    // trip: `loadConfiguration` gives a document its missing core dials (TICKET-CORE-02), and an
+    // incomplete fixture would come back with a `point_buy` table it did not go in with — which is
+    // a real change to what a point buys, and not the rename this test is about
+    const authored = createConfig();
+    const config = withCoreDials(authored);
     const character = createCharacter();
     useConfigStore.getState().replaceConfig(config);
     useCharacterStore.setState({ characters: [character], isLoaded: true });

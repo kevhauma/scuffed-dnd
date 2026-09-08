@@ -5,7 +5,10 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CoreDialRefusal } from '#shared/engine/coreDialProtection';
+import { CORE_DIAL_LOSS } from '#shared/engine/coreDialProtection';
 import { creatureTermName } from '#shared/engine/creatureTerms';
+import type { EntityReference } from '#shared/engine/dependencies';
 import { toStoredConfiguration } from '#shared/engine/formula/references';
 // Two complementary validators, both used here: the engine's checks a loaded ruleset's referential
 // integrity, the service's checks *imported JSON shape* (CR-21 gave them names that say which).
@@ -34,8 +37,30 @@ import type {
 import { CREATURE_LIST } from '#shared/types/config';
 import * as storage from '../services/storage';
 import { useCharacterStore } from './characterStore';
+import type { DeleteResult } from './configStore';
 import { useConfigStore } from './configStore';
 import { useUIStore } from './uiStore';
+
+/**
+ * The reference list a delete came back with, or a failure
+ *
+ * A delete answers with one of two refusals since TICKET-CORE-02 — a list of what points at the
+ * entity, or a core-dial protection — so a test that wants one says which rather than casting.
+ */
+function referencesIn(outcome: DeleteResult): EntityReference[] {
+  if (!Array.isArray(outcome)) {
+    throw new Error(`Expected a reference list, got a ${outcome.loss} refusal for ${outcome.dial}`);
+  }
+  return outcome;
+}
+
+/** The core-dial refusal a delete came back with, or a failure */
+function protectionIn(outcome: DeleteResult): CoreDialRefusal {
+  if (Array.isArray(outcome)) {
+    throw new Error(`Expected a core-dial refusal, got ${outcome.length} references`);
+  }
+  return outcome;
+}
 
 // Mock storage service
 vi.mock('../services/storage', () => ({
@@ -1866,6 +1891,9 @@ describe('ConfigStore', () => {
     });
 
     it('refuses to delete a constant a formula names, and says which', () => {
+      // `apt_value` rather than one of the core dials, deliberately: those are refused by the
+      // stricter guard before the walker runs (TICKET-CORE-02), so a dial here would pass this test
+      // while proving nothing about references
       useConfigStore.getState().addStat({
         id: 'id-hp',
         name: 'Health',
@@ -1875,18 +1903,18 @@ describe('ConfigStore', () => {
         countsTowardTotal: true,
         isResource: false,
         rounding: 'none',
-        formula: '10 / const.bonus_divider',
+        formula: '10 / const.apt_value',
       });
-      const divider = useConfigStore
+      const apt = useConfigStore
         .getState()
-        .config?.constants?.find((constant) => constant.name === 'bonus_divider');
+        .config?.constants?.find((constant) => constant.name === 'apt_value');
 
-      const references = useConfigStore.getState().deleteConstant(divider?.id as string);
+      const outcome = useConfigStore.getState().deleteConstant(apt?.id as string);
+      const references = referencesIn(outcome);
 
-      expect(references.map((reference) => reference.holderName)).toEqual(['Health']);
-      expect(useConfigStore.getState().config?.constants?.some((c) => c.id === divider?.id)).toBe(
-        true
-      );
+      const holders = references.map((reference) => reference.holderName);
+      expect(holders).toEqual(['Health']);
+      expect(useConfigStore.getState().config?.constants?.some((c) => c.id === apt?.id)).toBe(true);
     });
 
     it('refuses a name another constant already holds, writing nothing (CR-17)', () => {
@@ -1914,7 +1942,9 @@ describe('ConfigStore', () => {
         .getState()
         .updateConstant(apt?.id as string, { name: 'bonus_divider' });
 
-      expect(refusal?.field).toBe('name');
+      // The **collision** refusal, not the core-dial one: the name is taken, which is checked first
+      // because it is the truer statement about what the User just did
+      expect(refusal).toMatchObject({ field: 'name', value: 'bonus_divider' });
       expect(useConfigStore.getState().config?.constants?.find((c) => c.id === apt?.id)?.name).toBe(
         'apt_value'
       );
@@ -1931,17 +1961,234 @@ describe('ConfigStore', () => {
         countsTowardTotal: true,
         isResource: false,
         rounding: 'none',
-        formula: '10 / const.bonus_divider',
+        formula: '10 / const.apt_value',
       });
-      const divider = useConfigStore
+      const apt = useConfigStore
         .getState()
-        .config?.constants?.find((constant) => constant.name === 'bonus_divider');
+        .config?.constants?.find((constant) => constant.name === 'apt_value');
 
-      useConfigStore.getState().updateConstant(divider?.id as string, { name: 'bonus_scale' });
+      useConfigStore.getState().updateConstant(apt?.id as string, { name: 'apt_scale' });
 
       expect(
         useConfigStore.getState().config?.stats.find((candidate) => candidate.formula)?.formula
-      ).toBe('10 / const.bonus_scale');
+      ).toBe('10 / const.apt_scale');
+    });
+  });
+
+  describe('Core dials cannot be deleted or renamed (TICKET-CORE-02)', () => {
+    beforeEach(() => {
+      useConfigStore.getState().initializeConfig('Test');
+      useCharacterStore.setState({ characters: [], isLoaded: true });
+      vi.clearAllMocks();
+    });
+
+    /** The stored constant a registered dial's name belongs to */
+    function dial(name: string) {
+      const constants = useConfigStore.getState().config?.constants ?? [];
+      return constants.find((constant) => constant.name === name);
+    }
+
+    /** The stored curve a registered dial's name belongs to */
+    function dialCurve(name: string) {
+      const curves = useConfigStore.getState().config?.curves ?? [];
+      return curves.find((candidate) => candidate.name === name);
+    }
+
+    it.each(['bonus_divider', 'points_per_level', 'race_blend_divisor', 'race_count'])(
+      'refuses to delete the %s constant, with no reference list and no override',
+      (name) => {
+        const stated = dial(name);
+
+        const outcome = useConfigStore.getState().deleteConstant(stated?.id as string);
+        const refusal = protectionIn(outcome);
+
+        expect(refusal.dial).toBe(name);
+        expect(refusal.loss).toBe(CORE_DIAL_LOSS.DELETED);
+        expect(refusal.message).toContain(name);
+        const survivor = dial(name);
+        expect(survivor).toBeDefined();
+        expect(storage.saveConfiguration).not.toHaveBeenCalled();
+      }
+    );
+
+    it.each(['focus_chosen', 'focus_other'])(
+      'refuses to delete the %s constant once a ruleset states it, though nothing seeds it',
+      (name) => {
+        // The two exempt dials (v4.2 D4): absent is a real answer, so nothing puts them here — but
+        // a ruleset that *has* chosen to play with focus may not silently stop.
+        //
+        // Arranged by writing the state rather than through `addConstant`, which refuses a core
+        // dial's name: a focus dial reaches a ruleset by import or by the field SKL-06 gives it,
+        // never by somebody typing the name into the Add dialog
+        const stated = {
+          id: `id-${name}`,
+          name,
+          displayName: name,
+          description: 'A focus weight this ruleset states.',
+          value: 1.5,
+        };
+        const before = useConfigStore.getState().config as Configuration;
+        const constants = [...(before.constants ?? []), stated];
+        useConfigStore.setState({ config: { ...before, constants } });
+
+        const outcome = useConfigStore.getState().deleteConstant(stated.id);
+        const refusal = protectionIn(outcome);
+
+        expect(refusal.dial).toBe(name);
+        const survivor = dial(name);
+        expect(survivor).toBeDefined();
+      }
+    );
+
+    it.each(['point_buy', 'xp_thresholds'])('refuses to delete the %s curve', (name) => {
+      const stated = dialCurve(name);
+
+      const outcome = useConfigStore.getState().deleteCurve(stated?.id as string);
+      const refusal = protectionIn(outcome);
+
+      expect(refusal.dial).toBe(name);
+      expect(refusal.loss).toBe(CORE_DIAL_LOSS.DELETED);
+      const survivor = dialCurve(name);
+      expect(survivor).toBeDefined();
+    });
+
+    it.each(['bonus_divider', 'points_per_level', 'race_blend_divisor', 'race_count'])(
+      'refuses to rename the %s constant, rather than following it into the calculator',
+      (name) => {
+        const stated = dial(name);
+
+        const refusal = useConfigStore
+          .getState()
+          .updateConstant(stated?.id as string, { name: `${name}_renamed` });
+
+        expect(refusal).toMatchObject({ dial: name, loss: CORE_DIAL_LOSS.RENAMED });
+        const survivor = dial(name);
+        expect(survivor?.id).toBe(stated?.id);
+        expect(storage.saveConfiguration).not.toHaveBeenCalled();
+      }
+    );
+
+    it.each(['point_buy', 'xp_thresholds'])('refuses to rename the %s curve', (name) => {
+      const stated = dialCurve(name);
+
+      const refusal = useConfigStore
+        .getState()
+        .updateCurve(stated?.id as string, { name: `${name}_renamed` });
+
+      expect(refusal).toMatchObject({ dial: name, loss: CORE_DIAL_LOSS.RENAMED });
+      const survivor = dialCurve(name);
+      expect(survivor?.id).toBe(stated?.id);
+    });
+
+    it.each(['main', 'sub', 'non'])(
+      'refuses to delete point_buy’s %s column, which an archetype routes through',
+      (columnName) => {
+        const pointBuy = dialCurve('point_buy');
+        const column = pointBuy?.columns.find((candidate) => candidate.name === columnName);
+
+        const outcome = useConfigStore
+          .getState()
+          .deleteCurveColumn(pointBuy?.id as string, column?.id as string);
+        const refusal = protectionIn(outcome);
+
+        expect(refusal.dial).toBe('point_buy');
+        expect(refusal.loss).toBe(CORE_DIAL_LOSS.COLUMN_DELETED);
+        expect(refusal.message).toContain(columnName);
+
+        const kept = dialCurve('point_buy')?.columns.map((candidate) => candidate.name);
+        expect(kept).toContain(columnName);
+      }
+    );
+
+    it('lets a further point_buy column be added and then deleted again', () => {
+      const pointBuy = dialCurve('point_buy');
+      const added = { id: 'id-extra', name: 'heroic' };
+      useConfigStore.getState().addCurveColumn(pointBuy?.id as string, added);
+
+      const outcome = useConfigStore.getState().deleteCurveColumn(pointBuy?.id as string, added.id);
+
+      expect(outcome).toEqual([]);
+      const kept = dialCurve('point_buy')?.columns.map((candidate) => candidate.name);
+      expect(kept).toEqual(['non', 'sub', 'main']);
+    });
+
+    it('leaves a core dial’s value, description and generator fully editable', () => {
+      // The entry is protected, not the number — retuning is the whole reason the dials exist
+      const perLevel = dial('points_per_level');
+      const pointBuy = dialCurve('point_buy');
+      const columns = (pointBuy?.columns ?? []).map((column) =>
+        column.name === 'main' ? { ...column, generator: '1.5 * (key + 1)' } : column
+      );
+
+      const valueRefusal = useConfigStore
+        .getState()
+        .updateConstant(perLevel?.id as string, { value: 7, description: 'Retuned.' });
+      const curveRefusal = useConfigStore.getState().updateCurve(pointBuy?.id as string, {
+        columns,
+      });
+
+      expect(valueRefusal).toBeNull();
+      expect(curveRefusal).toBeNull();
+      const retuned = dial('points_per_level');
+      expect(retuned?.value).toBe(7);
+      expect(retuned?.description).toBe('Retuned.');
+      const regenerated = dialCurve('point_buy');
+      const main = regenerated?.columns.find((column) => column.name === 'main');
+      expect(main?.generator).toBe('1.5 * (key + 1)');
+    });
+
+    it('refuses a forced delete too, because there is nothing for an override to weigh', () => {
+      const stated = dial('bonus_divider');
+
+      const outcome = useConfigStore
+        .getState()
+        .deleteConstant(stated?.id as string, { force: true });
+      const refusal = protectionIn(outcome);
+
+      expect(refusal.dial).toBe('bonus_divider');
+      const survivor = dial('bonus_divider');
+      expect(survivor).toBeDefined();
+    });
+
+    it.each(['focus_chosen', 'focus_other'])(
+      'refuses to add a constant claiming the %s dial’s name, rather than filtering it out of sight',
+      (name) => {
+        // The one core-dial write a collision check cannot catch: D4 keeps these two unseeded and
+        // unbackfilled, so nothing is already holding the name. Without this the write would
+        // succeed and the row would never appear, because the panel filters the core set out of its
+        // list (v4.2 D3) — a save that produces nothing
+        const claimed = {
+          id: 'id-claim',
+          name,
+          displayName: 'Mine',
+          description: 'Typed into the Add dialog.',
+          value: 1.5,
+        };
+
+        const refusal = useConfigStore.getState().addConstant(claimed);
+
+        expect(refusal?.field).toBe('name');
+        expect(refusal?.message).toContain(name);
+        const added = dial(name);
+        expect(added).toBeUndefined();
+      }
+    );
+
+    it('refuses to add a curve claiming a core dial’s name', () => {
+      // Arranged against a ruleset holding no curves at all, so the collision check has nothing to
+      // say and the refusal can only be the core-dial one. A real ruleset always states both curves
+      // — this is the check answering for the right reason rather than by accident
+      const before = useConfigStore.getState().config as Configuration;
+      const seeded = dialCurve('point_buy') as Curve;
+      useConfigStore.setState({ config: { ...before, curves: [] } });
+      const claimed = { ...seeded, id: 'id-claim', displayName: 'Mine' };
+
+      const refusal = useConfigStore.getState().addCurve(claimed);
+
+      expect(refusal?.field).toBe('name');
+      expect(refusal?.message).toContain('point_buy');
+      const added = dialCurve('point_buy');
+      expect(added).toBeUndefined();
     });
   });
 
@@ -2021,9 +2268,11 @@ describe('ConfigStore', () => {
         formula: 'curve.xp_table(STR)',
       });
 
-      const references = useConfigStore.getState().deleteCurve('id-xp');
+      const outcome = useConfigStore.getState().deleteCurve('id-xp');
+      const references = referencesIn(outcome);
 
-      expect(references.map((reference) => reference.holderName)).toEqual(['Level']);
+      const holders = references.map((reference) => reference.holderName);
+      expect(holders).toEqual(['Level']);
       expect(stored()).toBeDefined();
     });
 
@@ -2073,15 +2322,17 @@ describe('ConfigStore', () => {
     });
 
     it('re-spells a generator when a constant it names is renamed (TICKET-CRV-02)', () => {
+      // `apt_value` rather than `points_per_level`: renaming a core dial is refused outright since
+      // TICKET-CORE-02, so a dial here would test the refusal rather than the re-spelling
       useConfigStore.getState().addCurve({
         ...curve,
-        columns: [{ id: 'col-xp', name: 'xp_required', generator: 'key * const.points_per_level' }],
+        columns: [{ id: 'col-xp', name: 'xp_required', generator: 'key * const.apt_value' }],
       });
-      const perLevel = useConfigStore
+      const apt = useConfigStore
         .getState()
-        .config?.constants?.find((constant) => constant.name === 'points_per_level');
+        .config?.constants?.find((constant) => constant.name === 'apt_value');
 
-      useConfigStore.getState().updateConstant(perLevel?.id as string, { name: 'xp_step' });
+      useConfigStore.getState().updateConstant(apt?.id as string, { name: 'xp_step' });
 
       // A generator is a persisted formula, so it is id-resolved like every other (TICKET-REF-01)
       expect(
@@ -2093,18 +2344,18 @@ describe('ConfigStore', () => {
     it('refuses to delete a constant a generator names, and says which', () => {
       useConfigStore.getState().addCurve({
         ...curve,
-        columns: [{ id: 'col-xp', name: 'xp_required', generator: 'key * const.points_per_level' }],
+        columns: [{ id: 'col-xp', name: 'xp_required', generator: 'key * const.apt_value' }],
       });
-      const perLevel = useConfigStore
+      const apt = useConfigStore
         .getState()
-        .config?.constants?.find((constant) => constant.name === 'points_per_level');
+        .config?.constants?.find((constant) => constant.name === 'apt_value');
 
-      const references = useConfigStore.getState().deleteConstant(perLevel?.id as string);
+      const outcome = useConfigStore.getState().deleteConstant(apt?.id as string);
+      const references = referencesIn(outcome);
 
-      expect(references.map((reference) => reference.field)).toEqual(['generator']);
-      expect(useConfigStore.getState().config?.constants?.some((c) => c.id === perLevel?.id)).toBe(
-        true
-      );
+      const fields = references.map((reference) => reference.field);
+      expect(fields).toEqual(['generator']);
+      expect(useConfigStore.getState().config?.constants?.some((c) => c.id === apt?.id)).toBe(true);
     });
 
     it('reports nothing and writes nothing for a curve that is not there', () => {
@@ -2273,15 +2524,20 @@ describe('ConfigStore', () => {
     });
 
     it('removes a column without shifting the surviving override flags', () => {
+      // A **User-added** column is what gets removed: since TICKET-CORE-02 `point_buy` may not lose
+      // `non`, `sub` or `main`, and the property under test is about the splice rather than about
+      // which column it was. `first` is inserted, then flagged past, then taken away again.
       const id = curveId();
-      // Flag `main` at 3 points, then remove the column to its left
+      useConfigStore.getState().addCurveColumn(id, { id: 'col-first', name: 'first' });
       useConfigStore.getState().setCurveCell(id, 3, 'main', 99);
-      useConfigStore.getState().deleteCurveColumn(id, pointBuy()?.columns[0].id as string);
+
+      useConfigStore.getState().deleteCurveColumn(id, 'col-first');
 
       const row = pointBuy()?.rows.find((candidate) => candidate.key === 3);
-      expect(pointBuy()?.columns.map((column) => column.name)).toEqual(['sub', 'main']);
-      expect(row?.values).toEqual([2, 99]);
-      expect(row?.overridden).toEqual([false, true]);
+      const names = pointBuy()?.columns.map((column) => column.name);
+      expect(names).toEqual(['non', 'sub', 'main']);
+      expect(row?.values).toEqual([1, 2, 99]);
+      expect(row?.overridden).toEqual([false, false, true]);
     });
 
     it('adds and removes rows in key order', () => {

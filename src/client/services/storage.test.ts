@@ -5,6 +5,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { withCoreDials } from '#shared/services/coreDialBackfill.fixtures';
 import type { Character } from '#shared/types/character';
 import type { Configuration } from '#shared/types/config';
 import {
@@ -147,7 +148,9 @@ describe('Storage Service', () => {
 
   describe('loadConfiguration', () => {
     it('should load configuration from localStorage', () => {
-      const config: Configuration = {
+      // Complete, so the load is an identity: a stored ruleset missing a core dial gains it here
+      // (TICKET-CORE-02), which the block at the bottom of this file covers on its own
+      const config: Configuration = withCoreDials({
         id: 'test-config',
         name: 'Test Config',
         version: '1.0.0',
@@ -162,9 +165,10 @@ describe('Storage Service', () => {
         currencyTiers: [],
         createdAt: '2024-01-01T00:00:00Z',
         updatedAt: '2024-01-01T00:00:00Z',
-      };
+      });
 
-      localStorage.setItem('dnd_builder_config', JSON.stringify(config));
+      const serialized = JSON.stringify(config);
+      localStorage.setItem('dnd_builder_config', serialized);
 
       const loaded = loadConfiguration();
       expect(loaded).toEqual(config);
@@ -496,7 +500,7 @@ describe('Storage Service', () => {
   });
 
   describe('reference form at the storage boundary (TICKET-REF-01)', () => {
-    const config: Configuration = {
+    const config: Configuration = withCoreDials({
       id: 'test-config',
       name: 'Test Config',
       version: '1.0.0',
@@ -533,7 +537,7 @@ describe('Storage Service', () => {
       currencyTiers: [],
       createdAt: '2024-01-01',
       updatedAt: '2024-01-01',
-    };
+    });
 
     it('writes formulas with references resolved to ids', () => {
       saveConfiguration(config);
@@ -570,6 +574,127 @@ describe('Storage Service', () => {
       const loaded = loadConfiguration();
       expect(loaded?.stats[0].id).toBeTruthy();
       expect(loaded?.stats.find((candidate) => candidate.formula)?.formula).toBe('STR * 10');
+    });
+  });
+
+  describe('core dials are completed on read (TICKET-CORE-02)', () => {
+    /** A ruleset with nothing in it, so each case can say exactly what it does hold */
+    function base(): Configuration {
+      return {
+        id: 'test-config',
+        name: 'Test Config',
+        version: '1.0.0',
+        schemaVersion: 11,
+        stats: [],
+        skills: [],
+        materials: [],
+        materialCategories: [],
+        items: [],
+        equipmentSlots: [],
+        races: [],
+        currencyTiers: [],
+        createdAt: '2024-01-01',
+        updatedAt: '2024-01-01',
+      };
+    }
+
+    /** The same ruleset with every core dial stated, at ids a test can predict */
+    function complete(): Configuration {
+      const empty = base();
+      return withCoreDials(empty);
+    }
+
+    function store(overrides: Partial<Configuration>): void {
+      const empty = base();
+      const stored: Configuration = { ...empty, ...overrides };
+      const serialized = JSON.stringify(stored);
+      localStorage.setItem('dnd_builder_config', serialized);
+    }
+
+    /** What the loaded ruleset states, by name */
+    function loadedNames(): { constants: string[]; curves: string[] } {
+      const loaded = loadConfiguration();
+      return {
+        constants: (loaded?.constants ?? []).map((constant) => constant.name),
+        curves: (loaded?.curves ?? []).map((curve) => curve.name),
+      };
+    }
+
+    it('gives a ruleset that states none of them all six seeded dials', () => {
+      // The two focus dials are **not** among them (v4.2 D4): absent is a real answer there, and
+      // seeding them would switch focus skills on for a ruleset that never mentioned them
+      store({});
+
+      const named = loadedNames();
+      expect(named.constants).toEqual([
+        'bonus_divider',
+        'points_per_level',
+        'race_blend_divisor',
+        'race_count',
+      ]);
+      expect(named.curves).toEqual(['point_buy', 'xp_thresholds']);
+    });
+
+    it('adds only the one constant a ruleset is missing, keeping the User’s own values', () => {
+      const stated = complete();
+      const missingOne = (stated.constants ?? []).filter(
+        (constant) => constant.name !== 'race_count'
+      );
+      // A value that happens to equal the seed is still the User's, and is left alone
+      const retuned = missingOne.map((constant) =>
+        constant.name === 'bonus_divider'
+          ? { ...constant, value: 5, displayName: 'Mine' }
+          : constant
+      );
+      store({ constants: retuned, curves: stated.curves });
+
+      const loaded = loadConfiguration();
+      const divider = (loaded?.constants ?? []).find(
+        (constant) => constant.name === 'bonus_divider'
+      );
+      const count = (loaded?.constants ?? []).find((constant) => constant.name === 'race_count');
+
+      expect(divider?.displayName).toBe('Mine');
+      expect(divider?.id).toBe('fixture-dial-bonus_divider');
+      expect(count?.value).toBe(2);
+    });
+
+    it('adds the xp_thresholds curve to a ruleset that has point_buy and not it', () => {
+      const stated = complete();
+      const onlyPointBuy = (stated.curves ?? []).filter((curve) => curve.name === 'point_buy');
+      store({ constants: stated.constants, curves: onlyPointBuy });
+
+      const named = loadedNames();
+      expect(named.curves).toEqual(['point_buy', 'xp_thresholds']);
+      expect(named.constants).toEqual([
+        'bonus_divider',
+        'points_per_level',
+        'race_blend_divisor',
+        'race_count',
+      ]);
+    });
+
+    it('leaves an unusable value alone rather than repairing it', () => {
+      // Reported by `validateConfiguration`, never overwritten: the number is the User's, and a
+      // silent rewrite is a change they cannot see
+      const stated = complete();
+      const broken = (stated.constants ?? []).map((constant) =>
+        constant.name === 'race_count' ? { ...constant, value: 2.5 } : constant
+      );
+      store({ constants: broken, curves: stated.curves });
+
+      const loaded = loadConfiguration();
+      const count = (loaded?.constants ?? []).find((constant) => constant.name === 'race_count');
+      expect(count?.value).toBe(2.5);
+    });
+
+    it('leaves a complete ruleset byte-identical', () => {
+      const stated = complete();
+      const serialized = JSON.stringify(stated);
+      localStorage.setItem('dnd_builder_config', serialized);
+
+      const loaded = loadConfiguration();
+      expect(loaded).toEqual(stated);
     });
   });
 });

@@ -70,6 +70,11 @@ RES-01's level in place, this ticket derives the budget and retires the flat poo
    to re-spell and renaming the constant falls back to the seed rather than following. Zero is
    accepted as a legitimate ruleset ("levels grant no points"); only a negative or non-finite value
    falls back.
+   > **Superseded 2026-09-08 by [TICKET-CORE-02](../../v4.2_core_dials/tickets/TICKET-CORE-02-a-core-dial-cannot-be-deleted.md)
+   > ([Requirement 23](../../v1.0_foundation/requirements.md#requirement-23-core-dials--the-numbers-the-engine-reads-by-name)):**
+   > `points_per_level` cannot be renamed or deleted any more. The fallback stays for a document that
+   > has not been read yet; an unusable value is now *reported* by `validateConfiguration` rather than
+   > silently taking it.
 5. **Retiring a persisted field is now a refusal, not a drop.** `RETIRED_FIELDS` in
    `importExport.ts` maps each removed key to what replaced it and `validateConfiguration` errors on
    its presence, because importing a file authored under rules this build no longer applies would

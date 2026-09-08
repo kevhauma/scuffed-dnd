@@ -313,6 +313,14 @@ on every one of them, so internalise them before writing code:
    states each seeded one, derived from that list; a test walks the engine and fails on a call site
    naming a dial nobody registered. A constant only a **User formula** reads (`apt_value`) is not
    one of them.
+   **And a core dial cannot be deleted or renamed** (TICKET-CORE-02,
+   [Requirement 23](docs/v1.0_foundation/requirements.md#requirement-23-core-dials--the-numbers-the-engine-reads-by-name)),
+   nor can `point_buy` lose its `main` / `sub` / `non` columns. One Kernel predicate
+   ([`coreDialProtection.ts`](src/shared/engine/coreDialProtection.ts)) refuses the edit in the store
+   *and* on the server, with **no *Delete anyway*** — the value stays editable, the entry does not
+   move. A ruleset arriving without a seeded dial **gains it on read**
+   ([`coreDialBackfill.ts`](src/shared/services/coreDialBackfill.ts)); the Constants and Curves pages
+   do not list the eight, because each gets a field on the panel it governs.
 5. **Base components carry intrinsic styling only; feature components own layout.** See above.
 6. **Medieval theme tokens only.** No stock Tailwind palette, no hex literals. A new shade gets a
    named token in `styles.css`'s `@theme` block first.
@@ -409,6 +417,14 @@ carrying a user story, the as-is / to-be, and acceptance criteria.
 ## 9. Gotchas and current known issues
 
 - **`yarn check` ≠ `yarn run check`** — worth repeating; it will bite you exactly once.
+- **A test fixture must not use a core dial's name for an ordinary entry.** `bonus_divider` and
+  `point_buy` are protected and hidden from their panels since TICKET-CORE-02, so a fixture that
+  reaches for one to exercise a *referenced-entity* delete or a rename passes for the wrong reason —
+  or fails on a card the panel deliberately no longer draws. Four suites had to be renamed
+  (`crit_divider`, `stat_gain`). And a fixture that round-trips a whole ruleset — export → import,
+  or LocalStorage in and out — must state **all eight**, because a missing one is added on read and
+  the comparison stops being an identity. `shared/services/coreDialBackfill.fixtures.ts`'s
+  `withCoreDials` is the one-line answer, and it uses stable ids so two completions are one document.
 - **Tailwind v4 stale CSS**: after adding a new theme token to `styles.css`, the dev server can
   serve a stale CSS bundle. Hard-reload the browser before concluding your token doesn't work.
 - **`npx tsc --noEmit` is expected to show 2 errors.** They're enumerated in

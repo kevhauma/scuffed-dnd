@@ -13,6 +13,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Button } from '../../ui/Button/Button';
 import { ConfigEmptyState } from './ConfigEmptyState';
 import { ConfigPanelShell, NoConfigurationNotice } from './ConfigPanelShell';
+import { DELETE_BLOCK } from './useGuardedDelete';
 
 describe('NoConfigurationNotice', () => {
   it('should say a ruleset has to exist first', () => {
@@ -144,6 +145,7 @@ describe('ConfigPanelShell', () => {
         title="Races"
         description=""
         blocked={{
+          kind: DELETE_BLOCK.REFERENCED,
           label: 'Race Dwarf',
           references: [
             { holderKind: 'Character', holderName: 'Aria', field: 'raceIds', holderId: 'c1' },

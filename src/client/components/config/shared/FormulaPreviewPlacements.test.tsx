@@ -46,10 +46,12 @@ function stat(id: string, name: string, abbreviation: string): Stat {
   };
 }
 
+// A User's own curve rather than `point_buy`: the Curves panel does not list a core dial since
+// TICKET-CORE-02, and this suite drives the panel's own column dialog
 const pointBuy: Curve = {
   id: 'point-buy',
-  name: 'point_buy',
-  displayName: 'Point buy',
+  name: 'stat_gain',
+  displayName: 'Stat gain',
   description: '',
   keyName: 'points',
   columns: [{ id: 'main-col', name: 'main', generator: '0.75 * (key + 1)' }],

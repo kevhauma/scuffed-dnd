@@ -52,7 +52,7 @@ const config: Configuration = {
       countsTowardTotal: true,
       isResource: false,
       rounding: 'none',
-      formula: 'curve.point_buy.main(STR)',
+      formula: 'curve.stat_gain.main(STR)',
     },
   ],
   skills: [],
@@ -66,8 +66,8 @@ const config: Configuration = {
   curves: [
     {
       id: 'pb-id',
-      name: 'point_buy',
-      displayName: 'Point buy',
+      name: 'stat_gain',
+      displayName: 'Stat gain',
       description: 'What a point spent on a stat is worth.',
       keyName: 'points',
       columns: [
@@ -107,8 +107,8 @@ describe('CurvesConfigPanel', () => {
   it('should show each curve with its formula name, settings and grid', () => {
     render(<CurvesConfigPanel />);
 
-    expect(screen.getByText('curve.point_buy')).toBeDefined();
-    expect(screen.getByLabelText('Interpolation for Point buy')).toHaveProperty('value', 'step');
+    expect(screen.getByText('curve.stat_gain')).toBeDefined();
+    expect(screen.getByLabelText('Interpolation for Stat gain')).toHaveProperty('value', 'step');
     expect(screen.getByLabelText('main at points 1')).toHaveProperty('value', '1.5');
     // The generator is on the header, so the pattern is visible next to what it produced
     expect(screen.getByText('= 0.75 * (key + 1)')).toBeDefined();
@@ -232,7 +232,7 @@ describe('CurvesConfigPanel', () => {
   it('should persist a settings change through the store', () => {
     render(<CurvesConfigPanel />);
 
-    fireEvent.change(screen.getByLabelText('Out of range for Point buy'), {
+    fireEvent.change(screen.getByLabelText('Out of range for Stat gain'), {
       target: { value: 'extrapolate' },
     });
 
@@ -250,7 +250,7 @@ describe('CurvesConfigPanel', () => {
     await waitFor(() =>
       expect(
         useConfigStore.getState().config?.stats.find((candidate) => candidate.formula)?.formula
-      ).toBe('curve.point_buy.main_type(STR)')
+      ).toBe('curve.stat_gain.main_type(STR)')
     );
   });
 
@@ -260,7 +260,7 @@ describe('CurvesConfigPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete column main' }));
 
     const dialog = within(await screen.findByRole('dialog', { name: 'Still In Use' }));
-    expect(dialog.getByText(/Column Point buy · main cannot be deleted/)).toBeDefined();
+    expect(dialog.getByText(/Column Stat gain · main cannot be deleted/)).toBeDefined();
     expect(dialog.getByText(/Stat: Gain/)).toBeDefined();
     expect(stored()?.columns).toHaveLength(2);
   });
@@ -335,7 +335,7 @@ describe('CurvesConfigPanel', () => {
     fireEvent.change(dialog.getByLabelText(/Column Name/), { target: { value: 'main' } });
     fireEvent.click(dialog.getByRole('button', { name: 'Add Column' }));
 
-    expect(await screen.findByText(/Point buy already has a column named main/)).toBeDefined();
+    expect(await screen.findByText(/Stat gain already has a column named main/)).toBeDefined();
     expect(stored()?.columns).toHaveLength(2);
   });
 
@@ -352,20 +352,20 @@ describe('CurvesConfigPanel', () => {
     expect(await screen.findByText(/Use lowercase letters, digits and underscores/)).toBeDefined();
 
     // A duplicate splits identity from behaviour — the same argument as for constants
-    fireEvent.change(dialog.getByLabelText(/Formula Name/), { target: { value: 'point_buy' } });
+    fireEvent.change(dialog.getByLabelText(/Formula Name/), { target: { value: 'stat_gain' } });
     fireEvent.click(dialog.getByRole('button', { name: 'Add Curve' }));
 
-    expect(await screen.findByText(/A curve named point_buy already exists/)).toBeDefined();
+    expect(await screen.findByText(/A curve named stat_gain already exists/)).toBeDefined();
     expect(useConfigStore.getState().config?.curves).toHaveLength(1);
   });
 
   it('should refuse to delete a curve a formula calls, naming what points at it', () => {
     render(<CurvesConfigPanel />);
 
-    clickRowAction('Point buy', 'Delete');
+    clickRowAction('Stat gain', 'Delete');
 
     const dialog = within(screen.getByRole('dialog', { name: 'Still In Use' }));
-    expect(dialog.getByText(/Curve Point buy cannot be deleted/)).toBeDefined();
+    expect(dialog.getByText(/Curve Stat gain cannot be deleted/)).toBeDefined();
     expect(dialog.getByText(/Stat: Gain/)).toBeDefined();
     expect(useConfigStore.getState().config?.curves).toHaveLength(1);
   });
@@ -376,5 +376,61 @@ describe('CurvesConfigPanel', () => {
     render(<CurvesConfigPanel />);
 
     expect(screen.getByText(/No curves configured yet/)).toBeDefined();
+  });
+
+  describe('the core set is not listed here (TICKET-CORE-02, v4.2 D3)', () => {
+    /** `xp_thresholds` beside the User's own curve — a registered dial this panel must not draw */
+    function withDial(): Configuration {
+      const base = structuredClone(config);
+      return {
+        ...base,
+        curves: [
+          ...(base.curves ?? []),
+          {
+            id: 'xp-id',
+            name: 'xp_thresholds',
+            displayName: 'XP thresholds',
+            description: 'Total experience needed for each level.',
+            keyName: 'level',
+            columns: [{ id: 'col-xp', name: 'xp_required' }],
+            rows: [{ key: 1, values: [0] }],
+            interpolation: 'step',
+            outOfRange: 'extrapolate',
+            lookupDirection: 'reverse',
+          },
+        ],
+      };
+    }
+
+    it('should draw no card for a curve the engine finds by name', () => {
+      useConfigStore.setState({ config: withDial(), isLoaded: true });
+
+      render(<CurvesConfigPanel />);
+
+      const heading = screen.queryByRole('heading', { name: 'XP thresholds' });
+      expect(heading).toBeNull();
+      expect(screen.getByRole('heading', { name: 'Stat gain' })).toBeDefined();
+    });
+
+    it('should leave the entry in the document, so a formula still calls it', () => {
+      useConfigStore.setState({ config: withDial(), isLoaded: true });
+
+      render(<CurvesConfigPanel />);
+
+      const stored = useConfigStore.getState().config?.curves ?? [];
+      const names = stored.map((curve) => curve.name);
+      expect(names).toContain('xp_thresholds');
+    });
+
+    it('should read as empty when every curve is core', () => {
+      const base = structuredClone(config);
+      const onlyCore = withDial().curves?.filter((curve) => curve.name === 'xp_thresholds');
+      useConfigStore.setState({ config: { ...base, curves: onlyCore }, isLoaded: true });
+
+      render(<CurvesConfigPanel />);
+
+      expect(screen.getByText(/No curves configured yet/)).toBeDefined();
+      expect(screen.queryByLabelText('Search curves')).toBeNull();
+    });
   });
 });

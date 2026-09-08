@@ -9,13 +9,18 @@
  * Deliberately small but not trivial: three stats including a resource with a formula, a skill with
  * stat weights, and a roll definition — so a round-trip exercises **both** persisted formula fields
  * (TICKET-ROLL-06) rather than only the stat one.
+ *
+ * **And it states every core dial since TICKET-CORE-02**, through `withCoreDials`. A ruleset
+ * missing one gains it on import, so an incomplete fixture would round-trip into a *different*
+ * document; a complete one round-trips into itself, which is the property Req 1.4-1.6 is about.
  */
 
 import type { Configuration } from '../types/config';
+import { withCoreDials } from './coreDialBackfill.fixtures';
 
 /** A fresh, valid configuration — a function so no test can mutate another's fixture */
 export function makeValidConfiguration(): Configuration {
-  return {
+  return withCoreDials({
     id: 'test-config',
     name: 'Test Config',
     version: '1.0.0',
@@ -94,5 +99,5 @@ export function makeValidConfiguration(): Configuration {
     currencyTiers: [],
     createdAt: '2024-01-01T00:00:00Z',
     updatedAt: '2024-01-01T00:00:00Z',
-  };
+  });
 }

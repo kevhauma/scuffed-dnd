@@ -423,6 +423,23 @@ describe('Import/Export Service', () => {
       expect(JSON.parse(exported).schemaVersion).toBe(SUPPORTED_SCHEMA_VERSION);
       expect(importConfiguration(exported)).toEqual(validConfig);
     });
+
+    it('round-trips a ruleset holding every core dial byte for byte (TICKET-CORE-02)', () => {
+      // The strong form of Req 1.4-1.6, asserted on the **text** rather than on the object: a
+      // document that states all eight gains nothing on the way in, so exporting what came back
+      // reproduces the same bytes. The fixture is complete through `withCoreDials`; a ruleset
+      // *missing* one is completed instead, which `coreDialBackfill.test.ts` covers.
+      const first = serializeConfiguration(validConfig);
+      const reimported = importConfiguration(first);
+      const second = serializeConfiguration(reimported);
+
+      expect(second).toBe(first);
+      const dials = (reimported.constants ?? []).map((constant) => constant.name);
+      expect(dials).toContain('bonus_divider');
+      expect(dials).toContain('race_count');
+      const curves = (reimported.curves ?? []).map((curve) => curve.name);
+      expect(curves).toEqual(['point_buy', 'xp_thresholds']);
+    });
   });
 
   describe('retired fields (TICKET-RES-02)', () => {
