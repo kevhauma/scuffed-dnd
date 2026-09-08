@@ -7,6 +7,7 @@
  */
 
 import { beforeEach, describe, expect, it } from 'vitest';
+import { RACE_BLEND_DIVISOR, RACE_COUNT } from '../engine/coreDials';
 import type { Configuration } from '../types/config';
 import { withCoreDials } from './coreDialBackfill.fixtures';
 import {
@@ -63,6 +64,32 @@ describe('Import/Export — constants round-trip (TICKET-CST-01)', () => {
     ).toBe('10 / const.[id-div]');
     // …and comes back spelled by name, with the constant itself intact
     expect(importConfiguration(exported)).toEqual(config);
+  });
+
+  it('carries a retuned race dial across export and import unchanged (TICKET-RACE-06)', () => {
+    // What /config/races edits is the *value* of a constant the ruleset already states, so the
+    // round-trip has nothing new to carry — and that is the claim worth pinning: a three-race
+    // ruleset shared as a file is still a three-race ruleset in somebody else's browser.
+    const base = withConstants();
+    const stated = base.constants ?? [];
+    const retuned: Configuration = {
+      ...base,
+      constants: stated.map((constant) => {
+        if (constant.name === RACE_COUNT.name) return { ...constant, value: 3 };
+        if (constant.name === RACE_BLEND_DIVISOR.name) return { ...constant, value: 1 };
+        return constant;
+      }),
+    };
+
+    const exported = serializeConfiguration(retuned);
+    const imported = importConfiguration(exported);
+    const carried = imported?.constants ?? [];
+    const count = carried.find((constant) => constant.name === RACE_COUNT.name);
+    const divisor = carried.find((constant) => constant.name === RACE_BLEND_DIVISOR.name);
+
+    expect(count?.value).toBe(3);
+    expect(divisor?.value).toBe(1);
+    expect(imported).toEqual(retuned);
   });
 
   it('accepts a file that predates the entity, leaving it absent', () => {

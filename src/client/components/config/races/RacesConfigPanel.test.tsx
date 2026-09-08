@@ -13,7 +13,9 @@
 
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Configuration, Stat } from '#shared/types/config';
+import { RACE_BLEND_DIVISOR, RACE_COUNT } from '#shared/engine/coreDials';
+import { createFreshConfiguration } from '#shared/services/freshConfiguration';
+import type { Configuration, Constant, Stat } from '#shared/types/config';
 
 vi.mock('../../../services/storage', () => ({
   loadConfiguration: vi.fn(() => null),
@@ -67,6 +69,25 @@ function createConfig(overrides: Partial<Configuration> = {}): Configuration {
       },
     ],
     currencyTiers: [],
+    // The two dials the header now states. Every ruleset that reaches a store holds them —
+    // `backfillCoreDials` puts a seeded dial back at each read boundary — so a fixture without them
+    // would be a document the app cannot actually be handed (TICKET-CORE-02).
+    constants: [
+      {
+        id: 'const-race-count',
+        name: RACE_COUNT.name,
+        displayName: RACE_COUNT.displayName,
+        description: RACE_COUNT.description,
+        value: RACE_COUNT.seed,
+      },
+      {
+        id: 'const-race-blend-divisor',
+        name: RACE_BLEND_DIVISOR.name,
+        displayName: RACE_BLEND_DIVISOR.displayName,
+        description: RACE_BLEND_DIVISOR.description,
+        value: RACE_BLEND_DIVISOR.seed,
+      },
+    ],
     createdAt: '2024-01-01',
     updatedAt: '2024-01-01',
     ...overrides,
@@ -421,5 +442,65 @@ describe('RacesConfigPanel', () => {
     render(<RacesConfigPanel />);
 
     expect(screen.getByText(/A race is a stat block, so add stats first/)).toBeDefined();
+  });
+
+  describe('the two dials the engine reads (TICKET-RACE-06, v4.2 D2)', () => {
+    it('should state both dials above the race list, at the ruleset values', () => {
+      const raceCount: Constant = {
+        id: 'const-race-count',
+        name: RACE_COUNT.name,
+        displayName: RACE_COUNT.displayName,
+        description: RACE_COUNT.description,
+        value: 3,
+      };
+      const divisor: Constant = {
+        id: 'const-race-blend-divisor',
+        name: RACE_BLEND_DIVISOR.name,
+        displayName: RACE_BLEND_DIVISOR.displayName,
+        description: RACE_BLEND_DIVISOR.description,
+        value: 4,
+      };
+      const config = createConfig({ constants: [raceCount, divisor] });
+      useConfigStore.setState({ config, isLoaded: true });
+
+      render(<RacesConfigPanel />);
+
+      const countBox = screen.getByLabelText(RACE_COUNT.displayName) as HTMLInputElement;
+      const divisorBox = screen.getByLabelText(RACE_BLEND_DIVISOR.displayName) as HTMLInputElement;
+      expect(countBox.value).toBe('3');
+      expect(divisorBox.value).toBe('4');
+
+      // Above the race list rather than beside it — the dials govern every race on the page
+      const group = screen.getByRole('heading', { name: 'Race rules' });
+      const card = screen.getByText('Dwarf');
+      const before = group.compareDocumentPosition(card);
+      expect(before & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('should show a fresh ruleset its seeded race count rather than an empty box', () => {
+      // The gap TICKET-CORE-01 closed, seen from the page: `race_count` shipped for a whole
+      // milestone as a fallback in engine source, so a User could not read it anywhere
+      const fresh = createFreshConfiguration('Fresh');
+      useConfigStore.setState({ config: fresh, isLoaded: true });
+
+      render(<RacesConfigPanel />);
+
+      const countBox = screen.getByLabelText(RACE_COUNT.displayName) as HTMLInputElement;
+      const seeded = `${RACE_COUNT.seed}`;
+      expect(countBox.value).toBe(seeded);
+    });
+
+    it('should persist an edit through the store', async () => {
+      render(<RacesConfigPanel />);
+
+      const countBox = screen.getByLabelText(RACE_COUNT.displayName);
+      fireEvent.change(countBox, { target: { value: '3' } });
+
+      await waitFor(() => {
+        const constants = useConfigStore.getState().config?.constants ?? [];
+        const stated = constants.find((constant) => constant.name === RACE_COUNT.name);
+        expect(stated?.value).toBe(3);
+      });
+    });
   });
 });

@@ -1,8 +1,9 @@
 # Test Status
 
-_Last verified: 2026-09-08 (`npx vitest run`) at **TICKET-CORE-02 — a core dial cannot be deleted or
-renamed**, the current count-setter at **4712** across 276 files — the **second build** of the v4.2
+_Last verified: 2026-09-08 (`npx vitest run`) at **TICKET-RACE-06 — races state their own rules**,
+the current count-setter at **4731** across 277 files — the **third build** of the v4.2
 core-dials milestone. The checkpoints before it were
+**TICKET-CORE-02 — a core dial cannot be deleted or renamed** at 4712 across 276 files,
 **TICKET-CORE-01 — the engine's dials are a named, seeded set** at 4632 across 274 files,
 **TICKET-STAT-05 — stat groups stack, never sit side by side** at 4573 across 273 files — the
 **last build** of the v4.1 feedback milestone, whose two remaining lines (NAV-04, CHAR-06) wait on
@@ -80,8 +81,8 @@ CR-08, CR-20) at 1674._
 
 ## Summary
 
-- **Total tests**: 4712
-- **Passing**: 4712 (100%)
+- **Total tests**: 4731
+- **Passing**: 4731 (100%)
 - **Skipped**: 0
 - **Failing**: 0
 
@@ -332,6 +333,51 @@ Split across **276 files**: `server` in node, everything else in happy-dom.
 > gap is not a regression — nothing was failing at either number — it is a checkpoint that was
 > written from a partial run. PLY-01's delta is stated against the measured 2827, and the rule this
 > corrects is worth writing down: **re-measure the baseline, don't quote the last row.**
+
+## TICKET-RACE-06 — +19 tests, +1 file (4712 → 4731), and the field idiom the other three panels copy
+
+**Small on purpose.** The dials already existed, were already seeded, and were already protected; what
+was missing was a way to *see* them. So the ticket is one component, one hook and a `<section>` in a
+`headerExtra` — `config/shared/CoreDialField.tsx` over `useCoreDial.ts`, placed on
+`RacesConfigPanel` as `race_count` and `race_blend_divisor`. The new file is
+`CoreDialField.test.tsx` (8 cases); the other +7 are three panel cases, three engine cases in
+`races.test.ts` and one round-trip case in `importExport.constants.test.ts`.
+
+**The registry gained `requires`, and that is the reusable half.** A dial carried a predicate and no
+sentence, so *"refuse an unusable value, naming the problem"* had nowhere to read the problem from.
+`accepts` and `requires` are now one object per rule in `coreDials.ts` — `POSITIVE`, `COUNT_OF_RACES`,
+`GRANT_PER_LEVEL`, `FOCUS_FACTOR` — spread into the dials that share them, so the check a calculator
+runs and the wording a field shows cannot be edited apart. The failure that pairing prevents is
+exactly the one this ticket nearly shipped: the criterion asked for `race_count ≥ 1` while
+`RACE_COUNT.accepts` takes `≥ 0` and argues at length that a raceless ruleset is a real one. The
+criterion was amended to the reader rather than the reader clamped to the criterion.
+
+**One label moved, and the seeded corpus moved with it.** `RACE_COUNT.displayName` went `Race count`
+→ `Races per character`, and its description now states Req 11.2's rule; `scripts/build-fragments.mjs`
+followed, and the two regenerated `docs/imports/` files are a four-line diff, which is what a
+deterministic fragment build is *for*. It followed as the **seed**, not as the label: the conventions
+review found the field reading the registry's words over the ruleset's, which is wrong under
+CORE-02 — a dial's display name and description stay the User's, and `/config/constants` and every
+validation message already render the stored ones. `useCoreDial` now resolves
+`stated.displayName || dial.displayName`, so a dial renamed on the constants page reads the same way
+here, and the corpus is free to say more than the registry does (its fragments cite the cell each
+number came from, which the registry has no business carrying).
+
+**`fallow`: nothing introduced.** `fallow audit --base main` — *No issues in 12 changed files*, zero
+introduced complexity, zero introduced dead code; `fallow dead-code` reports only the two inherited
+findings (`RulesetHomeKind`, the `fallow` dependency itself) that every ticket since ROLL-09 has
+recorded. `RacesConfigPanel.tsx` itself comes back **Stable** at 4.0 despite gaining 30 lines of JSX.
+
+**Exactly one touched file is tagged Accelerating, and it is not the one the first pass recorded.**
+The conventions review caught this: `RacesConfigPanel.test.tsx` comes back **Stable** (`─`) at 525
+churn, not `▲` at 329. It keeps its row on the *tag-or-argument* footing — it is the ticket's real
+growth and the argument for naming its split still holds — and the trend is corrected rather than
+left overstating the case.
+
+| File | Score | Trend | Ticket | Why |
+|---|---|---|---|---|
+| `scripts/build-fragments.mjs` | 3.9 ▲ | 3 commits / 1951 churn, density 0.08 | TICKET-RACE-06 — **declined** | The one genuinely Accelerating file this ticket touched, and the row exists to say *seen, and no*. The diff is five lines of a data literal and one comment; the score is the lowest in any table here; and its three CRITICAL functions (`buildItems`, `splitConcatenation`, `buildSpells`) are all `introduced: false` and belong to the v4.0 data pass. The churn is that pass rewriting fragments, not this ticket, and a split named here would be a claim about somebody else's work |
+| `client/components/config/races/RacesConfigPanel.test.tsx` `[test]` | 12.3 ─ | 6 commits / 525 churn, density 0.13 | TICKET-RACE-06 | Stable rather than Accelerating, and recorded anyway because it is the highest-scoring file this ticket touched and the third consecutive ticket to add a `describe` to it (RACE-04's count, RACE-05's vocabularies, now the dials). It is the file rather than the component that is growing — `RacesConfigPanel.tsx` is Stable at 4.0. The split to name if it grows again is per-surface, the way SPL-01 split `importExport.test.ts`: the race block, the vocabularies block and the dials block are three separate pages of this panel and only the first is what the file is named after |
 
 ## TICKET-CORE-02 — +80 tests, +2 files (4632 → 4712), and a rule written once for two homes
 

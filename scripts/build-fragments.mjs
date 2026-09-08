@@ -923,8 +923,14 @@ const UNLABELLED_CONSTANTS = [
   {
     id: 'const-race-count',
     name: 'race_count',
-    displayName: 'Race count',
-    description: 'How many races a character of this ruleset has.',
+    displayName: 'Races per character',
+    // /config/races labels this field from the *ruleset's* entry, falling back to `RACE_COUNT` in
+    // src/shared/engine/coreDials.ts only when the ruleset states none — so these words are the
+    // corpus's own and are allowed to differ, the way the labelled constants below cite the cell
+    // they came from. What may not differ is the `name`, which CORE-01's walk keeps to one place
+    // (TICKET-RACE-06)
+    description:
+      'How many races a character is built from — exactly this many, the same race allowed in more than one slot. Zero means this ruleset gives them no lineage at all.',
     value: 2,
   },
 ];

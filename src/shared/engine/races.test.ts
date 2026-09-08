@@ -148,6 +148,56 @@ describe('resolveRaces — the picks, in order, duplicates kept, capped at the c
   });
 });
 
+describe('turning the dial re-derives, and migrates nothing (TICKET-RACE-06)', () => {
+  const ruleset = { races: [race('a'), race('b'), race('c')] };
+  /** What a Player picked while the ruleset asked for three — stored, and never rewritten */
+  const stored = ['a', 'b', 'c'];
+
+  it('raises the creation wizard’s slot count when the User raises the dial', () => {
+    // `racesRequired` is what the wizard draws one picker per, so the answer moves on the next
+    // read with nothing to migrate: the count is a constant, not a field on anything
+    const asTwo = { ...ruleset, constants: withCount(2) };
+    const asFour = { ...ruleset, constants: withCount(4) };
+
+    const slotsAtTwo = racesRequired(asTwo);
+    const slotsAtFour = racesRequired(asFour);
+
+    expect(slotsAtTwo).toBe(2);
+    expect(slotsAtFour).toBe(4);
+  });
+
+  it('caps a character already holding more picks than the lowered dial asks for', () => {
+    const asThree = { ...ruleset, constants: withCount(3) };
+    const asTwo = { ...ruleset, constants: withCount(2) };
+
+    const before = resolveRaces(asThree, stored);
+    const after = resolveRaces(asTwo, stored);
+
+    const beforeIds = before.map((one) => one.id);
+    const afterIds = after.map((one) => one.id);
+
+    expect(beforeIds).toEqual(['a', 'b', 'c']);
+    expect(afterIds).toEqual(['a', 'b']);
+  });
+
+  it('leaves the character’s stored picks exactly as they were', () => {
+    // The half that makes it *not* a migration: lowering the dial changes what is derived and
+    // nothing that is stored, so raising it again gives the third lineage back rather than having
+    // to reconstruct it. A document written under a count of three is still that document.
+    const asTwo = { ...ruleset, constants: withCount(2) };
+    const asThree = { ...ruleset, constants: withCount(3) };
+
+    const lowered = resolveRaces(asTwo, stored);
+    const raisedAgain = resolveRaces(asThree, stored);
+
+    const raisedIds = raisedAgain.map((one) => one.id);
+
+    expect(lowered.length).toBe(2);
+    expect(raisedIds).toEqual(['a', 'b', 'c']);
+    expect(stored).toEqual(['a', 'b', 'c']);
+  });
+});
+
 describe('the count lives in exactly one place', () => {
   const SOURCE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../');
 

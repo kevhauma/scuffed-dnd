@@ -125,6 +125,16 @@ how `race_count` shipped for a milestone with a fallback nobody could see or tun
 `coreDials.test.ts` walks the engine and fails on an unregistered one, so this is a check rather than
 a habit. A constant only a **User formula** names is not a core dial and does not go there.
 
+**A predicate a User can fail is stored beside the sentence that explains it** (TICKET-RACE-06). The
+registry's `accepts` and `requires` are one object per rule — `POSITIVE`, `COUNT_OF_RACES`, … —
+spread into the dials that share it, rather than two fields a later edit can move independently. The
+failure the pairing prevents is specific and silent: a field refusing `0` while telling the User the
+rule is something else. Reach for it wherever a check and its message would otherwise be written in
+different files; the field renders `requires`, the calculator and `validator.ts` run `accepts`, and
+neither can be changed without the other being in view. `config/shared/CoreDialField` is the one
+renderer, and it copies no rule — a `value > 0` in a component would be exactly the second spelling
+CORE-01 exists to end, one layer out.
+
 **Constrain a literal array with `satisfies`, never with an annotation** (TICKET-NAV-03).
 `const NAV: readonly NavItem[] = [{ to: '/config/skills', … }]` checks the shape and **throws the
 literals away** — `to` widens to `string`. That is not merely a lost autocomplete: TanStack's

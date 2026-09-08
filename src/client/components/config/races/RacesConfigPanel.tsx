@@ -19,17 +19,27 @@
  * to both vocabularies, so a refused race delete and a refused term delete arrive in the shell's one
  * `blocked` slot rather than in three dialogs that would have to take turns.
  *
- * **Validates: Concept 04; Requirements 8.1, 21.4, 21.5**
+ * **The header opens with the two dials the engine reads** (TICKET-RACE-06, v4.2 D2): `race_count`
+ * and `race_blend_divisor` are the numbers that decide what a race *does*, and until this ticket
+ * neither was reachable from this page — one sat among the User's own constants and the other was
+ * editable only by import. Each is a `CoreDialField` over the registry entry, so this panel states
+ * *which two* and nothing else: the label, the sentence, the unit and the refusal all come from
+ * [`coreDials.ts`](../../../../shared/engine/coreDials.ts). They are placed above the vocabularies
+ * because they govern every race on the page rather than any one of them.
+ *
+ * **Validates: Concept 04; Requirements 8.1, 11.2, 21.4, 21.5**
  */
 
+import { RACE_BLEND_DIVISOR, RACE_COUNT } from '#shared/engine/coreDials';
 import { CREATURE_LIST } from '#shared/types';
 import { noMatchesMessage } from '../../shared/searchEmptyMessage';
 import { Button } from '../../ui/Button/Button';
 import { Text } from '../../ui/Text/Text';
 import { ConfigEmptyState } from '../shared/ConfigEmptyState';
 import { ConfigPanelShell, NoConfigurationNotice } from '../shared/ConfigPanelShell';
+import { CoreDialField } from '../shared/CoreDialField';
 import { CreatureTermFormDialog } from './CreatureTermFormDialog';
-import { CreatureTermTable } from './CreatureTermTable';
+import { CreatureTermSection } from './CreatureTermSection';
 import { RaceCard } from './RaceCard';
 import { RaceFormDialog } from './RaceFormDialog';
 import { useCreatureTerms } from './useCreatureTerms';
@@ -84,68 +94,46 @@ export function RacesConfigPanel() {
       }
       search={currentRaces.length > 0 ? search : undefined}
       headerExtra={
-        <div className="mt-6 grid grid-cols-1 gap-6 border-t border-stone-200 pt-6 lg:grid-cols-2">
-          <section className="space-y-2">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <Text variant="h5" as="h3">
-                  Creature Types
-                </Text>
-                <Text variant="body-small-secondary" as="p">
-                  The kinds a race may be. Their spelling is yours, and renaming one relabels every
-                  race that holds it.
-                </Text>
-              </div>
-              <Button variant="secondary" onClick={types.handleAdd} className="shrink-0">
-                Add Type
-              </Button>
-            </div>
-            {/* Zero rows is the caller's sentence, never a header row over nothing — idiom rule 8 */}
-            {types.terms.length === 0 ? (
-              <Text variant="body-small-secondary" as="p">
-                No creature types defined yet.
+        <>
+          {/* The two dials the engine reads when it builds a lineage, on the page they govern
+              (v4.2 D2). Written out literally rather than mapped over a list, so the group says
+              which two rather than "whatever the registry hands us". */}
+          <section className="mt-6 space-y-2 border-t border-stone-200 pt-6">
+            <div>
+              <Text variant="h5" as="h3">
+                Race rules
               </Text>
-            ) : (
-              <CreatureTermTable
-                subject="Creature types"
-                terms={types.terms}
-                onEdit={types.handleEdit}
-                onDelete={types.handleDelete}
-                onMove={types.handleMove}
-              />
-            )}
+              <Text variant="body-small-secondary" as="p">
+                The two numbers the engine itself reads when it builds a character's lineage.
+                Changing either re-derives every open sheet; nothing is stored on a character.
+              </Text>
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:max-w-2xl">
+              <CoreDialField dial={RACE_COUNT} />
+              <CoreDialField dial={RACE_BLEND_DIVISOR} />
+            </div>
           </section>
 
-          <section className="space-y-2">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <Text variant="h5" as="h3">
-                  Creature Sizes
-                </Text>
-                <Text variant="body-small-secondary" as="p">
-                  The sizes a race may be, smallest first — the order here is the order the race
-                  form offers them in.
-                </Text>
-              </div>
-              <Button variant="secondary" onClick={sizes.handleAdd} className="shrink-0">
-                Add Size
-              </Button>
-            </div>
-            {sizes.terms.length === 0 ? (
-              <Text variant="body-small-secondary" as="p">
-                No creature sizes defined yet.
-              </Text>
-            ) : (
-              <CreatureTermTable
-                subject="Creature sizes"
-                terms={sizes.terms}
-                onEdit={sizes.handleEdit}
-                onDelete={sizes.handleDelete}
-                onMove={sizes.handleMove}
-              />
-            )}
-          </section>
-        </div>
+          <div className="mt-6 grid grid-cols-1 gap-6 border-t border-stone-200 pt-6 lg:grid-cols-2">
+            <CreatureTermSection
+              heading="Creature Types"
+              guidance="The kinds a race may be. Their spelling is yours, and renaming one relabels every race that holds it."
+              addLabel="Add Type"
+              subject="Creature types"
+              emptyMessage="No creature types defined yet."
+              manager={types}
+            />
+
+            <CreatureTermSection
+              heading="Creature Sizes"
+              guidance="The sizes a race may be, smallest first — the order here is the order the race form offers them in."
+              addLabel="Add Size"
+              subject="Creature sizes"
+              emptyMessage="No creature sizes defined yet."
+              manager={sizes}
+            />
+          </div>
+        </>
       }
       blocked={blocked}
       onCloseBlocked={dismissBlocked}

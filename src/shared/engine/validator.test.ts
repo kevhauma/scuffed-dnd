@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { Configuration, Curve, DiceLadder, InlayTier, Passive, Spell } from '../types/config';
+import { RACE_COUNT } from './coreDials';
 import { validateConfiguration } from './validator';
 
 /** A stat with the boring fields filled in */
@@ -2385,10 +2386,23 @@ describe('validateConfiguration', () => {
     it('reports a fractional race count, which has no reading at all', () => {
       const config = withConstant('race_count', 2.5);
 
-      const messages = validateConfiguration(config).warnings.map((issue) => issue.message);
+      const report = validateConfiguration(config);
+      const messages = report.warnings.map((issue) => issue.message);
 
       expect(messages).toHaveLength(1);
       expect(messages[0]).toContain('race_count');
+    });
+
+    it('says what the value would have to be, in the dial’s own words (TICKET-RACE-06)', () => {
+      // The same `requires` fragment the panel field renders. Two surfaces reporting one refusal in
+      // two different sentences is the drift the registry pairs `accepts` and `requires` to end —
+      // and before this the validator said only *the engine cannot use it*, which is not actionable
+      const config = withConstant('race_count', 2.5);
+
+      const report = validateConfiguration(config);
+      const messages = report.warnings.map((issue) => issue.message);
+
+      expect(messages[0]).toContain(RACE_COUNT.requires);
     });
 
     it('says nothing about a dial whose value its reader accepts', () => {

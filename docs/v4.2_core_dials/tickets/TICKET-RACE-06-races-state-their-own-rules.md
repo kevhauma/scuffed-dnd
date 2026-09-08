@@ -50,30 +50,115 @@ both a labelled field on the panel they govern.
 
 ## Acceptance criteria
 
-- [ ] `/config/races` shows a titled group holding **Races per character** (`race_count`) and **Race
+> **Implementation note, 2026-09-08.** Two things below were written before CORE-01 landed and are
+> amended in place rather than quietly outgrown.
+>
+> **`race_count`'s lower bound is 0, not 1.** The fourth criterion asked for *a whole number ≥ 1*.
+> CORE-01's registry accepts **≥ 0**, and its `RACE_COUNT` docblock argues the case: *"Zero is usable
+> and means what it says — a ruleset whose characters have no lineage… it reads as deliberately
+> raceless rather than as a mistake."* `IdentityStep.tsx` already renders that ruleset. This ticket's
+> own rule — *the predicate comes from CORE-01's registry, not a second copy* — decides it: a field
+> refusing `0` while the calculator takes it would be the second copy, so the criterion is corrected
+> to match the reader.
+>
+> **The labels and the explanations come from the registry, so the registry was edited rather than
+> the panel.** `RACE_COUNT.displayName` was `Race count`, which says nothing beside *Race blend
+> divisor*; it is now **`Races per character`**, and its `description` now states the rule Req 11.2
+> enforces (*exactly this many, the same race allowed in more than one slot*). The seeded corpus moved
+> with it — [`scripts/build-fragments.mjs`](../../../scripts/build-fragments.mjs) and the two
+> regenerated `docs/imports/` files — so the fragment and the registry still spell the dial the same
+> way.
+>
+> **One thing the registry gained: `requires`.** A predicate had no sentence to go with it, so
+> *"naming the problem"* had nowhere to read the problem from. `accepts` and `requires` are now one
+> object per rule in `coreDials.ts` (`POSITIVE`, `COUNT_OF_RACES`, …), spread into the dials that
+> share it, so a field cannot refuse one thing and say another. TICKET-SKL-06 needs the same sentence.
+
+- [x] `/config/races` shows a titled group holding **Races per character** (`race_count`) and **Race
       blend divisor** (`race_blend_divisor`), each with its explanation, placed above the race list.
-- [ ] Editing either persists through a **store action** — no component touches `localStorage` or a
+      (A *Race rules* `<section>` in `RacesConfigPanel.tsx`'s `headerExtra`, first, above both the
+      creature-term tables and the race list. `RacesConfigPanel.test.tsx` → *should state both dials
+      above the race list, at the ruleset values* asserts both boxes at the ruleset's values and
+      `compareDocumentPosition` puts the heading before the race card.)
+- [x] Editing either persists through a **store action** — no component touches `localStorage` or a
       persistence service — and the value round-trips through export/import unchanged.
-- [ ] The fields compose `components/ui` primitives (`Input`, `Text`, and the shell's `headerExtra` or
+      (`useCoreDial.ts` is the only new module that reaches state, and it reaches it through
+      `useConfigStore`'s `updateConstant`; `CoreDialField.tsx` calls nothing else.
+      `CoreDialField.test.tsx` → *should write an accepted edit through the store action*,
+      `RacesConfigPanel.test.tsx` → *should persist an edit through the store, with nothing written on
+      a character*, and `importExport.constants.test.ts` → *carries a retuned race dial across export
+      and import unchanged*.)
+- [x] The fields compose `components/ui` primitives (`Input`, `Text`, and the shell's `headerExtra` or
       children); no raw `<input>`; no base component gains a layout style (Req 21.4, 21.5, 21.7).
       Medieval theme tokens only.
-- [ ] **An unusable value is refused at the field, naming the problem** — `race_count` must be a whole
-      number ≥ 1 and `race_blend_divisor` must be > 0, which is what
+      (`CoreDialField.tsx` renders one `ui/FormField`, which is `Label` + `Input` + `Text`; every
+      layout class in the change is in `RacesConfigPanel.tsx`'s own `<section>` and grid, and the only
+      class the field forwards is the caller's `className`. No new colour: the section uses
+      `border-stone-200` beside the existing divider. `libraryConventions.test.ts` still passes, and
+      `yarn run lint` reports 0 diagnostics across 886 files.)
+- [x] **An unusable value is refused at the field, naming the problem** — `race_count` must be a whole
+      number ~~≥ 1~~ **≥ 0** and `race_blend_divisor` must be > 0, which is what
       [`races.ts`](../../../src/shared/engine/races.ts) and
       [`statCalculator.ts`](../../../src/shared/engine/calculators/statCalculator.ts) already accept
       through their predicates. The predicate comes from CORE-01's registry, not a second copy.
-- [ ] Raising `race_count` re-derives the creation wizard's slot count and lowering it applies
+      (`useCoreDial.ts` composes the sentence from `dial.displayName` and `dial.requires` and calls
+      `dial.accepts`; it spells no rule of its own. `CoreDialField.test.tsx` covers the fractional
+      count, the zero divisor, the emptied box — and *should accept a race count of zero*, which is
+      the amended bound. In the browser, `2.5` showed **"Races per character must be a whole number,
+      zero or more."** with the ruleset still holding `2`.)
+- [x] Raising `race_count` re-derives the creation wizard's slot count and lowering it applies
       TICKET-RACE-04's stored-character cap, both without a migration — asserted against an existing
       character holding more picks than the new count.
-- [ ] Derived values still come from the engine: the blend is `statCalculator`'s, and no blended base
+      (`races.test.ts` → the *turning the dial re-derives, and migrates nothing* describe: three
+      cases, the third asserting the stored picks are untouched so raising the dial again gives the
+      third lineage back. In the browser on Ducklets, setting the field to `3` made `/play/create`
+      read *"A character in this ruleset has 3 races"* with RACE 1/2/3 pickers, and `2` put it back to
+      two — no reload, no migration step.)
+- [x] Derived values still come from the engine: the blend is `statCalculator`'s, and no blended base
       is recomputed in the panel.
-- [ ] Unit tests cover: both fields rendering with the ruleset's values; an edit reaching the store;
+      (`RacesConfigPanel.tsx` imports no calculator and the field writes one constant. Browser proof
+      on an open sheet — *Blend Check*, human + elf — with the divisor moved 2 → 1: race HP 6 → 12,
+      MANA 150 → 300, STR 10 → 19, DEX 11 → 22, CON 11 → 22. The odd `19` rather than `20` is
+      `roundAwayFromZero`'s doing in `calculateRaceStatBases`, which is exactly the point: the number
+      came from the engine.)
+- [x] Unit tests cover: both fields rendering with the ruleset's values; an edit reaching the store;
       each predicate's refusal; and a fresh configuration showing `race_count` at its seeded default
       rather than empty.
-- [ ] Verified via the `verifier` subagent, the `fallow` skill, and the `coding-conventions` skill.
-- [ ] Verified live in the browser (ask the User first): both fields on the Ducklets ruleset, an edit
+      (`CoreDialField.test.tsx`, 8 cases; plus `RacesConfigPanel.test.tsx` → *should show a fresh
+      ruleset its seeded race count rather than an empty box*, which builds a real
+      `createFreshConfiguration()` and reads `RACE_COUNT.seed` out of the box.)
+- [x] Verified via the `verifier` subagent, the `fallow` skill, and the `coding-conventions` skill.
+      (`verifier`: **4731 passing across 277 files, 0 failing, 0 skipped** — +19 tests, +1 file on the
+      4712/276 baseline; `npx tsc --noEmit` at exactly the two documented errors; `yarn run lint` 0
+      diagnostics; `yarn run arch` 0 violations across 913 modules. `fallow audit --base main`:
+      *No issues in 25 changed files*, no introduced complexity, no introduced dead code —
+      `fallow dead-code` reports only the two findings every ticket since ROLL-09 has inherited. Two
+      hotspot rows recorded in TEST_STATUS.md, one of them a stated decline.
+      **The `conventions-reviewer` subagent then ran on the diff and returned twelve findings.** One
+      was a defect and two were bugs the tests had not reached:
+      the field rendered **the registry's** `displayName` and `description` over the ruleset's, which
+      contradicts CORE-02 — a dial's words are the User's, and `/config/constants` and every
+      validation message already render the stored ones, so a dial renamed there read differently
+      here; the **draft never expired**, so `draft ?? stored` preferred it forever and an import or a
+      reconcile would leave the box showing a number nothing held; and `updateConstant`'s refusal was
+      **discarded** rather than surfaced. All three are fixed and each has a case. The rest:
+      `isUsableDialValue` extracted to the registry so the field and the validator ask one question;
+      the validator's message now names `dial.requires`, which is what that field was added for;
+      `CoreDialState.dial` deleted as an unread member; five nested calls in new test code;
+      a `Validates:` line citing Req 11.2 on a module that names no race; a test title claiming an
+      assertion it did not make; and `CreatureTermSection` extracted, which takes the panel from 188
+      lines back under the threshold by removing a pair that was already duplicated before this
+      ticket. **One finding was declined**: a guard pinning the corpus's dial wording to the
+      registry's. The corpus is entitled to its own words — its fragments cite the cell each number
+      came from — and now that the field reads the ruleset's, saying more than the registry is the
+      corpus doing its job. What it may not do is *omit* a seeded dial, and that is the case
+      `sheetImport.test.ts` gained instead.)
+- [x] Verified live in the browser (ask the User first): both fields on the Ducklets ruleset, an edit
       to `race_count` changing the wizard's slot count, and an edit to `race_blend_divisor` moving a
       blended stat on an open sheet.
+      (All three, on the imported `docs/imports/ducklets.json` corpus — 25 races, 10 stats. See the
+      three criteria above for what each showed. The ruleset was left at its seeded `race_count` 2 /
+      `race_blend_divisor` 2 and the throwaway character deleted.)
 
 ## Notes
 

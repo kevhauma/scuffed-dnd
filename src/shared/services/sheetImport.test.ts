@@ -34,6 +34,7 @@ import {
   readFragments,
   renderConfiguration,
 } from '../../../scripts/build-sheet-import.mjs';
+import { SEEDED_CONSTANT_DIALS } from '../engine/coreDials';
 import { decomposeValue } from '../engine/dice/diceLadder';
 import { statMemberName } from '../engine/formula/references';
 import { validateFormula } from '../engine/formula/validator';
@@ -273,6 +274,22 @@ describe('the confirmed derivations survive the round trip', () => {
     expect(value('bonus_divider')).toBe(5);
     expect(value('apt_value')).toBe(30);
     expect(value('points_per_level')).toBe(3);
+  });
+
+  it('states every core dial, and is entitled to its own words for them (TICKET-RACE-06)', () => {
+    // What must hold is that the corpus *states* each seeded dial — an absent one would be
+    // completed by `backfillCoreDials` at the registry's value, quietly replacing the sheet's
+    // number with ours. What must **not** be asserted is the wording: a fragment cites the cell it
+    // came from ("Labelled 'Bonus scaling' at H7"), and `/config/races` renders the ruleset's own
+    // display name and sentence rather than the registry's, so the corpus saying more than the
+    // registry is the corpus doing its job. Only the `name` is one-place-only, and CORE-01's walk
+    // is what keeps that true.
+    const stated = SEEDED_CONSTANT_DIALS.map((dial) => dial.name);
+    const held = (config.constants ?? []).map((constant) => constant.name);
+
+    for (const name of stated) {
+      expect(held, name).toContain(name);
+    }
   });
 });
 

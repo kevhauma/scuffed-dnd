@@ -43,11 +43,11 @@
  *
  * ## What this module exports, and what it deliberately does not
  *
- * {@link CoreDial} and {@link SeededConstantDial} are exported; the other two shapes are not.
+ * {@link CoreDial} and {@link SeededConstantDial} are exported; the other three shapes are not.
  * `SeededConstantDial` has to be — it is {@link SEEDED_CONSTANT_DIALS}' element type, so a caller
- * annotating against that list names it. `UnseededConstantDial` and `CurveDial` are annotations used
- * only in here and are reached from outside through the `CoreDial` union, so exporting them would be
- * a claim that something imports them.
+ * annotating against that list names it. `UnseededConstantDial`, `CurveDial` and the `Acceptance`
+ * pair TICKET-RACE-06 added are annotations used only in here and are reached from outside through
+ * the `CoreDial` union, so exporting them would be a claim that something imports them.
  *
  * ## Why it lives in `shared/`
  *
@@ -83,6 +83,39 @@ interface DialIdentity {
   displayName: string;
   /** What it does, in the sentence a field label can carry */
   description: string;
+  /**
+   * The unit a panel appends to the label, when the number has one
+   *
+   * Here rather than on the constant shapes alone (TICKET-RACE-06) so that
+   * [`CoreDialField`](../../client/components/config/shared/CoreDialField.tsx) can read it off a
+   * `ConstantDial` — a property only one arm of a union declares is one the union cannot be asked
+   * for. `points_per_level` is the only dial that carries one today; a curve carries none, and the
+   * field is optional for exactly that reason.
+   */
+  unit?: string;
+}
+
+/**
+ * What counts as a usable value, and the sentence that says so (TICKET-RACE-06)
+ *
+ * One object rather than two fields declared apart, for {@link SeededConstantDial.seed}'s reason one
+ * field over: a predicate and a description of that predicate which are edited separately are a pair
+ * that drifts, and the drift is silent in the worst way — a field refusing `0` while telling the
+ * User the rule is something else entirely. Every reader and `validator.ts` run `accepts`; the
+ * panel fields of v4.2 D2 render `requires`, and neither can be changed without the other being
+ * right there.
+ */
+interface Acceptance {
+  /** What counts as usable, beyond being a finite number */
+  accepts: (value: number) => boolean;
+  /**
+   * What the value has to be, completing the sentence *"&lt;display name&gt; must be …"*
+   *
+   * A fragment rather than a whole sentence because the dial's own name is the subject, and the
+   * predicates are shared — `bonus_divider` and `race_blend_divisor` are the same rule and say the
+   * same words about it.
+   */
+  requires: string;
 }
 
 /**
@@ -93,13 +126,9 @@ interface DialIdentity {
  * fields would be two numbers that can drift, and the drift would be silent — a ruleset seeded with
  * one value and computed with another.
  */
-export interface SeededConstantDial extends DialIdentity {
+export interface SeededConstantDial extends DialIdentity, Acceptance {
   read: typeof DIAL_READER.NAMED_CONSTANT;
   seed: number;
-  /** The unit a panel appends, when the number has one */
-  unit?: string;
-  /** What counts as usable, beyond being a finite number */
-  accepts: (value: number) => boolean;
 }
 
 /**
@@ -109,10 +138,8 @@ export interface SeededConstantDial extends DialIdentity {
  * from *set to whatever the neutral value happens to be*, and only the reader knows what neutral
  * means for it. Giving this shape a `seed` field would invite somebody to fill it in.
  */
-interface UnseededConstantDial extends DialIdentity {
+interface UnseededConstantDial extends DialIdentity, Acceptance {
   read: typeof DIAL_READER.OPTIONAL_CONSTANT;
-  /** What counts as usable, beyond being a finite number */
-  accepts: (value: number) => boolean;
 }
 
 /**
@@ -144,9 +171,10 @@ export type ConstantDial = Extract<
 >;
 
 /** A divisor: zero or negative would make every value it produces `Infinity` or `NaN` */
-function isPositive(value: number): boolean {
-  return value > 0;
-}
+const POSITIVE: Acceptance = {
+  accepts: (value) => value > 0,
+  requires: 'greater than zero',
+};
 
 /**
  * A per-level grant: zero is a legitimate ruleset
@@ -154,9 +182,10 @@ function isPositive(value: number): boolean {
  * "Levels grant no points" is a ruleset somebody may want, so only a negative or non-finite value
  * falls back to the seed.
  */
-function isGrantPerLevel(value: number): boolean {
-  return value >= 0;
-}
+const GRANT_PER_LEVEL: Acceptance = {
+  accepts: (value) => value >= 0,
+  requires: 'zero or more',
+};
 
 /**
  * A count of races: whole, and not negative
@@ -168,9 +197,13 @@ function isGrantPerLevel(value: number): boolean {
  * one value that makes the wizard's race step render nothing while the ruleset still defines races,
  * so it reads as *deliberately raceless* rather than as a mistake.
  */
-function isCountOfRaces(value: number): boolean {
-  return Number.isInteger(value) && value >= 0;
-}
+const COUNT_OF_RACES: Acceptance = {
+  accepts: (value) => {
+    const whole = Number.isInteger(value);
+    return whole && value >= 0;
+  },
+  requires: 'a whole number, zero or more',
+};
 
 /**
  * A focus factor: every finite number is one
@@ -180,9 +213,10 @@ function isCountOfRaces(value: number): boolean {
  * because `optionalConstant` asks each caller to state its rule, and *no further rule* is a
  * statement worth making explicitly; the alternative reads as an omission.
  */
-function isFocusFactor(value: number): boolean {
-  return Number.isFinite(value);
-}
+const FOCUS_FACTOR: Acceptance = {
+  accepts: (value) => Number.isFinite(value),
+  requires: 'a number',
+};
 
 /**
  * How many skill levels are worth one point of bonus
@@ -196,7 +230,7 @@ export const BONUS_DIVIDER: SeededConstantDial = {
   description:
     'How many skill levels are worth one point of bonus. Lower makes skills matter more.',
   seed: 5,
-  accepts: isPositive,
+  ...POSITIVE,
 };
 
 /**
@@ -213,7 +247,7 @@ export const POINTS_PER_LEVEL: SeededConstantDial = {
   description: 'Skill points a character receives for each level gained.',
   seed: 3,
   unit: 'points',
-  accepts: isGrantPerLevel,
+  ...GRANT_PER_LEVEL,
 };
 
 /**
@@ -230,7 +264,7 @@ export const RACE_BLEND_DIVISOR: SeededConstantDial = {
   displayName: 'Race blend divisor',
   description: 'What a blended base is divided by when a character has more than one race.',
   seed: 2,
-  accepts: isPositive,
+  ...POSITIVE,
 };
 
 /**
@@ -244,11 +278,12 @@ export const RACE_BLEND_DIVISOR: SeededConstantDial = {
 export const RACE_COUNT: SeededConstantDial = {
   read: DIAL_READER.NAMED_CONSTANT,
   name: 'race_count',
-  displayName: 'Race count',
+  displayName: 'Races per character',
   description:
-    'How many races a character is built from. Zero means this ruleset gives them no lineage at all.',
+    'How many races a character is built from — exactly this many, the same race allowed in more ' +
+    'than one slot. Zero means this ruleset gives them no lineage at all.',
   seed: 2,
-  accepts: isCountOfRaces,
+  ...COUNT_OF_RACES,
 };
 
 /**
@@ -264,7 +299,7 @@ export const FOCUS_CHOSEN: UnseededConstantDial = {
   displayName: 'Focus weight (chosen)',
   description:
     'What a focus slot naming this skill contributes. Leave empty and focus does nothing at all.',
-  accepts: isFocusFactor,
+  ...FOCUS_FACTOR,
 };
 
 /**
@@ -279,7 +314,7 @@ export const FOCUS_OTHER: UnseededConstantDial = {
   displayName: 'Focus weight (other)',
   description:
     'What a focus slot naming some other skill contributes. Leave empty and focus does nothing at all.',
-  accepts: isFocusFactor,
+  ...FOCUS_FACTOR,
 };
 
 /**
@@ -343,6 +378,30 @@ export const CORE_DIALS: readonly CoreDial[] = [
  */
 export function isConstantDial(dial: CoreDial): dial is ConstantDial {
   return dial.read !== DIAL_READER.CURVE_LOOKUP;
+}
+
+/**
+ * Whether a dial's reader would take this number (TICKET-RACE-06)
+ *
+ * The whole usability rule, next to the `accepts`/`requires` pair that is half of it: finite, and
+ * then whatever the dial itself says. Two callers rather than three, and it is here for the reason
+ * {@link Acceptance} gives — the panel field that **refuses** a value and the validator that
+ * **reports** one must be asking the same question, and two copies of `Number.isFinite(v) &&
+ * dial.accepts(v)` are two places for that to stop being true.
+ *
+ * `optionalConstant` is the caller that is deliberately *not* this one. It is handed a bare
+ * predicate rather than a dial, because it is the primitive every reader goes through — including
+ * for `apt_value`, which is not a dial at all — and giving it a dial-shaped parameter would make the
+ * registry a dependency of the formula engine.
+ *
+ * @param dial A registered constant dial
+ * @param value The number to judge
+ * @returns Whether the dial's reader would use it rather than fall back
+ */
+export function isUsableDialValue(dial: ConstantDial, value: number): boolean {
+  const finite = Number.isFinite(value);
+
+  return finite && dial.accepts(value);
 }
 
 /**

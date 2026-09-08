@@ -787,6 +787,16 @@ Identity rules that the rest of the app depends on:
   spell. What the registry changes is that the seeded set is **derived** from it, so a dial cannot be
   read-but-unseeded the way `race_count` was for a milestone. `apt_value` is seeded and deliberately
   **not** registered: no calculator reads it.
+- **A registered dial states what counts as a usable value *and* the sentence for it**
+  (TICKET-RACE-06). `accepts` and `requires` are one object per rule (`POSITIVE`, `COUNT_OF_RACES`,
+  `GRANT_PER_LEVEL`, `FOCUS_FACTOR`), spread into the dials that share it, so the predicate a reader
+  runs and the wording a field shows cannot drift apart. **A dial's value is edited from the panel it
+  governs, never from the Constants tab** (v4.2 D2) — `config/shared/CoreDialField` writes through
+  `updateConstant` and refuses without persisting when `accepts` says no, which is why an unusable
+  stored value can now only arrive by import and is still reported (not repaired) by
+  `validateConfiguration`. Changing a dial changes nothing on a `Character`: `race_count` is read at
+  render time by `racesRequired` / `resolveRaces`, so lowering it truncates what is *derived* while
+  `Character.raceIds` keeps every pick — raise it again and the third lineage comes back.
 - **A core dial cannot be deleted or renamed, and a document missing one is completed on read**
   (TICKET-CORE-02, [Requirement 23](../../../docs/v1.0_foundation/requirements.md#requirement-23-core-dials--the-numbers-the-engine-reads-by-name)).
   Two halves, and neither is a shape change:

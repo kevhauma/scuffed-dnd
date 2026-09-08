@@ -39,7 +39,7 @@ import type {
 } from '../types/config';
 import { CREATURE_LIST } from '../types/config';
 import type { ValidationIssue, ValidationReport } from '../types/validation';
-import { CORE_DIALS, isConstantDial, POINT_BUY_CURVE } from './coreDials';
+import { CORE_DIALS, isConstantDial, isUsableDialValue, POINT_BUY_CURVE } from './coreDials';
 import { creatureTermName, creatureTermsOf } from './creatureTerms';
 import { cellKey, isWithinLayout } from './equipmentLayout';
 import { buildReferenceResolver, skillMemberName, statMemberName } from './formula/references';
@@ -783,15 +783,14 @@ function coreDialValueIssues(config: Configuration): ValidationIssue[] {
     const stated = constants.find((constant) => constant.name === dial.name);
     if (stated === undefined) return [];
 
-    const finite = Number.isFinite(stated.value);
-    const usable = finite && dial.accepts(stated.value);
+    const usable = isUsableDialValue(dial, stated.value);
     if (usable) return [];
 
     return [
       {
         severity: 'warning' as const,
         category: 'Data Consistency',
-        message: `The "${dial.name}" constant is set to ${stated.value}, which the engine cannot use — it will fall back to its default instead. ${dial.description}`,
+        message: `The "${dial.name}" constant is set to ${stated.value}, which the engine cannot use — it must be ${dial.requires}. It will fall back to its default instead.`,
         entityType: 'constant',
         entityId: stated.id,
         entityName: stated.displayName,

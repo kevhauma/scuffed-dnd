@@ -73,6 +73,19 @@ Not gathered onto one *Core rules* page. The dial sits next to what it affects:
 embedded [`CurveGrid`](../../src/client/components/config/curves/CurveGrid.tsx) — the same grid the
 Curves panel draws, in a panel that owns it.
 
+> **TICKET-RACE-06 built the scalar half, and it is one component for all six.**
+> [`config/shared/CoreDialField.tsx`](../../src/client/components/config/shared/CoreDialField.tsx)
+> takes a registered `ConstantDial` and nothing else — the label, the sentence, the unit and the
+> refusal all come off the registry — so a panel writes `<CoreDialField dial={RACE_COUNT} />` and
+> owns only the titled group it sits in. TICKET-SKL-06 composes it three more times; the focus pair's
+> *may be left empty* is the one behaviour it does **not** have yet, because RACE-06's two dials are
+> both seeded and `useCoreDial` answers `null` for an unstated dial rather than drawing a blank.
+> That gap is SKL-06's work, and it is where D4 is actually paid for.
+>
+> RACE-06 also added **`requires`** to the registry's constant dials — the sentence that goes with
+> `accepts`, paired in one object so a field cannot refuse one thing and say another — which is what
+> *"an unusable value is refused at the field, naming the problem"* reads its wording from.
+
 ### D3 — Hiding a dial from the Constants and Curves tabs is a **display filter, not a data move**
 
 The entries stay in `config.constants` and `config.curves`. They have to:
@@ -214,7 +227,7 @@ once rather than built DM-only and then widened.
 
 - [x] [TICKET-CORE-01](./tickets/TICKET-CORE-01-the-engines-dials-are-a-named-set.md) — The engine's dials are a named, seeded set (D1, D5; Req 18.5, 18.6, **20.7 amended**; v3 Req 33.3) — **first**, and everything else needs it: it is the one module that answers *which* eight, and the test that keeps the answer true
 - [x] [TICKET-CORE-02](./tickets/TICKET-CORE-02-a-core-dial-cannot-be-deleted.md) — A core dial cannot be deleted or renamed (D1, D3, D5; **new Req 23**, Req 1.4-1.6, 2.6; v3 Req 33.3, 35.2) — needs CORE-01; the protection, the backfill and the panel filtering, and the ticket that mints the milestone's one new requirement
-- [ ] [TICKET-RACE-06](./tickets/TICKET-RACE-06-races-state-their-own-rules.md) — Races state their own rules (D2; Req 8.1, **11.2**, 21.4, 21.5, 21.7) — needs CORE-01 and CORE-02; independent of the three below, and the one panel whose dial already has a numbered requirement behind it
+- [x] [TICKET-RACE-06](./tickets/TICKET-RACE-06-races-state-their-own-rules.md) — Races state their own rules (D2; Req 8.1, **11.2**, 21.4, 21.5, 21.7) — needs CORE-01 and CORE-02; independent of the three below, and the one panel whose dial already has a numbered requirement behind it
 - [ ] [TICKET-SKL-06](./tickets/TICKET-SKL-06-skills-state-their-own-dials.md) — Skills state their own dials (D2, D4; Req 21.4, 21.5, 21.7; Concepts 02, 05) — needs CORE-01 and CORE-02; carries the one exemption, so it is the ticket to read before assuming every dial is seeded
 - [ ] [TICKET-STAT-06](./tickets/TICKET-STAT-06-stats-state-what-a-point-buys.md) — Stats state what a point buys (D2; Req 21.4, 21.5, 21.7; Concepts 03, 06) — needs CORE-01 and CORE-02; the first of the two embedded grids, so it sets the idiom TICKET-RES-06 follows
 - [ ] [TICKET-RES-06](./tickets/TICKET-RES-06-progression-and-a-real-xp-curve.md) — Progression, and an XP curve that ships a real default (D2, D6; Req 19.4, 21.4, 21.5, 21.7; Concept 06 open question #8) — needs CORE-01, CORE-02 and STAT-06's grid idiom; the only ticket here that mints a navigation entry, and the one carrying the User's XP shape

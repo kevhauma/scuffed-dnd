@@ -88,7 +88,8 @@ yarn start
 - Design items and equipment systems — the catalogue is **one table, a column per skill**, so
   *which of these gives Athletics?* is a column to read down rather than eight hundred cards to open;
   the shops it groups by are the sections, and the name column stays pinned as the skills scroll
-- Configure races as stat blocks, with a creature type and size picked from your own lists
+- Configure races as stat blocks, with a creature type and size picked from your own lists — and set
+  how many races a character has and how their bases blend, right on the same page
 - Set up multi-tier currency systems
 
 ### Play Mode

@@ -168,7 +168,11 @@ acceptance criteria.
   calculator reaches through `namedConstant` / `optionalConstant`, or a curve it finds with
   `curve.name === …`, is a **core dial** and is declared in
   [`src/shared/engine/coreDials.ts`](src/shared/engine/coreDials.ts) — name, seed, usability
-  predicate, and a docblock naming its reader. **No dial's name is spelled twice in `src/`**: the
+  predicate **paired with the sentence that explains it** (`accepts` + `requires`, one object per rule
+  since TICKET-RACE-06, so a field cannot refuse one thing and say another), and a docblock naming its
+  reader. **A dial is edited from the panel it governs** through
+  [`config/shared/CoreDialField`](src/client/components/config/shared/CoreDialField.tsx), which reads
+  all four off the registry and copies no rule. **No dial's name is spelled twice in `src/`**: the
   readers take theirs from the registry, and `createSeedConstants()` / `createSeedCurves()` derive
   the seeded set from it rather than restating it, so a dial cannot be read-but-unseeded the way
   `race_count` was for a whole milestone. `coreDials.test.ts` walks `src/shared/engine/` and **fails**

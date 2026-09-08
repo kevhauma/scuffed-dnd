@@ -99,7 +99,7 @@ renames a destination rather than adding one, and `Games` stays in the rail eith
 | `/config/materials` | `routes/config/materials.tsx` | `MaterialsConfigPanel` |
 | `/config/inlays` | `routes/config/inlays.tsx` | `InlaysConfigPanel` (TICKET-INL-01) — the gem families a composed item can be socketed with, each a ladder of `{statId, modifier}` tiers. `MaterialsConfigPanel`'s shape over the other crafting ingredient, so it sits beside it in the nav; families are listed under the headings their own `group` names |
 | `/config/items` | `routes/config/items.tsx` | `ItemsConfigPanel` + `EquipmentSlotsConfigPanel`. Since TICKET-ITEM-01 a template carries its own per-skill bonus vector and the shop that sells it, and the panel lists templates under the shop headings the ruleset's own words name — no `/config/shops` route, and a ruleset naming no shops keeps the flat list it always had. **A table since TICKET-ITEM-03**, one row per template and one column per skill, with the shops as `<tbody>` sections; `ItemCard` is gone |
-| `/config/races` | `routes/config/races.tsx` | `RacesConfigPanel` — and, in its `headerExtra`, the ruleset's two **creature vocabularies** (sizes and types) as two `CreatureTermTable`s, the milestone's third table (TICKET-RACE-05, which retired `ReferenceListEditor`'s chips). They live on this route rather than one of their own because they exist for the pickers on the race form; there is no `/config/creatures` and adding one would be a page with two small tables on it. **One guarded delete for the page**: `useRaceManager` owns the `useGuardedDelete` and lends its `attemptDelete` to both `useCreatureTerms` calls, so a refused race delete and a refused term delete land in the shell's one `blocked` slot |
+| `/config/races` | `routes/config/races.tsx` | `RacesConfigPanel` — whose `headerExtra` opens with the **Race rules** group (TICKET-RACE-06): `race_count` and `race_blend_divisor` as two `CoreDialField`s, the first of v4.2 D2's four distributions, above the race list because they govern every race on it. Then the ruleset's two **creature vocabularies** (sizes and types) as two `CreatureTermTable`s, the milestone's third table (TICKET-RACE-05, which retired `ReferenceListEditor`'s chips). They live on this route rather than one of their own because they exist for the pickers on the race form; there is no `/config/creatures` and adding one would be a page with two small tables on it. **One guarded delete for the page**: `useRaceManager` owns the `useGuardedDelete` and lends its `attemptDelete` to both `useCreatureTerms` calls, so a refused race delete and a refused term delete land in the shell's one `blocked` slot |
 | `/config/archetypes` | `routes/config/archetypes.tsx` | `ArchetypesConfigPanel` — what a character is good at growing: `main`/`sub`/`non` per stat, which selects a `point_buy` column (TICKET-ARC-01) |
 | `/config/rolls` | `routes/config/rolls.tsx` | `RollsConfigPanel` + `DiceLaddersConfigPanel` (TICKET-ROLL-05) — a roll is an input formula fed down a ladder; the two are separate entities, so two panels, like `/config/items` and `/config/skills` |
 | `/config/spells` | `routes/config/spells.tsx` | `SpellsConfigPanel` (TICKET-SPL-01) — the compendium: name, **what casting costs** (a `ValueRowsField` row list of `{ pool, amount }` since TICKET-SPL-04, this component's fifth caller), range/time and raw effect text per spell. **The only config panel that narrows before it draws**, because the source workbook has 418 of them: `useSpellManager` filters by a name search and then slices one page of 25, and the header counts the whole match rather than the page. Copy that pair rather than a bespoke list the day another entity arrives in the hundreds |
@@ -1480,6 +1480,18 @@ costs (TICKET-SPL-04) — so it takes plain `options: RowOption[]` plus a `targe
 way (the spell dialog narrows its list to `isResource` stats first, because only a pool can be spent). The two `register` calls belong to
 the caller, because the field-array path is part of the caller's form type. Reach for this for any
 future "add a row naming an entity and a number" editor.
+
+**`config/shared/CoreDialField.tsx` + `useCoreDial.ts`** (TICKET-RACE-06) are the labelled box for one
+of the eight numbers the engine reads by name. The component's whole parameter is a registered
+`ConstantDial` from [`shared/engine/coreDials.ts`](../../../src/shared/engine/coreDials.ts) — label,
+guidance sentence, unit and refusal wording all come off the registry — so a panel writes
+`<CoreDialField dial={RACE_COUNT} />` and owns only the titled group around it. v4.2 D2 distributes
+the dials onto the panels they govern rather than gathering them onto a *Core rules* page; `/config/races`
+is the first (`race_count`, `race_blend_divisor`), with `/config/skills`, `/config/stats` and a new
+`/config/progression` to follow. The hook writes through `useConfigStore.updateConstant` and **refuses
+rather than persists** when `dial.accepts` says no, showing the typed text with `dial.requires` beneath
+it; it answers `null` for a dial the ruleset does not state, which is the two unseeded focus dials'
+case (v4.2 D4) and is what TICKET-SKL-06 turns into a field that may legitimately be empty.
 
 **`config/shared/` is cross-domain** (TICKET-REF-02): `useGuardedDelete` holds a delete the store
 refused, and `BlockedDeleteDialog` renders the reference list with a "Delete Anyway" force button.
