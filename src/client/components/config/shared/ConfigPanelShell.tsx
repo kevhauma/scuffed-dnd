@@ -20,10 +20,11 @@
  *
  * **The search box is the one thing that went the other way, and the reason is worth stating**
  * (TICKET-POL-05). The rule above bans a prop named after *one* caller; a search box is the
- * opposite case — fifteen of the sixteen sections want the identical control in the identical
- * place, and the sixteenth is a figure rather than a list (`EquipmentLayoutPanel` says so in its own
- * header). Left to `headerExtra` it would be fifteen hand-written boxes and a sixteenth that
- * drifted in width, label or placement, which is precisely the `BaseSkillPanel` divergence this
+ * opposite case — nearly every section wants the identical control in the identical
+ * place, and the ones that pass nothing are the ones with no list to filter (`EquipmentLayoutPanel`
+ * is a figure and `ProgressionConfigPanel` is two dials; each says so in its own
+ * header). Left to `headerExtra` it would be a dozen-odd hand-written boxes each
+ * drifting in width, label or placement, which is precisely the `BaseSkillPanel` divergence this
  * shell was written to end. So the shell owns the box, its placeholder and its layout; the panel
  * owns the term and what "matches" means for its own rows. See
  * {@link ConfigPanelShellProps.search}.
@@ -89,7 +90,7 @@ export interface ConfigPanelShellProps {
    * nothing, which is a trap rather than a tidy-up.
    *
    * There is no `placeholder` prop: the shell writes one from {@link ConfigPanelShellProps.title},
-   * so fourteen sections spell their own hint the same way and none of them spells it at all.
+   * so every section spells its own hint the same way and none of them spells it at all.
    */
   search?: Pick<SearchState, 'term' | 'setTerm'>;
   /** Section-specific content inside the header card, below the title row */

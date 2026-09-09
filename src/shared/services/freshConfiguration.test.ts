@@ -10,16 +10,47 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { calculateCharacterLevel } from '../engine/characterSummary';
 import {
   CORE_DIALS,
   DIAL_READER,
   POINT_BUY_CURVE,
   SEEDED_CONSTANT_DIALS,
+  XP_THRESHOLDS_CURVE,
 } from '../engine/coreDials';
+import type { Character } from '../types/character';
 import { SUPPORTED_SCHEMA_VERSION } from '../types/config';
 import { createFreshConfiguration } from './freshConfiguration';
 
+/** Somebody to read a level off — only `experience` matters, and each case supplies its own */
+const A_CHARACTER: Character = {
+  id: 'char-1',
+  name: 'Test Character',
+  configurationId: 'config-1',
+  raceIds: [],
+  investedStatPoints: {},
+  investedSkillPoints: {},
+  currentResourceValues: {},
+  experience: 0,
+  inventory: { equippedItems: {}, composedItems: [] },
+  createdAt: '2024-01-01',
+  updatedAt: '2024-01-01',
+};
+
 describe('createFreshConfiguration', () => {
+  /** The seeded XP table, which three cases below read in three different ways */
+  const seededThresholds = () => {
+    const config = createFreshConfiguration('Ducklets');
+    return config.curves?.find((candidate) => candidate.name === XP_THRESHOLDS_CURVE.name);
+  };
+
+  /** Level → the total experience the seeded table prices it at */
+  const pricedLevels = () => {
+    const curve = seededThresholds();
+    const entries = (curve?.rows ?? []).map((row) => [row.key, row.values[0]] as const);
+    return new Map(entries);
+  };
+
   it('is not empty — it arrives with the seed constants', () => {
     const config = createFreshConfiguration('Ducklets');
     const seeded = config.constants?.map((constant) => constant.name);
@@ -88,15 +119,66 @@ describe('createFreshConfiguration', () => {
     expect(curve?.rows.at(-1)?.values).toEqual([5, 7, 12]);
   });
 
-  it('seeds xp_thresholds as a shape rather than as invented numbers', () => {
-    // Concept 06's open question #8 — the most campaign-defining lever in the ruleset — so it waits
-    // for the User rather than shipping a made-up progression
-    const curve = createFreshConfiguration('Ducklets').curves?.find(
-      (candidate) => candidate.name === 'xp_thresholds'
-    );
+  it('seeds xp_thresholds with the User’s own progression, thirty levels deep', () => {
+    // Concept 06's open question #8 was open until the User answered it (v4.2 D6), which is why the
+    // curve shipped one placeholder row for two milestones. The generator is the shape; the rows are
+    // what the formula engine made of it.
+    const curve = seededThresholds();
 
-    expect(curve?.rows).toEqual([{ key: 1, values: [0] }]);
+    expect(curve?.columns[0].generator).toBe('round(100 * (1.15 ^ (key - 1) - 1) / 0.15)');
+    expect(curve?.rows).toHaveLength(30);
     expect(curve?.lookupDirection).toBe('reverse');
+  });
+
+  it('prices the levels D6 tabulates, exactly', () => {
+    // Spot values from the decision record, so a change to the generator that still produces thirty
+    // plausible rows is a failure here rather than a silent rebalance of every campaign
+    const priced = pricedLevels();
+
+    expect(priced.get(1)).toBe(0);
+    expect(priced.get(2)).toBe(100);
+    expect(priced.get(3)).toBe(215);
+    expect(priced.get(4)).toBe(347);
+    expect(priced.get(5)).toBe(499);
+    expect(priced.get(10)).toBe(1679);
+    expect(priced.get(20)).toBe(8821);
+    expect(priced.get(30)).toBe(37717);
+  });
+
+  it('rises on every one of the thirty rows, because the table is read backwards', () => {
+    // `lookupDirection` is `reverse` — XP in, level out — and a table that dipped anywhere could not
+    // be read that way coherently: two levels would answer to the same experience
+    const curve = seededThresholds();
+    const thresholds = (curve?.rows ?? []).map((row) => row.values[0]);
+    const rising = thresholds.every((value, index) => index === 0 || value > thresholds[index - 1]);
+
+    const shown = thresholds.join(', ');
+    expect(thresholds).toHaveLength(30);
+    expect(rising, shown).toBe(true);
+  });
+
+  it('lets a character on a brand-new ruleset actually level (Concept 20)', () => {
+    // The whole reason the seed exists: read backwards, 215 experience is level 3, and every level
+    // affordance in the app hangs off exactly this lookup. `characterSummary` is the only thing that
+    // answers it — nothing stores a level, here or anywhere (v3 Req 42.2).
+    const config = createFreshConfiguration('Ducklets');
+    const character = { ...A_CHARACTER, experience: 215 };
+
+    const level = calculateCharacterLevel(character, config);
+
+    expect(level).toBe(3);
+  });
+
+  it('keeps levelling a character past the last seeded row, by extrapolation', () => {
+    // `outOfRange` is `extrapolate` and stays that way, so thirty rows is where the table stops
+    // rather than where progression does
+    const config = createFreshConfiguration('Ducklets');
+    const character = { ...A_CHARACTER, experience: 60_000 };
+
+    const level = calculateCharacterLevel(character, config);
+
+    expect(typeof level).toBe('number');
+    expect(level as number).toBeGreaterThan(30);
   });
 
   it('seeds one ladder and four rolls that point at it', () => {

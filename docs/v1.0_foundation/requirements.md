@@ -402,6 +402,15 @@ could never turn focus off again — the rule 23.3 exists to protect, defeated b
 the seeded dials and **23.4a** states what may happen to the others; 23.5's rename refusal is
 unchanged and binds all of them.*
 
+*Amended 2026-09-08 by
+[TICKET-RES-06](../v4.2_core_dials/tickets/TICKET-RES-06-progression-and-a-real-xp-curve.md):
+**23.8b is split**. It had listed a Curve's three lookup settings among the things that are the
+User's to change and merely unreachable;
+[v4.2 D8](../v4.2_core_dials/overview.md#d8--a-core-dials-read-modes-are-the-engines-and-are-shown-rather-than-offered)
+decided they are not the User's to change at all, so they move to a new **23.8c** that requires them
+to be **shown and not offered**. The other half — display name, description, unit — is unchanged and
+is still an unmet surface.*
+
 **User Story:** As a User, I want the dials the engine reads to be impossible to delete or rename by
 accident, so that my ruleset cannot quietly start computing with numbers I never chose.
 
@@ -444,13 +453,19 @@ case that proves the rule).
    - **8a.** WHERE a Core_Dial is a Curve, THE Application SHALL keep its rows, its columns beyond
      the ones 23.6 protects, and its generators editable from the embedded grid on the panel that
      governs it (TICKET-STAT-06)
-   - **8b.** THE Application SHALL treat a Core_Dial's display name, description, unit and a Curve's
-     three lookup settings (`interpolation`, `outOfRange`, `lookupDirection`) as the User's to
-     change, and they are today changeable **only by import**: 23.4's protection took the entries off
-     the Constants and Curves panels, and the dedicated surfaces edit the value and the table alone.
-     **(Unmet as a surface — stated so the gap is a decision rather than a claim.)** Un-stating a
-     dial under 23.4a therefore discards the User's words for it, and re-stating it rebuilds them
-     from the seed
+   - **8b.** THE Application SHALL treat a Core_Dial's display name, description and unit as the
+     User's to change, and they are today changeable **only by import**: 23.4's protection took the
+     entries off the Constants and Curves panels, and the dedicated surfaces edit the value and the
+     table alone. **(Unmet as a surface — stated so the gap is a decision rather than a claim.)**
+     Un-stating a dial under 23.4a therefore discards the User's words for it, and re-stating it
+     rebuilds them from the seed
+   - **8c.** WHERE a Core_Dial is a Curve, THE Application SHALL **state** its three lookup settings
+     (`interpolation`, `outOfRange`, `lookupDirection`) on the panel that governs it and SHALL NOT
+     offer them for editing there — they are the engine's reading of that table rather than the
+     User's tuning of it, and a Curve read `reverse` and extrapolated is a Curve whose other settings
+     stop it deriving at all. They stay changeable only by import
+     ([v4.2 D8](../v4.2_core_dials/overview.md#d8--a-core-dials-read-modes-are-the-engines-and-are-shown-rather-than-offered),
+     TICKET-RES-06)
 9. WHEN a Configuration is read from any home — a JSON file, browser storage, or an account — THE
    Application SHALL add every seeded Core_Dial the document does not state, at its seed value, and
    SHALL leave every Core_Dial the document does state exactly as it is

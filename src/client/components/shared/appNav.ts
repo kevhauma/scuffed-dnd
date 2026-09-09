@@ -7,9 +7,9 @@
  *
  * **The configuration rail is nested under an open ruleset** (TICKET-NAV-03,
  * [D5](../../../../docs/v4.1_feedback/overview.md#d5--navigation-is-nested-and-the-landing-page-is-bare-user)).
- * Fourteen of the sixteen configuration sections early-return `NoConfigurationNotice` with nothing
- * open, so offering them from a cold start is offering fourteen ways to the same dead end. Opening a
- * ruleset is what unlocks them: a User cannot reach Skills without answering *whose skills* first.
+ * Every entry in {@link RULESET_NAV} early-returns `NoConfigurationNotice` with nothing open, so
+ * offering them from a cold start is offering fifteen ways to the same dead end. Opening a ruleset is
+ * what unlocks them: a User cannot reach Skills without answering *whose skills* first.
  *
  * **Validates: Requirements 19.4, 19.5**
  */
@@ -53,11 +53,16 @@ const RULESET_FREE_NAV = [
  * The sections that need a ruleset to mean anything (Requirement 19.4)
  *
  * Every one of these renders `NoConfigurationNotice` with nothing open, which is the whole reason
- * the gate exists. Order is the one `CONFIG_NAV` carried before the split.
+ * the gate exists. Order is the one `CONFIG_NAV` carried before the split, plus `Progression` — the
+ * one entry v4.2 minted, placed where it is for the reason stated at the line itself.
  */
 const RULESET_NAV = [
   { to: '/config/skills', label: 'Skills' },
   { to: '/config/stats', label: 'Stats' },
+  // After the two pages whose spends it funds: `points_per_level` pays for stat points and skill
+  // points out of one budget (TICKET-RES-05), and `xp_thresholds` is what a level is read out of
+  // (TICKET-RES-06, v4.2 D2)
+  { to: '/config/progression', label: 'Progression' },
   { to: '/config/materials', label: 'Materials' },
   // Beside Materials, because they are the two ingredients a composed item is made of
   // (v4 systems/10, systems/12)

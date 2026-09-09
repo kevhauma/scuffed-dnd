@@ -30,10 +30,14 @@
  * four inventory routes rather than two: a worn build cannot be discarded, so a DM without an unequip
  * could not remove one at all.
  *
- * **Against the real corpus throughout**, and against a Snapshot with a real XP ladder pinned into
- * it where a level has to be priced: the Ducklets `xp_thresholds` curve is TICKET-CRV-03's
- * placeholder single row, which genuinely cannot tell level 4 from level 1 — so it is the fixture
- * for the *refusal* and a pinned ladder is the fixture for the acceptance.
+ * **Against the real corpus throughout**, and against a Snapshot with a pinned XP curve wherever a
+ * level has to be priced — in **both** directions. The corpus's own `xp_thresholds` used to be
+ * TICKET-CRV-03's placeholder single row and so was the refusal fixture for free; TICKET-RES-06 gave
+ * both a fresh ruleset and the corpus the User's thirty-level progression, which prices level 7
+ * perfectly well. So the refusal now pins {@link FLAT_LADDER} — that same one-row table — and the
+ * acceptances go on pinning {@link XP_LADDER}. Neither case reads the corpus's curve any more, which
+ * is the point: a fixture that depended on the corpus being *incomplete* was a fixture waiting for
+ * the corpus to be finished.
  *
  * **Validates: v3 Req 32.1, 32.3, 32.4, 32.5, 42.1-42.7, 45.1**
  */
@@ -156,10 +160,12 @@ function payloadOf(row: { payload: string }): PlayerActionEvent {
 /**
  * A real XP ladder, pinned onto a Snapshot
  *
- * The corpus's own `xp_thresholds` is CRV-03's placeholder — one row, level 1 at 0 XP — which is a
- * ruleset that genuinely cannot say what level 4 costs. That makes it the right fixture for the
- * refusal and the wrong one for everything else, so the cases about *pricing* a level pin this in:
- * a four-rung ladder read backwards, exactly the shape `freshConfiguration` seeds.
+ * The corpus's own `xp_thresholds` is a real thirty-level progression since TICKET-RES-06, which
+ * would price these cases fine — and would make what they assert depend on a table somebody may
+ * retune. So the cases about *pricing* a level go on pinning this in: a four-rung ladder read
+ * backwards. It is deliberately **not** the seed's shape any more — the seed is thirty rows and
+ * `extrapolate`, where this is four and `error` — because what these cases need is a table that
+ * genuinely cannot price the level they ask for, which an extrapolating one never refuses.
  */
 const XP_LADDER: Curve = {
   id: 'curve-xp-test',
@@ -179,15 +185,42 @@ const XP_LADDER: Curve = {
   lookupDirection: 'reverse',
 };
 
-/** A Snapshot whose XP curve is {@link XP_LADDER} rather than the corpus's placeholder */
-function withLadder(document: Configuration): Configuration {
+/**
+ * A curve that **prices** a level and then reads it back wrong — the refusal's fixture
+ *
+ * One row, extrapolated: asked forwards what level 7 costs it happily answers `0`, and `0` read
+ * backwards is level 1. That mismatch is what `experienceForLevel`'s round-trip check catches, and
+ * writing the answer anyway would leave the character at level 1 with the DM told it worked.
+ *
+ * It is TICKET-CRV-03's original `xp_thresholds` seed, kept here as a fixture now that no ruleset
+ * ships it: TICKET-RES-06 gave a fresh document — and the corpus — thirty real levels.
+ */
+const FLAT_LADDER: Curve = {
+  ...XP_LADDER,
+  id: 'curve-xp-flat',
+  rows: [{ key: 1, values: [0] }],
+  outOfRange: 'extrapolate',
+};
+
+/** A Snapshot whose XP curve is the given one rather than the corpus's */
+function withXpCurve(document: Configuration, curve: Curve): Configuration {
   return {
     ...document,
     curves: [
-      ...(document.curves ?? []).filter((curve) => curve.name !== XP_LADDER.name),
-      XP_LADDER,
+      ...(document.curves ?? []).filter((candidate) => candidate.name !== curve.name),
+      curve,
     ],
   };
+}
+
+/** A Snapshot that can price four levels and refuses anything past them */
+function withLadder(document: Configuration): Configuration {
+  return withXpCurve(document, XP_LADDER);
+}
+
+/** A Snapshot whose XP curve prices every level as level 1 */
+function withFlatLadder(document: Configuration): Configuration {
+  return withXpCurve(document, FLAT_LADDER);
 }
 
 /**
@@ -410,8 +443,9 @@ describe('setting a level', () => {
 
   it('is refused with the reason when the curve cannot price that level, and guesses nothing', () =>
     withTestDatabase(async (database) => {
-      // The corpus's own placeholder ladder: one row, so every level reads back as 1
-      const { dm, row } = aTableWithACharacter(database);
+      // A one-row ladder, so every level prices to 0 and reads back as 1. It is pinned rather than
+      // read off the corpus since TICKET-RES-06 gave the corpus a real thirty-level progression
+      const { dm, row } = aTableWithACharacter(database, { snapshot: withFlatLadder });
 
       const refused = await adjust(DM_ACTION.SET_LEVEL, row.id, { level: 7 }, dm);
 

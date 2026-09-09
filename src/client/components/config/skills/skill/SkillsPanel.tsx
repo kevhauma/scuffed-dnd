@@ -8,8 +8,10 @@
  * skills left in TICKET-ROLL-06, and a one-caller wrapper costs more indirection than it saves.
  *
  * **The header carries the three dials the engine reads about skills** (TICKET-SKL-06, v4.2 D2):
- * `bonus_divider`, which decides how much a skill level is worth, and the focus pair. Each is a
- * `CoreDialField` over the registry entry, so this panel states *which three* and nothing else.
+ * `bonus_divider`, which decides how much a skill level is worth, and the focus pair. They arrive as
+ * `CoreDialGroup`s over the registry entries, so this panel states *which three* and nothing else.
+ * The group frame moved out of this file at TICKET-RES-06, when `/config/progression` became its
+ * third caller; what the page shows is unchanged.
  *
  * **The focus pair is its own sub-group, and the reason is that its boxes may be empty.** The two
  * dials are exempt from seeding
@@ -26,10 +28,9 @@ import { BONUS_DIVIDER, FOCUS_CHOSEN, FOCUS_OTHER } from '#shared/engine/coreDia
 import { FOCUS_SLOT_COUNT } from '#shared/engine/focusSkills';
 import { noMatchesMessage } from '../../../shared/searchEmptyMessage';
 import { Button } from '../../../ui/Button/Button';
-import { Text } from '../../../ui/Text/Text';
 import { ConfigEmptyState } from '../../shared/ConfigEmptyState';
 import { ConfigPanelShell, NoConfigurationNotice } from '../../shared/ConfigPanelShell';
-import { CoreDialField } from '../../shared/CoreDialField';
+import { CoreDialGroup } from '../../shared/CoreDialGroup';
 import { SkillCard } from './SkillCard';
 import { SkillFormDialog } from './SkillFormDialog';
 import { useSkillManager } from './useSkillManager';
@@ -85,39 +86,22 @@ export function SkillsPanel() {
       search={currentSkills.length > 0 ? search : undefined}
       headerExtra={
         // The three dials the engine reads when it turns a skill's level into a bonus, on the page
-        // they govern (v4.2 D2). Written out literally rather than mapped over a list, so the group
-        // says which three rather than "whatever the registry hands us".
-        <section className="mt-6 space-y-4 border-t border-stone-200 pt-6">
-          <div className="space-y-2">
-            <div>
-              <Text variant="h5" as="h3">
-                Skill rules
-              </Text>
-              <Text variant="body-small-secondary" as="p">
-                The numbers the engine itself reads when it turns a skill's level into a bonus.
-                Changing one re-derives every open sheet; nothing is stored on a character.
-              </Text>
-            </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:max-w-2xl">
-              <CoreDialField dial={BONUS_DIVIDER} />
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <div>
-              <Text variant="h6" as="h4">
-                Focus skills
-              </Text>
-              <Text variant="body-small-secondary" as="p">
-                {FOCUS_GUIDANCE}
-              </Text>
-            </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:max-w-2xl">
-              <CoreDialField dial={FOCUS_CHOSEN} />
-              <CoreDialField dial={FOCUS_OTHER} />
-            </div>
-          </div>
-        </section>
+        // they govern (v4.2 D2). Named literally rather than taken from the registry wholesale, so
+        // the group says which three rather than "whatever the registry hands us".
+        <CoreDialGroup
+          heading="Skill rules"
+          guidance="The numbers the engine itself reads when it turns a skill's level into a bonus. Changing one re-derives every open sheet; nothing is stored on a character."
+          dials={[BONUS_DIVIDER]}
+        >
+          {/* Nested rather than a section of its own, so the focus pair reads as part of the skill
+              rules rather than as a second block of dials under a second rule */}
+          <CoreDialGroup
+            nested
+            heading="Focus skills"
+            guidance={FOCUS_GUIDANCE}
+            dials={[FOCUS_CHOSEN, FOCUS_OTHER]}
+          />
+        </CoreDialGroup>
       }
       blocked={blocked}
       onCloseBlocked={dismissBlocked}

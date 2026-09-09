@@ -36,14 +36,27 @@
  * 6. **A missing table is the card's sentence, not an empty grid** — `configTable.style.ts`'s rule 8.
  *    After TICKET-CORE-02's backfill that ruleset should not exist, so the branch is the belt to
  *    CORE-02's braces rather than a state anybody reaches.
+ * 7. **The three read modes are *shown*, not offered** (TICKET-RES-06, and rule 7 is its addition).
+ *    `lookupDirection`, `interpolation` and `outOfRange` are the engine's contract with the table
+ *    rather than the User's tuning surface, so the section states them in one sentence from
+ *    [`readModeSentence`](./curveEditing.ts) and carries none of `CurveCard`'s three selects. See
+ *    below for why that is a decision rather than a deferral.
  *
  * ## What it deliberately does not offer
  *
  * **Curve CRUD**, because a core dial cannot be added, renamed or deleted — there is no name field,
- * no ⋮ and no *Delete*. And **the three read-mode selects** (`interpolation`, `outOfRange`,
- * `lookupDirection`), which the Curves panel's `CurveCard` carries: they are outside this ticket's
- * acceptance criteria, so they stay unreachable for the two dials until a ticket asks for them, and
- * that gap is reported rather than closed on the way past.
+ * no ⋮ and no *Delete*.
+ *
+ * **The three read-mode selects**, and this is now
+ * [a decision](../../../../../docs/v4.2_core_dials/overview.md#d8--a-core-dials-read-modes-are-the-engines-and-are-shown-rather-than-offered)
+ * rather than the gap TICKET-STAT-06 reported. `xp_thresholds` is the dial that settles it: its
+ * `lookupDirection: 'reverse'` and `outOfRange: 'extrapolate'` are what make *which level has this
+ * XP* answerable and what lets a character past the last row keep levelling, so a select offering
+ * `forward` or `error` would be a control with two outcomes — the working one, and a ruleset whose
+ * every level silently stops deriving. Nothing protects those fields the way TICKET-CORE-02 protects
+ * a dial's name and `point_buy`'s columns, and inventing that protection is a decision of its own
+ * rather than a field on a panel. So the modes stay import-only, they are stated rather than hidden,
+ * and Requirement 23.8b records what is still unreachable.
  *
  * **This is a feature component**: it owns all its own layout and composes `Card`, `Button` and
  * `Text` from `components/ui`. No primitive gained a margin for it (Requirements 21.4, 21.5).
@@ -99,6 +112,13 @@ export function CoreCurveSection({ dial, attemptDelete, children }: CoreCurveSec
           {state.guidance}
         </Text>
         {children}
+        {table !== null && (
+          // Shown, not offered: the three read modes are the engine's contract with this table
+          // rather than a preference (rule 7, and v4.2 D8)
+          <Text variant="muted" as="p">
+            {table.readModes}
+          </Text>
+        )}
       </div>
 
       {table === null ? (

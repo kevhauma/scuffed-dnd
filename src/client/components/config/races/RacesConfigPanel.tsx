@@ -22,10 +22,14 @@
  * **The header opens with the two dials the engine reads** (TICKET-RACE-06, v4.2 D2): `race_count`
  * and `race_blend_divisor` are the numbers that decide what a race *does*, and until this ticket
  * neither was reachable from this page — one sat among the User's own constants and the other was
- * editable only by import. Each is a `CoreDialField` over the registry entry, so this panel states
- * *which two* and nothing else: the label, the sentence, the unit and the refusal all come from
- * [`coreDials.ts`](../../../../shared/engine/coreDials.ts). They are placed above the vocabularies
- * because they govern every race on the page rather than any one of them.
+ * editable only by import. They arrive as one `CoreDialGroup` over the registry entries, so this
+ * panel states *which two* and nothing else: the label, the sentence, the unit and the refusal all
+ * come from [`coreDials.ts`](../../../../shared/engine/coreDials.ts). They are placed above the
+ * vocabularies because they govern every race on the page rather than any one of them.
+ *
+ * The group's own frame — the rule, the heading and the grid — moved into
+ * [`CoreDialGroup`](../shared/CoreDialGroup.tsx) at TICKET-RES-06, when `/config/progression` became
+ * the third panel to want it. Nothing about what this page shows changed.
  *
  * **Validates: Concept 04; Requirements 8.1, 11.2, 21.4, 21.5**
  */
@@ -34,10 +38,9 @@ import { RACE_BLEND_DIVISOR, RACE_COUNT } from '#shared/engine/coreDials';
 import { CREATURE_LIST } from '#shared/types';
 import { noMatchesMessage } from '../../shared/searchEmptyMessage';
 import { Button } from '../../ui/Button/Button';
-import { Text } from '../../ui/Text/Text';
 import { ConfigEmptyState } from '../shared/ConfigEmptyState';
 import { ConfigPanelShell, NoConfigurationNotice } from '../shared/ConfigPanelShell';
-import { CoreDialField } from '../shared/CoreDialField';
+import { CoreDialGroup } from '../shared/CoreDialGroup';
 import { CreatureTermFormDialog } from './CreatureTermFormDialog';
 import { CreatureTermSection } from './CreatureTermSection';
 import { RaceCard } from './RaceCard';
@@ -96,23 +99,13 @@ export function RacesConfigPanel() {
       headerExtra={
         <>
           {/* The two dials the engine reads when it builds a lineage, on the page they govern
-              (v4.2 D2). Written out literally rather than mapped over a list, so the group says
-              which two rather than "whatever the registry hands us". */}
-          <section className="mt-6 space-y-2 border-t border-stone-200 pt-6">
-            <div>
-              <Text variant="h5" as="h3">
-                Race rules
-              </Text>
-              <Text variant="body-small-secondary" as="p">
-                The two numbers the engine itself reads when it builds a character's lineage.
-                Changing either re-derives every open sheet; nothing is stored on a character.
-              </Text>
-            </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:max-w-2xl">
-              <CoreDialField dial={RACE_COUNT} />
-              <CoreDialField dial={RACE_BLEND_DIVISOR} />
-            </div>
-          </section>
+              (v4.2 D2). Named literally rather than taken from the registry wholesale, so the group
+              says which two rather than "whatever the registry hands us". */}
+          <CoreDialGroup
+            heading="Race rules"
+            guidance="The two numbers the engine itself reads when it builds a character's lineage. Changing either re-derives every open sheet; nothing is stored on a character."
+            dials={[RACE_COUNT, RACE_BLEND_DIVISOR]}
+          />
 
           <div className="mt-6 grid grid-cols-1 gap-6 border-t border-stone-200 pt-6 lg:grid-cols-2">
             <CreatureTermSection

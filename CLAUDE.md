@@ -177,7 +177,14 @@ acceptance criteria.
   [`config/curves/CoreCurveSection`](src/client/components/config/curves/CoreCurveSection.tsx)
   (TICKET-STAT-06), which embeds the unchanged `CurveGrid` and the existing curve store actions and
   goes in the panel's `children` below its list rather than in `headerExtra`, because a table is not a
-  field. Its docblock is the six-rule idiom; `point_buy` on `/config/stats` is the first caller.
+  field. Its docblock is the seven-rule idiom; `point_buy` on `/config/stats` and `xp_thresholds` on
+  `/config/progression` (TICKET-RES-06) are its two callers. The **titled group** a constant dial's
+  field sits in is `config/shared/CoreDialGroup` — compose it, never re-write the rule, heading and
+  grid. A curve dial's three **read modes** (`interpolation`, `outOfRange`, `lookupDirection`) are
+  **stated on that section and never offered as controls**
+  ([v4.2 D8](docs/v4.2_core_dials/overview.md#d8--a-core-dials-read-modes-are-the-engines-and-are-shown-rather-than-offered),
+  Req 23.8c): they are the engine's reading of the table rather than the User's tuning of it, and
+  `xp_thresholds` read `forward` would stop every level in the ruleset deriving.
   **No dial's name is spelled twice in `src/`**: the
   readers take theirs from the registry, and `createSeedConstants()` / `createSeedCurves()` derive
   the seeded set from it rather than restating it, so a dial cannot be read-but-unseeded the way

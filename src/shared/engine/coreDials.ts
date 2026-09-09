@@ -345,8 +345,15 @@ export const POINT_BUY_CURVE: CurveDial = {
  * Total experience needed for each level
  *
  * Read by `characterSummary.ts`'s `experienceCurve`, in both directions: backwards for the level a
- * character's XP has reached, forwards for what a DM's "set level to N" costs. It ships as a shape
- * with one row; TICKET-RES-06 gives it the User's real progression.
+ * character's XP has reached, forwards for what a DM's "set level to N" costs.
+ *
+ * **It shipped as a one-row placeholder until TICKET-RES-06**, because Concept 06's open question #8
+ * — *what are the XP thresholds?* — had no answer and inventing a progression would have replaced
+ * the User's ruleset with a guess at it. The User answered it
+ * ([D6](../../../docs/v4.2_core_dials/overview.md#d6--the-xp-curve-ships-a-real-default-and-it-is-the-users-shape-user)),
+ * so the seed is now thirty generated levels and the sentence below says what shape they are rather
+ * than apologising for having none. The generator itself lives with the rest of the table's shape,
+ * in `freshConfiguration.ts`.
  */
 export const XP_THRESHOLDS_CURVE: CurveDial = {
   read: DIAL_READER.CURVE_LOOKUP,
@@ -354,7 +361,8 @@ export const XP_THRESHOLDS_CURVE: CurveDial = {
   displayName: 'XP thresholds',
   description:
     'Total experience needed for each level. Read backwards: given the XP, which level. ' +
-    'Placeholder — set your own thresholds before anyone levels.',
+    'Each level costs 15% more than the one before, accumulated — and both numbers are in the ' +
+    'generator, so retuning the whole progression is one edit.',
 };
 
 /**

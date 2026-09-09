@@ -65,6 +65,7 @@ import {
   EMPTY_COLUMN,
   hasGenerator,
   nextRowKey,
+  readModeSentence,
   saveColumn,
 } from './curveEditing';
 import { useCurveTableActions } from './useCurveTableActions';
@@ -83,6 +84,14 @@ export interface CoreCurveTable {
   report?: RegenerationReport;
   /** Whether any column fills itself in, so *Regenerate* is worth offering */
   isGenerated: boolean;
+  /**
+   * How the engine reads this table — shown, and deliberately not offered (TICKET-RES-06, D8)
+   *
+   * The three read modes are the engine's reading contract rather than the User's tuning surface, so
+   * the section states them and the Curves panel's three selects stay off it. `curveEditing.ts`'s
+   * {@link readModeSentence} has the reasoning.
+   */
+  readModes: string;
   columnForm: UseFormReturn<ColumnFormData>;
   isColumnDialogOpen: boolean;
   /** Whether the open dialog is editing a column rather than adding one */
@@ -202,6 +211,7 @@ export function useCoreCurve(
       config,
       report,
       isGenerated: hasGenerator(curve),
+      readModes: readModeSentence(curve),
       columnForm,
       isColumnDialogOpen: columnTarget !== null,
       isEditingColumn: columnTarget !== null && columnTarget.columnId !== null,

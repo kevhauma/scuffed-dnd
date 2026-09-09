@@ -83,11 +83,36 @@ interpolation     step
 out_of_range      extrapolate          XP is unbounded; levels must keep coming
 ```
 
+> **✅ Answered by the User, 2026-09-06 — see [v4.2 D6](../../v4.2_core_dials/overview.md#d6--the-xp-curve-ships-a-real-default-and-it-is-the-users-shape-user) and TICKET-RES-06.** The
+> instruction was *"seed it to a default generator function (eg: previous * 1.15)"*: each level costs
+> 15% more than the last, accumulated. `createFreshConfiguration()` now seeds thirty levels from
+>
+> ```
+> xp_required = round(100 * (1.15 ^ (level - 1) - 1) / 0.15)
+> ```
+>
+> — `0, 100, 215, 347, 499, 674, … 1679 (10), 8821 (20), 37717 (30)`. The 5e-shaped table below is
+> **not** what ships; it stays as the placeholder it always was, and the rows now in the app are the
+> User's shape.
+>
+> **The `xp_base` / `xp_exponent` sketch below was *not taken*.** Two reasons, both D6's. The
+> instruction is newer and explicit, and it describes compounding increments rather than a power law
+> — a different curve, not a different spelling of the same one. And the two constants are not
+> minted: the generator text is already the one place the shape is edited, so `const.xp_base` would
+> put half the curve's definition in a different tab from the other half, which is the arrangement
+> v4.2 exists to undo. A User who wants them as constants can write the generator that way —
+> `const.*` resolves inside a generator.
+>
+> `previous * 1.15` itself is **not expressible and would not mean what it reads as**: a generator
+> binds exactly one variable, `KEY`, so no row can name the one before it — and applied literally to
+> a cumulative threshold it is inert, since level 1 is `0` and `0 × 1.15` stays `0`. The growth
+> belongs to the increment, which is what the closed form above sums.
+
 | level | 1 | 2 | 3 | 4 | 5 | 6 | … |
 |---|---|---|---|---|---|---|---|
 | xp_required | 0 | 300 | 900 | 2700 | 6500 | 14000 | … |
 
-Placeholder values — ❓ **the real thresholds are yours to set**, and they are the single most campaign-defining number in the ruleset. A generator makes the shape editable in one place rather than row by row:
+Placeholder values — the real thresholds are the User's to set, and they are the single most campaign-defining number in the ruleset. A generator makes the shape editable in one place rather than row by row; the sketch this page proposed was:
 
 ```
 xp_required = round(const.xp_base * level ^ const.xp_exponent)
@@ -131,7 +156,7 @@ Consumed by the [dice ladder](07-dice-ladder.md). May be expressible as pure ari
 
 | You want to | You do |
 |---|---|
-| Make levelling slower | Raise `xp_base` or `xp_exponent`. Every character's level recomputes, with a diff preview before anyone's sheet changes. |
+| Make levelling slower | Edit the `xp_thresholds` generator on `/config/progression` — raise the `1.15`. Every character's level recomputes on the next read. (The `xp_base`/`xp_exponent` pair this row originally named was not taken; see the answered question above.) |
 | Hand-tune the first five levels | Override those rows; the generator keeps producing 6+. |
 | Extend point-buy to 40 points | Change the row count; generated columns fill in, hand-authored ones are flagged for review. |
 | Flatten the archetype advantage | Edit the main-type generator from `0.75 × (points+1)` to `0.5 × (points+1)`. |
@@ -140,7 +165,7 @@ Consumed by the [dice ladder](07-dice-ladder.md). May be expressible as pure ari
 
 ## Open questions
 
-- ❓ **What are the XP thresholds?** The table above is placeholder. Needed: the value for level 2, the shape (exponential? flattening?), and the level cap if any.
+- ✅ **What are the XP thresholds?** — **Answered by the User on 2026-09-06** and shipped by TICKET-RES-06 ([v4.2 D6](../../v4.2_core_dials/overview.md#d6--the-xp-curve-ships-a-real-default-and-it-is-the-users-shape-user)). Level 2 costs `100`, the shape is 15%-compounding increments summed (`round(100 * (1.15 ^ (level - 1) - 1) / 0.15)`), and there is **no level cap** — `out_of_range` stays `extrapolate`, so thirty seeded rows is where the table stops rather than where progression does.
 - ⚠️ **Is the sub-type value at 9 points (`4.642857142857`) deliberate?** Nearly certainly not, but it is your ruleset — it needs an explicit decision at import, not a silent fix.
 - 🔍 Confirm the full point-buy table beyond 15 points (the export shows the first ~50 rows; the tail was not sampled).
 - 🔍 Do creatures level from XP too, or is their level set directly when an encounter is built?

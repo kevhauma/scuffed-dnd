@@ -63,6 +63,9 @@ vi.mock('../../components/config/constants/ConstantsConfigPanel', () => ({
 vi.mock('../../components/config/curves/CurvesConfigPanel', () => ({
   CurvesConfigPanel: () => <div data-testid="curves-config-panel" />,
 }));
+vi.mock('../../components/config/progression/ProgressionConfigPanel', () => ({
+  ProgressionConfigPanel: () => <div data-testid="progression-config-panel" />,
+}));
 
 // The dashboard must not hydrate itself — the root layout owns that (TICKET-IO-01)
 vi.mock('../../services/storage', () => ({
@@ -85,6 +88,7 @@ import { InlaysConfig } from './inlays';
 import { ItemsConfig } from './items';
 import { MaterialsConfig } from './materials';
 import { PassivesConfig } from './passives';
+import { ProgressionConfig } from './progression';
 import { RacesConfig } from './races';
 import { RollsConfig } from './rolls';
 import { SkillsConfig } from './skills';
@@ -186,6 +190,12 @@ describe('configuration routes', () => {
     expect(screen.getByTestId('passives-config-panel')).toBeDefined();
   });
 
+  it('/config/progression renders the progression panel', () => {
+    render(<ProgressionConfig />);
+
+    expect(screen.getByTestId('progression-config-panel')).toBeDefined();
+  });
+
   it('no config route renders the scaffold placeholder copy', () => {
     for (const Page of [
       SkillsConfig,
@@ -198,6 +208,7 @@ describe('configuration routes', () => {
       EquipmentConfig,
       RacesConfig,
       ArchetypesConfig,
+      ProgressionConfig,
       RollsConfig,
       CurrencyConfig,
       ConstantsConfig,

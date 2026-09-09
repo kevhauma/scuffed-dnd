@@ -34,12 +34,13 @@ import {
   readFragments,
   renderConfiguration,
 } from '../../../scripts/build-sheet-import.mjs';
-import { SEEDED_CONSTANT_DIALS } from '../engine/coreDials';
+import { SEEDED_CONSTANT_DIALS, XP_THRESHOLDS_CURVE } from '../engine/coreDials';
 import { decomposeValue } from '../engine/dice/diceLadder';
 import { statMemberName } from '../engine/formula/references';
 import { validateFormula } from '../engine/formula/validator';
 import { validateConfiguration } from '../engine/validator';
 import { SUPPORTED_SCHEMA_VERSION } from '../types/config';
+import { createFreshConfiguration } from './freshConfiguration';
 import { importConfiguration, validateConfigurationShape } from './importExport';
 
 const fragments = readFragments();
@@ -274,6 +275,21 @@ describe('the confirmed derivations survive the round trip', () => {
     expect(value('bonus_divider')).toBe(5);
     expect(value('apt_value')).toBe(30);
     expect(value('points_per_level')).toBe(3);
+  });
+
+  it('carries the app’s own XP default, since neither workbook has one (TICKET-RES-06)', () => {
+    // The single fragment whose table is *not* the sheet's. `curves.json` cannot import the
+    // TypeScript that owns the progression, so it spells the arithmetic a second time — and this is
+    // what stops the two copies drifting: the corpus's thirty rows must be the thirty rows a fresh
+    // ruleset arrives with, generator and read modes included.
+    const fresh = createFreshConfiguration('Ducklets');
+    const seeded = fresh.curves?.find((curve) => curve.name === XP_THRESHOLDS_CURVE.name);
+    const held = config.curves?.find((curve) => curve.name === XP_THRESHOLDS_CURVE.name);
+
+    expect(held?.rows).toEqual(seeded?.rows);
+    expect(held?.columns[0].generator).toBe(seeded?.columns[0].generator);
+    expect(held?.lookupDirection).toBe('reverse');
+    expect(held?.outOfRange).toBe('extrapolate');
   });
 
   it('states every core dial, and is entitled to its own words for them (TICKET-RACE-06)', () => {

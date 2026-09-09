@@ -3,6 +3,7 @@ export * from './ColumnHeader';
 export * from './ConfigEmptyState';
 export * from './ConfigPanelShell';
 export * from './CoreDialField';
+export * from './CoreDialGroup';
 export * from './FormDialogActions';
 export * from './FormulaPreview';
 export * from './formulaSamples';

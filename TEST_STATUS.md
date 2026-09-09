@@ -1,8 +1,9 @@
 # Test Status
 
-_Last verified: 2026-09-08 (`npx vitest run`) at **TICKET-STAT-06 — stats state what a point buys**,
-the current count-setter at **4763** across 277 files — the **fifth build** of the v4.2
-core-dials milestone. The checkpoints before it were
+_Last verified: 2026-09-08 (`npx vitest run`) at **TICKET-RES-06 — progression, and an XP curve that
+ships a real default**, the current count-setter at **4785** across 278 files — the **sixth build**
+of the v4.2 core-dials milestone. The checkpoints before it were
+**TICKET-STAT-06 — stats state what a point buys** at 4763 across 277 files,
 **TICKET-SKL-06 — skills state their own dials** at 4753 across 277 files,
 **TICKET-RACE-06 — races state their own rules** at 4731 across 277 files,
 **TICKET-CORE-02 — a core dial cannot be deleted or renamed** at 4712 across 276 files,
@@ -83,12 +84,12 @@ CR-08, CR-20) at 1674._
 
 ## Summary
 
-- **Total tests**: 4763
-- **Passing**: 4763 (100%)
+- **Total tests**: 4785
+- **Passing**: 4785 (100%)
 - **Skipped**: 0
 - **Failing**: 0
 
-Split across **277 files**: `server` in node, everything else in happy-dom.
+Split across **278 files**: `server` in node, everything else in happy-dom.
 
 > **This block had gone three checkpoints stale** (it read 3863 / 232 files, last true at DM-03)
 > and was corrected at LIVE-01. A summary that disagrees with the header of the very file whose job
@@ -335,6 +336,81 @@ Split across **277 files**: `server` in node, everything else in happy-dom.
 > gap is not a regression — nothing was failing at either number — it is a checkpoint that was
 > written from a partial run. PLY-01's delta is stated against the measured 2827, and the rule this
 > corrects is worth writing down: **re-measure the baseline, don't quote the last row.**
+
+## TICKET-RES-06 — +22 tests, one new file (4763 → 4785), and the seed that changed a shipped table
+
+**+15 in the new `ProgressionConfigPanel.test.tsx`**, which is the milestone's first panel suite for
+a section that has no list: no rows, no dialog, no manager hook, so the cases are the two dials and
+the frame around them. It covers `CoreCurveSection` from its **second** host, which is what STAT-06's
+own row said RES-06 would do — the component still has no test file of its own, and now has two real
+hosts exercising it instead.
+
+**+7 across five existing suites, and each one is a claim the seed makes.**
+`freshConfiguration.test.ts` gained four: the generator and the row count, D6's eight spot values
+asserted **exactly**, monotonicity across all thirty rows (a table read `reverse` that dipped
+anywhere would answer two levels to one experience), and the pair that matter to a player — 215 XP
+reads as level 3 on a brand-new ruleset, and 60,000 still reads as something past 30 by
+extrapolation. `coreDialBackfill.test.ts` gained the one this ticket was most likely to get wrong: a
+ruleset that already priced its own progression sees **none** of the new rows. `sheetImport.test.ts`
+gained the one that keeps two copies of the arithmetic honest — see below. `configStore.test.ts`'s
+seed case was rewritten rather than added to: it now asserts thirty rows and the first five values
+*and* re-asserts the three read modes, because those are the half that must **not** move. The
+seventh is `configRoutes.test.tsx`'s new route case.
+
+**One existing assertion changed meaning, deliberately.** `freshConfiguration.test.ts` and
+`configStore.test.ts` both said *seeds xp_thresholds as a shape, not as invented numbers* — true for
+two milestones, and false the moment the User supplied the shape (v4.2 D6). Both were rewritten to
+say what is now true rather than deleted, so the diff shows the reversal.
+
+**The corpus moved, and the second copy of the arithmetic is checked rather than trusted.**
+`docs/imports/curves.json` carried the one-row placeholder because neither workbook has an XP table —
+still true — but `ducklets.json` is a ruleset somebody *plays*, and one where nobody can level while
+a blank new ruleset prices thirty levels is worse than empty. `scripts/build-fragments.mjs` cannot
+import the TypeScript that owns the progression, so it spells the closed form a second time; the new
+`sheetImport.test.ts` case asserts the corpus's rows **equal `createFreshConfiguration`'s**, which is
+the only thing that stops the two drifting.
+
+**One existing test broke on the corpus change, and it broke for the right reason.**
+`dm.test.ts`'s *is refused with the reason when the curve cannot price that level* leaned on the
+corpus's `xp_thresholds` being a **one-row placeholder** — a fixture that depended on the corpus
+being *incomplete*, and so a fixture waiting for the corpus to be finished. It now pins its own
+`FLAT_LADDER` (that same one row, kept as a fixture) beside the `XP_LADDER` the acceptance cases
+already pinned, so neither direction reads the corpus's curve any more. **The generalisable lesson**:
+a case that passes because the seed data is unfinished is a case with a hidden dependency on the
+backlog.
+
+### fallow
+
+`fallow audit --base main` reports **✓ no issues in 34 changed files**, with all 11 complexity
+findings and the 1 unused dependency **inherited** (`buildItems`, `splitConcatenation` and
+`buildSpells` in `scripts/build-fragments.mjs` belong to the v4.0 data pass; the `fallow` dependency
+has been on this list since ROLL-09). Dead code introduced: **0**, and `fallow dead-code` is back to
+its two standing findings. `buildXpThresholds`, the one function this ticket added to that script, is
+a counted loop and appears in no complexity table.
+
+**The extraction fallow's hotspot table forecast two tickets ago was paid, and both panels shrank.**
+SKL-06's row said *if `/config/stats` and `/config/progression` make it four, the group's `<section>`
++ heading + sentence + grid is a `CoreDialGroup` waiting for its third caller*; STAT-06 corrected the
+premise (a curve section is not a fourth instance of that markup) and named RES-06 as the ticket that
+should pay it with three concrete callers in hand. `config/shared/CoreDialGroup.tsx` is that
+payment — **−14 lines from Races, −28 from Skills, +5 for Progression**, and no visible change to
+either shipped page.
+
+### Hotspots (`fallow health --hotspots --since 6m`)
+
+**Six** files this ticket touched came back **Accelerating**, not four — the conventions review
+counted the two test suites the first pass missed. All six are recorded because the rule is *every
+touched file that comes back Accelerating*, **test files included**, not *every one worth worrying
+about*.
+
+| File | Score | Trend | Ticket | Why |
+|---|---|---|---|---|
+| `shared/services/sheetImport.test.ts` `[test]` | 16.5 ▲ | 0.09 density | TICKET-RES-06 | The **highest-scoring file this ticket touched**, and the row the first pass missed. It is the third consecutive core-dial ticket to add an *and this dial too* case to one 300-plus-line round-trip suite — but this ticket's case is a different kind of claim from its neighbours: every other case asserts something about *the corpus*, and *carries the app's own XP default* asserts the corpus **equals another module's output**. That is an anti-drift check between two files living in a suite named after one of them. **The split to name if it grows again** is those cross-module pins leaving for a suite of their own, the way SPL-01 split the per-collection cases out of `importExport.test.ts` |
+| `client/routes/config/configRoutes.test.tsx` `[test]` | 14.8 ▲ | 0.11 density | TICKET-RES-06 | The other missed row, and it accelerates for a structural reason rather than a code one: it is the file every ticket that mints a route has to touch, and v4.2 minted one. Its density is the highest in this table on a suite that is almost entirely a table of route-to-panel pairs, which is what a per-route `it.each` looks like from the outside. Nothing is owed today; the reading is that a seventeenth route makes this the file that decides whether route registration wants a corpus walk (the `routeGuards.test.ts` idiom) rather than an enumerated list |
+| `scripts/build-fragments.mjs` | 5.2 ▲ | 4 commits / 0.08 density | TICKET-RES-06 — **declined again** | RACE-06 declined this row and the reasoning holds: the three CRITICAL functions are `introduced: false` and belong to the v4.0 data pass. What is new is that this ticket added a *function* rather than five lines of a literal — `buildXpThresholds`, a counted loop, which no complexity table reports. **The thing to watch is not size but provenance**: this is now the one fragment builder that writes a table **no cell range backs**, and if a second one appears the script wants a stated boundary between *read from the workbook* and *the app's own default*. Today one function and its docblock are that boundary |
+| `client/components/config/races/RacesConfigPanel.tsx` | 4.8 ▲ | 4 commits / 0.06 density | TICKET-RES-06 | Its fourth consecutive change, and the **first one that made it smaller** — the dial group's `<section>`, heading, sentence and grid left for `CoreDialGroup`, so the panel now names two dials and nothing about how they are laid out. The score is churn: the file has been touched by RACE-04, RACE-05, RACE-06 and now this. Nothing further is owed; the next question this file raises is whether `headerExtra` is doing too much (two vocabularies *and* a dial group), and that is a question for whoever adds a third thing to it |
+| `client/components/config/skills/skill/SkillsPanel.tsx` | 3.9 ▲ | 4 commits / 0.05 density | TICKET-RES-06 | The file whose SKL-06 row forecast this extraction. It shrank by 28 lines of `headerExtra` and kept `FOCUS_GUIDANCE`, which is the one thing about the focus pair that is genuinely this panel's. **The forecast is closed**; the row is here to say so, so the next reader does not go looking for an unpaid debt |
+| `shared/services/freshConfiguration.ts` | 2.0 ▲ | 4 commits / 0.03 density | TICKET-RES-06 | SKL-06's row opened an argument about *shape* — this module is the home of both *what a fresh ruleset holds* and *what one dial looks like as an entry* — and this ticket adds a third kind of thing to it: the **generator text and row count of a progression**, which is neither a seed table nor a builder. `XP_THRESHOLD_GENERATOR` and `XP_THRESHOLD_LEVELS` are two module constants carrying a game-design decision, and `scripts/build-fragments.mjs` already spells the same arithmetic a second time because it cannot import them. **That is the argument's next move**: if a third reader of the progression appears, the generator belongs beside the dial in `engine/coreDials.ts`, where the script could at least cite one file. Two readers and a test that pins them together is the right size today |
 
 ## TICKET-STAT-06 — +10 tests, no new file (4753 → 4763), and the ticket where fallow named the split
 

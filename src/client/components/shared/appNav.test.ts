@@ -26,7 +26,7 @@ describe('configNavFor', () => {
   it('should offer no section that would render the no-configuration notice when none is open', () => {
     const cold = configNavFor(false);
 
-    // The fourteen gated sections all early-return `NoConfigurationNotice`; naming three of them
+    // The gated sections all early-return `NoConfigurationNotice`; naming three of them
     // keeps this readable while `should reveal every section` below pins the whole list
     const labels = labelsOf(cold);
     expect(labels).not.toContain('Skills');
@@ -43,6 +43,9 @@ describe('configNavFor', () => {
       'Dashboard',
       'Skills',
       'Stats',
+      // Minted by TICKET-RES-06, and the only navigation entry v4.2 adds: `points_per_level` and
+      // `xp_thresholds` govern both of the pages above it and belong to neither
+      'Progression',
       'Materials',
       'Inlays',
       'Items',

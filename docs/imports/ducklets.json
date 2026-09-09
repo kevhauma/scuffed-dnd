@@ -46523,12 +46523,13 @@
       "id": "curve-xp-thresholds",
       "name": "xp_thresholds",
       "displayName": "XP thresholds",
-      "description": "Total experience needed for each level. Read backwards: given the XP, which level. Placeholder — neither workbook has this table.",
+      "description": "Total experience needed for each level. Read backwards: given the XP, which level. Each level costs 15% more than the one before, accumulated — and both numbers are in the generator, so retuning the whole progression is one edit.",
       "keyName": "level",
       "columns": [
         {
           "id": "curve-xp-thresholds-col-xp",
-          "name": "xp_required"
+          "name": "xp_required",
+          "generator": "round(100 * (1.15 ^ (key - 1) - 1) / 0.15)"
         }
       ],
       "rows": [
@@ -46536,9 +46537,180 @@
           "key": 1,
           "values": [
             0
-          ],
-          "overridden": [
-            true
+          ]
+        },
+        {
+          "key": 2,
+          "values": [
+            100
+          ]
+        },
+        {
+          "key": 3,
+          "values": [
+            215
+          ]
+        },
+        {
+          "key": 4,
+          "values": [
+            347
+          ]
+        },
+        {
+          "key": 5,
+          "values": [
+            499
+          ]
+        },
+        {
+          "key": 6,
+          "values": [
+            674
+          ]
+        },
+        {
+          "key": 7,
+          "values": [
+            875
+          ]
+        },
+        {
+          "key": 8,
+          "values": [
+            1107
+          ]
+        },
+        {
+          "key": 9,
+          "values": [
+            1373
+          ]
+        },
+        {
+          "key": 10,
+          "values": [
+            1679
+          ]
+        },
+        {
+          "key": 11,
+          "values": [
+            2030
+          ]
+        },
+        {
+          "key": 12,
+          "values": [
+            2435
+          ]
+        },
+        {
+          "key": 13,
+          "values": [
+            2900
+          ]
+        },
+        {
+          "key": 14,
+          "values": [
+            3435
+          ]
+        },
+        {
+          "key": 15,
+          "values": [
+            4050
+          ]
+        },
+        {
+          "key": 16,
+          "values": [
+            4758
+          ]
+        },
+        {
+          "key": 17,
+          "values": [
+            5572
+          ]
+        },
+        {
+          "key": 18,
+          "values": [
+            6508
+          ]
+        },
+        {
+          "key": 19,
+          "values": [
+            7584
+          ]
+        },
+        {
+          "key": 20,
+          "values": [
+            8821
+          ]
+        },
+        {
+          "key": 21,
+          "values": [
+            10244
+          ]
+        },
+        {
+          "key": 22,
+          "values": [
+            11881
+          ]
+        },
+        {
+          "key": 23,
+          "values": [
+            13763
+          ]
+        },
+        {
+          "key": 24,
+          "values": [
+            15928
+          ]
+        },
+        {
+          "key": 25,
+          "values": [
+            18417
+          ]
+        },
+        {
+          "key": 26,
+          "values": [
+            21279
+          ]
+        },
+        {
+          "key": 27,
+          "values": [
+            24571
+          ]
+        },
+        {
+          "key": 28,
+          "values": [
+            28357
+          ]
+        },
+        {
+          "key": 29,
+          "values": [
+            32710
+          ]
+        },
+        {
+          "key": 30,
+          "values": [
+            37717
           ]
         }
       ],

@@ -24,6 +24,7 @@ import { Route as ConfigSpellsRouteImport } from './routes/config/spells'
 import { Route as ConfigSkillsRouteImport } from './routes/config/skills'
 import { Route as ConfigRollsRouteImport } from './routes/config/rolls'
 import { Route as ConfigRacesRouteImport } from './routes/config/races'
+import { Route as ConfigProgressionRouteImport } from './routes/config/progression'
 import { Route as ConfigPassivesRouteImport } from './routes/config/passives'
 import { Route as ConfigMaterialsRouteImport } from './routes/config/materials'
 import { Route as ConfigItemsRouteImport } from './routes/config/items'
@@ -110,6 +111,11 @@ const ConfigRacesRoute = ConfigRacesRouteImport.update({
   path: '/config/races',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ConfigProgressionRoute = ConfigProgressionRouteImport.update({
+  id: '/config/progression',
+  path: '/config/progression',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ConfigPassivesRoute = ConfigPassivesRouteImport.update({
   id: '/config/passives',
   path: '/config/passives',
@@ -177,6 +183,7 @@ export interface FileRoutesByFullPath {
   '/config/items': typeof ConfigItemsRoute
   '/config/materials': typeof ConfigMaterialsRoute
   '/config/passives': typeof ConfigPassivesRoute
+  '/config/progression': typeof ConfigProgressionRoute
   '/config/races': typeof ConfigRacesRoute
   '/config/rolls': typeof ConfigRollsRoute
   '/config/skills': typeof ConfigSkillsRoute
@@ -204,6 +211,7 @@ export interface FileRoutesByTo {
   '/config/items': typeof ConfigItemsRoute
   '/config/materials': typeof ConfigMaterialsRoute
   '/config/passives': typeof ConfigPassivesRoute
+  '/config/progression': typeof ConfigProgressionRoute
   '/config/races': typeof ConfigRacesRoute
   '/config/rolls': typeof ConfigRollsRoute
   '/config/skills': typeof ConfigSkillsRoute
@@ -232,6 +240,7 @@ export interface FileRoutesById {
   '/config/items': typeof ConfigItemsRoute
   '/config/materials': typeof ConfigMaterialsRoute
   '/config/passives': typeof ConfigPassivesRoute
+  '/config/progression': typeof ConfigProgressionRoute
   '/config/races': typeof ConfigRacesRoute
   '/config/rolls': typeof ConfigRollsRoute
   '/config/skills': typeof ConfigSkillsRoute
@@ -261,6 +270,7 @@ export interface FileRouteTypes {
     | '/config/items'
     | '/config/materials'
     | '/config/passives'
+    | '/config/progression'
     | '/config/races'
     | '/config/rolls'
     | '/config/skills'
@@ -288,6 +298,7 @@ export interface FileRouteTypes {
     | '/config/items'
     | '/config/materials'
     | '/config/passives'
+    | '/config/progression'
     | '/config/races'
     | '/config/rolls'
     | '/config/skills'
@@ -315,6 +326,7 @@ export interface FileRouteTypes {
     | '/config/items'
     | '/config/materials'
     | '/config/passives'
+    | '/config/progression'
     | '/config/races'
     | '/config/rolls'
     | '/config/skills'
@@ -343,6 +355,7 @@ export interface RootRouteChildren {
   ConfigItemsRoute: typeof ConfigItemsRoute
   ConfigMaterialsRoute: typeof ConfigMaterialsRoute
   ConfigPassivesRoute: typeof ConfigPassivesRoute
+  ConfigProgressionRoute: typeof ConfigProgressionRoute
   ConfigRacesRoute: typeof ConfigRacesRoute
   ConfigRollsRoute: typeof ConfigRollsRoute
   ConfigSkillsRoute: typeof ConfigSkillsRoute
@@ -462,6 +475,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConfigRacesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/config/progression': {
+      id: '/config/progression'
+      path: '/config/progression'
+      fullPath: '/config/progression'
+      preLoaderRoute: typeof ConfigProgressionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/config/passives': {
       id: '/config/passives'
       path: '/config/passives'
@@ -551,6 +571,7 @@ const rootRouteChildren: RootRouteChildren = {
   ConfigItemsRoute: ConfigItemsRoute,
   ConfigMaterialsRoute: ConfigMaterialsRoute,
   ConfigPassivesRoute: ConfigPassivesRoute,
+  ConfigProgressionRoute: ConfigProgressionRoute,
   ConfigRacesRoute: ConfigRacesRoute,
   ConfigRollsRoute: ConfigRollsRoute,
   ConfigSkillsRoute: ConfigSkillsRoute,

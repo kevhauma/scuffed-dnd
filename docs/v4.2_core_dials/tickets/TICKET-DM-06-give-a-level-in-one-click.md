@@ -44,7 +44,9 @@ own, signed in and signed out alike.
   permits it. By the time this ticket builds the button, all three callers exist — so the button is
   built once rather than built DM-only and widened afterwards.
 - **Against today's seed the button would be useless**, which is why this ticket is last:
-  `xp_thresholds` ships one row, so every level but 1 refuses. TICKET-RES-06 fixes that.
+  `xp_thresholds` shipped one row when this was written, so every level but 1 refused.
+  **TICKET-RES-06 has since landed** and a fresh ruleset now prices thirty levels and extrapolates
+  past them, so this ticket's dependency is met.
 - **v3 Req 42.2 is the constraint**: *"THE Application SHALL keep level derived from experience — a DM
   sets experience, and the level follows; there SHALL be no writable level field."*
 

@@ -2572,15 +2572,20 @@ describe('ConfigStore', () => {
       expect(seed('point_buy')?.rows.find((row) => row.key === 9)?.values[1]).toBe(4.642857142857);
     });
 
-    it('seeds xp_thresholds as a shape, not as invented numbers', () => {
+    it('seeds xp_thresholds with the User’s progression, and keeps its three read modes', () => {
+      // The rows became real at TICKET-RES-06 (v4.2 D6); the three read modes did not move, and
+      // must not — `reverse` is what makes "which level has this XP" answerable and `extrapolate` is
+      // what keeps a character past level 30 levelling
       const curve = seed('xp_thresholds');
+      const thresholds = (curve?.rows ?? []).map((row) => row.values[0]);
 
       expect(curve?.keyName).toBe('level');
       expect(curve?.columns.map((column) => column.name)).toEqual(['xp_required']);
       expect(curve?.lookupDirection).toBe('reverse');
       expect(curve?.interpolation).toBe('step');
       expect(curve?.outOfRange).toBe('extrapolate');
-      expect(curve?.rows).toEqual([{ key: 1, values: [0] }]);
+      expect(thresholds).toHaveLength(30);
+      expect(thresholds.slice(0, 5)).toEqual([0, 100, 215, 347, 499]);
     });
 
     it('exports and re-imports both seeds unchanged', () => {

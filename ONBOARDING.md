@@ -326,9 +326,14 @@ on every one of them, so internalise them before writing code:
    ([`coreDialBackfill.ts`](src/shared/services/coreDialBackfill.ts)); the Constants and Curves pages
    do not list the eight, because each gets its own home on the panel it governs. A **constant** dial
    is a `CoreDialField` written through the store's `setCoreDialValue(dial, value | null)`, the one
-   action that states, retunes or clears one. A **curve** dial is a `CoreCurveSection`
-   (TICKET-STAT-06) — the same `CurveGrid` the Curves page draws, embedded below the panel's list,
-   writing through the ordinary curve actions; `point_buy` is on `/config/stats`.
+   action that states, retunes or clears one; the titled group it sits in is `CoreDialGroup`
+   (TICKET-RES-06), which every panel composes rather than re-writing. A **curve** dial is a
+   `CoreCurveSection` (TICKET-STAT-06) — the same `CurveGrid` the Curves page draws, embedded below
+   the panel's list, writing through the ordinary curve actions; `point_buy` is on `/config/stats`
+   and `xp_thresholds` on **`/config/progression`**, the section TICKET-RES-06 minted. A curve dial's
+   three read modes (`interpolation`, `outOfRange`, `lookupDirection`) are **stated there and not
+   editable** — they are the engine's reading of the table, not the User's tuning of it
+   ([v4.2 D8](docs/v4.2_core_dials/overview.md#d8--a-core-dials-read-modes-are-the-engines-and-are-shown-rather-than-offered)).
 5. **Base components carry intrinsic styling only; feature components own layout.** See above.
 6. **Medieval theme tokens only.** No stock Tailwind palette, no hex literals. A new shade gets a
    named token in `styles.css`'s `@theme` block first.

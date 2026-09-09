@@ -141,22 +141,58 @@ const POINT_BUY_HAND_ROWS: readonly (readonly [key: number, non: number, sub: nu
 ];
 
 /**
+ * What each level costs, as one formula (v4.2 D6, TICKET-RES-06)
+ *
+ * The User's instruction was *"seed it to a default generator function (eg: previous * 1.15)"*, and
+ * this is that shape expressed in a form the engine can actually evaluate. Three findings sit behind
+ * the translation, all recorded in
+ * [D6](../../../docs/v4.2_core_dials/overview.md#d6--the-xp-curve-ships-a-real-default-and-it-is-the-users-shape-user):
+ *
+ * - **A recurrence cannot be written.** `curveGenerator.ts` binds exactly one variable, `KEY`, so a
+ *   generator has no way to name the row before it.
+ * - **`previous * 1.15` is inert on a *cumulative* threshold anyway.** Level 1 is `0`, and
+ *   `0 × 1.15` stays `0` forever. The 15% belongs to the **increment**, not to the running total.
+ * - **The closed form of "increments compounding at 15%, summed" is expressible today**: the partial
+ *   sum of a geometric series, `100 × (1.15^(level−1) − 1) / 0.15`, rounded. It is mathematically
+ *   the same progression the User described, with no engine change.
+ *
+ * `100` and `1.15` stay **literals in the generator** rather than becoming `const.xp_base` and
+ * `const.xp_exponent` (Concept 06 sketched exactly that, and D6 declines it): the generator text is
+ * already the one place the shape is edited, and splitting it across two constants on another tab is
+ * the arrangement this milestone exists to undo. A User who wants them as constants can write the
+ * generator that way — `const.*` resolves inside it.
+ */
+const XP_THRESHOLD_GENERATOR = 'round(100 * (1.15 ^ (key - 1) - 1) / 0.15)';
+
+/**
+ * How many levels the seeded XP table prices
+ *
+ * A number rather than an unbounded rule, because a curve is rows. Thirty is far past where any
+ * campaign of this ruleset has reached and short enough to read in one scroll; past it the lookup
+ * still answers, because `outOfRange` is `extrapolate` and a character with more XP than level 30
+ * costs still levels.
+ */
+const XP_THRESHOLD_LEVELS = 30;
+
+/**
  * The curves a fresh ruleset starts with (Concept 06's seed tables)
  *
  * Two, for the same reason the constants are seeded: they are the tables the rest of the
  * milestone reads, and a table is easier to retune than to author.
  *
- * **`point_buy`** is the confirmed one. Its `main` column is `0.75 × (points + 1)` exactly, so it
- * ships as a **generator** rather than as sixteen literals — which is what makes Concept 06's
- * "flatten the archetype advantage" a one-field edit. The cells it ships with come from running
- * that generator through the formula engine, not from arithmetic written a second time here: one
- * progression, one source of truth, and retuning the string cannot leave the shipped table
- * disagreeing with it.
+ * **Both ship as generators run through the formula engine**, never as arithmetic written a second
+ * time here: one progression, one source of truth, and retuning the string cannot leave the shipped
+ * table disagreeing with it.
  *
- * **`xp_thresholds`** is the shape only. Its numbers are Concept 06's open question #8 — the
- * single most campaign-defining lever in the ruleset — so it arrives with one row (level 1 costs
- * nothing) and waits for the User, rather than pretending a made-up progression is a default.
- * (TICKET-RES-06 answers that question with the User's own generator.)
+ * **`point_buy`**'s `main` column is `0.75 × (points + 1)` exactly, which is what makes Concept 06's
+ * "flatten the archetype advantage" a one-field edit; its `non` and `sub` columns are the sheet's own
+ * hand-entered numbers and have no pattern to restore.
+ *
+ * **`xp_thresholds`** is {@link XP_THRESHOLD_GENERATOR} over
+ * {@link XP_THRESHOLD_LEVELS} rows. It shipped as a one-row placeholder until TICKET-RES-06 —
+ * Concept 06's open question #8 was open, and a made-up progression would have been our guess
+ * standing in for the User's ruleset. The User answered it (v4.2 D6), so the table is now real and
+ * every level affordance in the app works out of the box.
  *
  * Both are registered core dials, so their **names and sentences** come from
  * [`engine/coreDials.ts`](../engine/coreDials.ts) (TICKET-CORE-01) and only their tables are
@@ -165,7 +201,9 @@ const POINT_BUY_HAND_ROWS: readonly (readonly [key: number, non: number, sub: nu
  *
  * Exported since TICKET-CORE-02 for {@link createCoreDialConstants}' reason: a ruleset arriving
  * without one of them gains this exact table on read, rather than a second one authored beside the
- * backfill.
+ * backfill. **A ruleset that already states one is left exactly as it is** — this builder is only
+ * ever consulted for a curve that is missing — so RES-06's new default reaches a fresh ruleset and
+ * never overwrites a progression somebody tuned.
  *
  * @returns Both core curves, with fresh ids each call
  */
@@ -188,21 +226,28 @@ export function createCoreDialCurves(): Curve[] {
     lookupDirection: 'forward',
   };
 
-  return [
-    regenerateCurveTable(pointBuy).curve,
-    {
-      id: crypto.randomUUID(),
-      name: XP_THRESHOLDS_CURVE.name,
-      displayName: XP_THRESHOLDS_CURVE.displayName,
-      description: XP_THRESHOLDS_CURVE.description,
-      keyName: 'level',
-      columns: [{ id: crypto.randomUUID(), name: 'xp_required' }],
-      rows: [{ key: 1, values: [0] }],
-      interpolation: 'step',
-      outOfRange: 'extrapolate',
-      lookupDirection: 'reverse',
-    },
-  ];
+  const xpThresholds: Curve = {
+    id: crypto.randomUUID(),
+    name: XP_THRESHOLDS_CURVE.name,
+    displayName: XP_THRESHOLDS_CURVE.displayName,
+    description: XP_THRESHOLDS_CURVE.description,
+    keyName: 'level',
+    columns: [{ id: crypto.randomUUID(), name: 'xp_required', generator: XP_THRESHOLD_GENERATOR }],
+    // Every cell starts at zero and is filled by the generator below, `point_buy`'s `main` column's
+    // way: the shipped numbers are the formula's output rather than a second copy of it
+    rows: Array.from({ length: XP_THRESHOLD_LEVELS }, (_, index) => ({
+      key: index + 1,
+      values: [0],
+    })),
+    interpolation: 'step',
+    outOfRange: 'extrapolate',
+    lookupDirection: 'reverse',
+  };
+
+  const generatedPointBuy = regenerateCurveTable(pointBuy);
+  const generatedThresholds = regenerateCurveTable(xpThresholds);
+
+  return [generatedPointBuy.curve, generatedThresholds.curve];
 }
 
 /**

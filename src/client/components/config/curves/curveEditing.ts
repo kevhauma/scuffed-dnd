@@ -25,7 +25,14 @@ import type { RegenerationReport } from '#shared/engine/curveGenerator';
 import { flagColumnAsOverridden } from '#shared/engine/curveGenerator';
 import { validateFormulaChange } from '#shared/engine/formula/formulaChange';
 import { FORMULA_OWNER } from '#shared/engine/formula/scoping';
-import type { Configuration, Curve, CurveColumn } from '#shared/types';
+import type {
+  Configuration,
+  Curve,
+  CurveColumn,
+  CurveInterpolation,
+  CurveLookupDirection,
+  CurveOutOfRange,
+} from '#shared/types';
 
 /**
  * What a name a formula spells must look like — the same rule the importer applies
@@ -204,18 +211,6 @@ export function hasGenerator(curve: Curve): boolean {
 }
 
 /**
- * What a regeneration did, as the sentence both hosts show the User
- *
- * Here rather than in either host because it is **copy** — the words a User reads — and two copies
- * of a sentence are two sentences one edit later. Its three pluralisation branches are exactly what
- * a hand-copy gets subtly wrong, and `fallow dupes` could not see the copy: the two blocks differed
- * only in Tailwind class order and in reaching the report through `table.`, which is enough to
- * defeat a fingerprint (TICKET-STAT-06's review).
- *
- * @param report - What `regenerateCurve` answered
- * @returns The whole sentence, ending in a full stop
- */
-/**
  * Save a column — review it, write it, and answer with what refused (TICKET-STAT-06)
  *
  * The whole of *what happens when the column dialog is submitted*, which both hosts had spelled
@@ -268,6 +263,18 @@ export function saveColumn(
   return { field: 'name', message: protection.message };
 }
 
+/**
+ * What a regeneration did, as the sentence both hosts show the User
+ *
+ * Here rather than in either host because it is **copy** — the words a User reads — and two copies
+ * of a sentence are two sentences one edit later. Its three pluralisation branches are exactly what
+ * a hand-copy gets subtly wrong, and `fallow dupes` could not see the copy: the two blocks differed
+ * only in Tailwind class order and in reaching the report through `table.`, which is enough to
+ * defeat a fingerprint (TICKET-STAT-06's review).
+ *
+ * @param report - What `regenerateCurve` answered
+ * @returns The whole sentence, ending in a full stop
+ */
 export function regenerationSentence(report: RegenerationReport): string {
   const cells = report.written === 1 ? 'cell' : 'cells';
   const overrides = report.kept === 1 ? 'override' : 'overrides';
@@ -275,4 +282,51 @@ export function regenerationSentence(report: RegenerationReport): string {
   const unwritten = failures > 0 ? `, ${failures} could not be generated` : '';
 
   return `Regenerated: ${report.written} ${cells} written, ${report.kept} kept as ${overrides}${unwritten}.`;
+}
+
+/** Which way round the table is read, in words rather than in the stored spelling */
+const DIRECTION_PHRASE: Record<CurveLookupDirection, string> = {
+  forward: 'Read forwards: given the key, which value',
+  reverse: 'Read backwards: given a value, which key it has reached',
+};
+
+/** What happens between two rows */
+const INTERPOLATION_PHRASE: Record<CurveInterpolation, string> = {
+  step: 'holding each row until the next one',
+  linear: 'interpolating between rows',
+};
+
+/** What happens outside the table */
+const OUT_OF_RANGE_PHRASE: Record<CurveOutOfRange, string> = {
+  clamp: 'clamped to the ends beyond them',
+  extrapolate: 'extrapolated beyond them',
+  error: 'refused beyond them',
+};
+
+/**
+ * How the engine reads this table, as the sentence an embedded section shows (TICKET-RES-06)
+ *
+ * The three read modes — `lookupDirection`, `interpolation`, `outOfRange` — are **shown and not
+ * offered** on a core dial's embedded section, and this is the showing half. The Curves panel's
+ * `CurveCard` carries three selects for an ordinary curve; TICKET-STAT-06 left them off
+ * `CoreCurveSection` as outside its criteria and handed the decision to TICKET-RES-06, which
+ * declined to add them —
+ * [D8](../../../../../docs/v4.2_core_dials/overview.md#d8--a-core-dials-read-modes-are-the-engines-and-are-shown-rather-than-offered)
+ * has the reasoning, and `xp_thresholds` is why: `reverse` and `extrapolate` are not preferences, they
+ * are what makes *which level has this XP* answerable at all, and a select offering `forward` would
+ * be a control whose only outcomes are the working one and a silently broken ruleset.
+ *
+ * A sentence rather than nothing, because a setting a User cannot change is still one they should be
+ * able to see — and because it is the same three facts for both dials, read off the curve itself, so
+ * neither host spells anything.
+ *
+ * @param curve - The curve being drawn
+ * @returns The whole sentence, ending in a full stop
+ */
+export function readModeSentence(curve: Curve): string {
+  const direction = DIRECTION_PHRASE[curve.lookupDirection];
+  const between = INTERPOLATION_PHRASE[curve.interpolation];
+  const outside = OUT_OF_RANGE_PHRASE[curve.outOfRange];
+
+  return `${direction}, ${between}, ${outside}. The engine reads this table that way; changing it takes an import.`;
 }

@@ -64,42 +64,135 @@ app refuses. This ticket mints the section and seeds the curve with the User's o
 
 ## Acceptance criteria
 
-- [ ] `/config/progression` exists as a route and a `RULESET_NAV` entry, behaving like every other
+- [x] `/config/progression` exists as a route and a `RULESET_NAV` entry, behaving like every other
       ruleset section when no Configuration is open (the no-configuration notice, Req 19.4).
       [`routeTree.gen.ts` is generated — never hand-edited.](../../../src/client/routeTree.gen.ts)
       `protectedRoutes.test.ts` and `configRoutes.test.tsx` still pass with the new route enumerated.
-- [ ] The page shows **Points per level** (`points_per_level`) as a labelled field with its
+      (`src/client/routes/config/progression.tsx`, a new file the router plugin picked up —
+      `routeTree.gen.ts` regenerated itself and was not touched by hand. `appNav.ts`'s `RULESET_NAV`
+      gains `{ to: '/config/progression', label: 'Progression' }` after Stats; `appNav.test.ts`'s
+      *should reveal every configuration section* now lists it. The notice is
+      `ProgressionConfigPanel.test.tsx` → *shows the no-configuration notice rather than two dead
+      controls*; `configRoutes.test.tsx` → */config/progression renders the progression panel*;
+      `protectedRoutes.test.ts` lists it in `LOCAL_MODE_ROUTES`, so *leaves every local-mode route open
+      to a signed-out visitor* now asserts the new route is open.)
+- [x] The page shows **Points per level** (`points_per_level`) as a labelled field with its
       explanation, persisted through a store action, with CORE-01's predicate refusing an unusable
       value. (Zero is legitimate — `skillAllocation`'s predicate already allows it.)
-- [ ] The page embeds the `xp_thresholds` `CurveGrid`, reusing `CurveGrid` and the existing curve store
+      (`ProgressionConfigPanel.tsx`'s `<CoreDialGroup … dials={[POINTS_PER_LEVEL]} />`, which writes
+      through `useCoreDial` → `useConfigStore.setCoreDialValue`; the component touches no storage.
+      Four cases in `ProgressionConfigPanel.test.tsx`: the field showing the ruleset's value, an edit
+      reaching the store, **zero accepted**, and `-2` refused with *"must be zero or more"* while the
+      ruleset keeps `3`.)
+- [x] The page embeds the `xp_thresholds` `CurveGrid`, reusing `CurveGrid` and the existing curve store
       actions, following TICKET-STAT-06's recorded idiom and adding **no prop named for this caller**.
-- [ ] `createSeedCurves()` seeds `xp_thresholds` with the generator
+      (`<CoreCurveSection dial={XP_THRESHOLDS_CURVE} attemptDelete={…}>` in the panel's `children`,
+      below the header — idiom rule 3. `CoreCurveSection` gained **no prop**; its one addition is the
+      read-mode sentence, read off the curve and shown by both hosts.
+      `ProgressionConfigPanel.test.tsx` → *edits a threshold through the existing curve store action*
+      (the value lands **and** the cell is flagged overridden), *adds a level through the grid rather
+      than through a second code path*, and *regenerates the seeded table back to the numbers it
+      shipped with*.)
+- [x] `createSeedCurves()` seeds `xp_thresholds` with the generator
       `round(100 * (1.15 ^ (key - 1) - 1) / 0.15)` over rows 1–30, generated **through the formula
       engine** rather than by arithmetic written a second time — the pattern `point_buy` already uses
       via `regenerateCurveTable`.
-- [ ] The seeded values are asserted exactly at level **1 → 0, 2 → 100, 3 → 215, 4 → 347, 5 → 499,
+      (`freshConfiguration.ts`: `XP_THRESHOLD_GENERATOR` + `XP_THRESHOLD_LEVELS`, thirty rows built at
+      `values: [0]` and filled by `regenerateCurveTable(xpThresholds)` — the same call `point_buy`
+      already went through. `freshConfiguration.test.ts` → *seeds xp_thresholds with the User's own
+      progression, thirty levels deep* asserts the generator string and the row count.)
+- [x] The seeded values are asserted exactly at level **1 → 0, 2 → 100, 3 → 215, 4 → 347, 5 → 499,
       10 → 1679, 20 → 8821, 30 → 37717**, and asserted **monotonically increasing** across all thirty
       rows, since `lookupDirection` is `reverse` and a non-monotonic threshold table cannot be read
       backwards coherently.
-- [ ] `keyName`, `interpolation: 'step'`, `lookupDirection: 'reverse'` and `outOfRange: 'extrapolate'`
+      (`freshConfiguration.test.ts` → *prices the levels D6 tabulates, exactly* — all eight, and they
+      match D6's table with nothing rounded to fit — and *rises on every one of the thirty rows,
+      because the table is read backwards*. `configStore.test.ts` re-asserts the first five through the
+      store's own seeding path.)
+- [x] `keyName`, `interpolation: 'step'`, `lookupDirection: 'reverse'` and `outOfRange: 'extrapolate'`
       are **unchanged** — only rows, the generator and the description move. A character with XP past
       level 30 still levels, by extrapolation.
-- [ ] A character's derived level is computed by `characterSummary`, not recomputed in the panel, and
+      (`configStore.test.ts` → *seeds xp_thresholds with the User's progression, and keeps its three
+      read modes* asserts `keyName`, the column name and all three modes beside the new rows.
+      `freshConfiguration.test.ts` → *keeps levelling a character past the last seeded row, by
+      extrapolation*: 60,000 XP reads back above 30.)
+- [x] A character's derived level is computed by `characterSummary`, not recomputed in the panel, and
       **no level is stored anywhere** (v3 Req 42.2).
-- [ ] Concept 06's **open question #8 is marked answered** on its page, citing the User's instruction
+      (The panel imports nothing from `characterSummary` and computes no level — grep for
+      `calculateCharacterLevel` finds no hit under `components/config/`. `freshConfiguration.test.ts`
+      → *lets a character on a brand-new ruleset actually level* reads 215 XP as level 3 through
+      `calculateCharacterLevel` and nothing else. Confirmed live: the sheet header reads
+      *Level 3 · 215 XP* while the stored character holds only `experience`.)
+- [x] Concept 06's **open question #8 is marked answered** on its page, citing the User's instruction
       of 2026-09-06, and its `xp_base` / `xp_exponent` sketch is recorded as **not taken** with D6's
       reason — the generator text is already the single place the shape is edited, and splitting it
       across two constants in another tab is the arrangement this milestone undoes.
-- [ ] Fields and grid compose `components/ui` primitives; no base component gains a layout style
+      (`docs/excel export summary/concepts/06-curve.md`: the open-questions list marks #8 ✅ with the
+      answer (level 2 = 100, the shape, and *no level cap* because `outOfRange` stays `extrapolate`);
+      the *Seed curve: XP → level* section carries a block quote with the shipped generator, why
+      `previous * 1.15` is neither expressible nor meaningful on a cumulative total, and why the two
+      constants were not minted. The *Make levelling slower* editing scenario, which named those two
+      constants, now names the generator field on `/config/progression`.)
+- [x] Fields and grid compose `components/ui` primitives; no base component gains a layout style
       (Req 21.4, 21.5, 21.7); medieval theme tokens only; the grid scrolls in its own container.
-- [ ] Unit tests cover: the route rendering with and without a Configuration; the `points_per_level`
+      (`ProgressionConfigPanel.tsx` and `CoreDialGroup.tsx` compose `Text`, `FormField`, `Card`,
+      `Button` and own every layout class; no file under `components/ui/` is touched by this ticket's
+      diff. The only colours named are `stone-200`, `parchment-*` and `ink-*` through the existing
+      primitives — no hex, no stock palette. The grid's own `overflow-x` container is `CurveGrid`'s,
+      unchanged; checked live at 1710px, `document.body.scrollWidth === clientWidth`, no horizontal
+      page scroll.)
+- [x] Unit tests cover: the route rendering with and without a Configuration; the `points_per_level`
       field editing through the store; the seeded curve's exact values and monotonicity; a fresh
       ruleset deriving level 3 from 215 XP; and a **pre-existing** ruleset's own `xp_thresholds` being
       left untouched by the new seed.
-- [ ] Verified via the `verifier` subagent, the `fallow` skill, and the `coding-conventions` skill.
-- [ ] Verified live in the browser (ask the User first): a fresh ruleset showing thirty generated rows,
+      (New `ProgressionConfigPanel.test.tsx` — 15 cases, including a whole `describe` for *a ruleset
+      that tuned its own thresholds*, which draws two hand-entered rows and offers no Regenerate.
+      `coreDialBackfill.test.ts` → *leaves a ruleset's own xp_thresholds alone, seed or no seed* is the
+      Kernel-level half of that claim. The seeded values, monotonicity and the level-3 read are the
+      four `freshConfiguration.test.ts` cases named above.)
+- [x] Verified via the `verifier` subagent, the `fallow` skill, and the `coding-conventions` skill.
+      (Run directly rather than through the subagent — this agent is the leaf. `npx vitest run`
+      **4785 passing across 278 files, 0 skipped, 0 failing** against a 4763/277 baseline;
+      `npx tsc --noEmit` **exactly the 2 documented errors**; `yarn run lint --max-diagnostics=1000`
+      clean; `yarn run check` clean (biome + dependency-cruiser, 922 modules, no violations).
+      `fallow audit --base main`: **✓ no issues in 34 changed files**, 0 dead code introduced, all 11
+      complexity findings and the 1 unused dependency inherited. `fallow health --hotspots --since 6m`:
+      four touched files Accelerating, all four given rows in TEST_STATUS.md naming this ticket.)
+- [x] Verified live in the browser (ask the User first): a fresh ruleset showing thirty generated rows,
       an edit to `points_per_level` moving the sheet's point budget, and a character at 215 XP reading
       as level 3.
+      (Done on `yarn dev`, port 3000, with the User's Ducklets ruleset backed up in LocalStorage first
+      and restored byte-identically afterwards — verified by string equality, and the two backup keys
+      removed. **The nav entry** renders as *Progression*, between Stats and Materials, and routes.
+      **A fresh ruleset** built through the dashboard's own *Initialize New Configuration* draws
+      **30 grid rows** with all eight D6 spot values on screen — 0 / 100 / 215 / 347 / 499 / 1679 /
+      8821 / 37717 — plus Add Row, Add Column and Regenerate. **The read modes** render as a sentence
+      and no select. **A character at 215 XP** reads *Level 3 · 215 XP* with a budget of **9**
+      (3 × 3); typing `5` into *Points per level* moved the same sheet to **15**, 12 to use, with
+      nothing written to the character.)
+
+## Implementation notes (2026-09-08)
+
+Three things this ticket did that its criteria do not say, each a decision it was handed or found.
+
+- **`CoreDialGroup` was extracted** — `config/shared/CoreDialGroup.tsx`, the third-scalar-caller debt
+  TICKET-SKL-06 forecast and TICKET-STAT-06 deferred here. `points_per_level` on a new panel is that
+  third caller. Races and Skills were rewired in the same change and both **shrank**; nothing about
+  what either page shows changed. Recorded in v4.2 D2's block.
+- **The three curve read modes are shown, not offered** — the decision STAT-06 handed over, now
+  [v4.2 D8](../overview.md#d8--a-core-dials-read-modes-are-the-engines-and-are-shown-rather-than-offered),
+  with Requirement 23.8b split and **23.8c** minted. `xp_thresholds` is why: `reverse` and
+  `extrapolate` are what make a level derivable, so a select offering `forward` would have two
+  outcomes — the working one and a silently broken ruleset — and nothing protects those fields the way
+  CORE-02 protects a name. `readModeSentence` states them instead.
+- **The corpus took the new default too**, which the criteria do not mention.
+  `docs/imports/curves.json` carried the one-row placeholder because *neither workbook has an XP
+  table* — still true — but `ducklets.json` is a ruleset somebody plays, and one where nobody can
+  level while a blank new ruleset prices thirty is worse than empty. The fragment's `notes` label the
+  rows as the app's default rather than the sheet's, and `sheetImport.test.ts` asserts the corpus
+  table **equals** `createFreshConfiguration`'s so the build script's second copy of the arithmetic
+  cannot drift. One existing case broke on it and deserved to: `dm.test.ts`'s *cannot price that
+  level* leaned on the corpus being incomplete, and now pins its own one-row ladder.
 
 ## Notes
 

@@ -91,6 +91,9 @@ yarn start
   the shops it groups by are the sections, and the name column stays pinned as the skills scroll
 - Configure races as stat blocks, with a creature type and size picked from your own lists — and set
   how many races a character has and how their bases blend, right on the same page
+- Tune **progression** on a page of its own — what a level is worth in points, and what each level
+  costs in experience. A new ruleset arrives with thirty levels already priced, each costing 15% more
+  than the last, and the whole curve is one editable generator
 - Set up multi-tier currency systems
 
 ### Play Mode

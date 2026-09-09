@@ -64,6 +64,9 @@ const LOCAL_MODE_ROUTES = [
   '/config/',
   '/config/skills',
   '/config/stats',
+  // v4.2's one new section (TICKET-RES-06), open like every other one: the default is open, and
+  // naming it here is what proves the new route did not quietly arrive protected
+  '/config/progression',
   '/config/materials',
   '/config/items',
   '/config/equipment',

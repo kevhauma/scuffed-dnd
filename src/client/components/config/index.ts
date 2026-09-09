@@ -58,6 +58,8 @@ export * from './passives/PassiveCard';
 export * from './passives/PassiveFormDialog';
 export * from './passives/PassivesConfigPanel';
 export * from './passives/usePassiveManager';
+export * from './progression/ProgressionConfigPanel';
+export * from './progression/useProgressionManager';
 export * from './races/RaceCard';
 export * from './races/RaceFormDialog';
 export * from './races/RacesConfigPanel';

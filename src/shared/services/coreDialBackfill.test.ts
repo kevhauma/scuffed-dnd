@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import type { Configuration } from '../types/config';
+import type { Configuration, Curve } from '../types/config';
 import { backfillCoreDials } from './coreDialBackfill';
 
 function ruleset(overrides: Partial<Configuration> = {}): Configuration {
@@ -158,6 +158,34 @@ describe('backfillCoreDials', () => {
     const named = namesIn(filled);
     expect(named.curves).toEqual(['point_buy', 'xp_thresholds']);
     expect(filled.curves?.[0]).toEqual(onlyPointBuy[0]);
+  });
+
+  it('leaves a ruleset’s own xp_thresholds alone, seed or no seed (TICKET-RES-06)', () => {
+    // The mistake RES-06 was most likely to make: it gave a fresh ruleset thirty generated levels,
+    // and a ruleset that already priced its own progression must see none of them. Backfill adds a
+    // *missing* dial; it has never rewritten a stated one, and this is the case that says so for the
+    // dial whose rows just changed.
+    const tuned: Curve = {
+      id: 'mine',
+      name: 'xp_thresholds',
+      displayName: 'Levels',
+      description: 'My campaign’s own ladder.',
+      keyName: 'level',
+      columns: [{ id: 'mine-col', name: 'xp_required' }],
+      rows: [
+        { key: 1, values: [0] },
+        { key: 2, values: [42] },
+      ],
+      interpolation: 'linear',
+      outOfRange: 'clamp',
+      lookupDirection: 'reverse',
+    };
+    const stated = ruleset({ curves: [tuned] });
+
+    const filled = backfillCoreDials(stated);
+
+    const kept = (filled.curves ?? []).find((curve) => curve.name === 'xp_thresholds');
+    expect(kept).toEqual(tuned);
   });
 
   it('hands back the identical object when nothing is missing', () => {

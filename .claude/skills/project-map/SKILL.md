@@ -96,6 +96,7 @@ renames a destination rather than adding one, and `Games` stays in the rail eith
 | `/config` | `routes/config/index.tsx` | `ConfigDashboard` (components/config/dashboard/) — validation status, the "Validate Configuration" action, the `ConfigTransferPanel` (rename/export/import), and a card index of the `/config/*` sections below |
 | `/config/skills` | `routes/config/skills.tsx` | `SkillsPanel` alone (main skills merged into stats — TICKET-STAT-01; the speciality panel became the weighted `SkillsPanel` — TICKET-SKL-02; the combat panel moved to `/config/rolls` as roll definitions — TICKET-ROLL-06). Its `headerExtra` carries the **Skill rules** group (TICKET-SKL-06, v4.2 D2): `bonus_divider` as a `CoreDialField`, then a **Focus skills** sub-group holding `focus_chosen` and `focus_other` — the two dials that may legitimately be left empty, with the paragraph saying what empty means |
 | `/config/stats` | `routes/config/stats.tsx` | `StatsConfigPanel` — the unified Stat: invested, resource and derived alike, every field in one editor with drag/arrow reordering (TICKET-STAT-02). The flat point-budget field is gone — TICKET-RES-02 derives it. **Below the stat list sits the `point_buy` grid** (TICKET-STAT-06, v4.2 D2): a `CoreCurveSection` over the registered curve dial, embedding the unchanged `CurveGrid`, with the archetype connection stated and linked — the three columns are affinity *names*, not a scale. It is in `children` rather than `headerExtra` because a table is not a field; `useStatManager` lends it `attemptDelete` so a refused affinity-column removal lands in the shell's one `blocked` slot |
+| `/config/progression` | `routes/config/progression.tsx` | `ProgressionConfigPanel` (components/config/progression/) — **the section TICKET-RES-06 minted**, and v4.2's only new navigation entry. The two ends of the growth loop: `points_per_level` as a `CoreDialGroup` in `headerExtra`, and the `xp_thresholds` `CoreCurveSection` below it. **The one config section with no list of its own** — no `actions`, no `search`, and no `useXManager`: the two dials drive themselves through `useCoreDial`/`useCoreCurve`, so the panel reads `useConfigStore` directly for the no-ruleset check the way `AppShell` does, and owns a `useGuardedDelete` only so a refused curve-column removal has somewhere to land |
 | `/config/materials` | `routes/config/materials.tsx` | `MaterialsConfigPanel` |
 | `/config/inlays` | `routes/config/inlays.tsx` | `InlaysConfigPanel` (TICKET-INL-01) — the gem families a composed item can be socketed with, each a ladder of `{statId, modifier}` tiers. `MaterialsConfigPanel`'s shape over the other crafting ingredient, so it sits beside it in the nav; families are listed under the headings their own `group` names |
 | `/config/items` | `routes/config/items.tsx` | `ItemsConfigPanel` + `EquipmentSlotsConfigPanel`. Since TICKET-ITEM-01 a template carries its own per-skill bonus vector and the shop that sells it, and the panel lists templates under the shop headings the ruleset's own words name — no `/config/shops` route, and a ruleset naming no shops keeps the flat list it always had. **A table since TICKET-ITEM-03**, one row per template and one column per skill, with the shops as `<tbody>` sections; `ItemCard` is gone |
@@ -1492,11 +1493,20 @@ of the eight numbers the engine reads by name. The component's whole parameter i
 guidance sentence, unit and refusal wording all come off the registry — so a panel writes
 `<CoreDialField dial={RACE_COUNT} />` and owns only the titled group around it. v4.2 D2 distributes
 the dials onto the panels they govern rather than gathering them onto a *Core rules* page;
-`/config/races` was the first (`race_count`, `race_blend_divisor`) and `/config/skills` the second
-(`bonus_divider`, `focus_chosen`, `focus_other` — TICKET-SKL-06), with `points_per_level` on a new
-`/config/progression` still to come. The hook writes through `useConfigStore.setCoreDialValue` and
+`/config/races` was the first (`race_count`, `race_blend_divisor`), `/config/skills` the second
+(`bonus_divider`, `focus_chosen`, `focus_other` — TICKET-SKL-06) and `/config/progression` the third
+(`points_per_level` — TICKET-RES-06). The hook writes through `useConfigStore.setCoreDialValue` and
 **refuses rather than persists** when `dial.accepts` says no, showing the typed text with
 `dial.requires` beneath it.
+
+**The titled group around the boxes is `config/shared/CoreDialGroup.tsx`** (TICKET-RES-06, the third
+scalar caller SKL-06 forecast). It owns the rule, the heading, the sentence and the two-column grid,
+and takes `heading`, `guidance`, `dials` and `nested`; a panel writes
+`<CoreDialGroup heading="Race rules" guidance="…" dials={[RACE_COUNT, RACE_BLEND_DIVISOR]} />` and
+names *which* dials rather than handing over the registry. `nested` is a sub-group a heading level
+down with no rule of its own — Skills' **Focus skills** pair, which stays under the *Skill rules*
+rule rather than drawing a second one. **Compose this rather than re-writing the classes**; the
+copies it replaced had already drifted in heading level elsewhere in the folder.
 
 **An unstated dial draws an empty box, and clearing one is read off `DIAL_READER`** (TICKET-SKL-06).
 A `namedConstant` dial emptied is refused (*"… needs a value"*); an `optionalConstant` one emptied
@@ -1508,8 +1518,8 @@ instead** (TICKET-STAT-06) — the same shape one level up: the component's whol
 registered `CurveDial`, it embeds the **unchanged** `CurveGrid` plus Add Row / Add Column /
 Regenerate and the `CurveColumnDialog`, and a panel writes
 `<CoreCurveSection dial={POINT_BUY_CURVE} attemptDelete={…}>` with its own sentence as `children`.
-`/config/stats` is the first caller; `xp_thresholds` on `/config/progression` is the second. Four
-things to know before writing that one:
+`/config/stats` is the first caller and `/config/progression` (`xp_thresholds`, TICKET-RES-06) is the
+second, so both dials now have one. Five things to know before writing a third:
 
 - **It goes in the panel's `children`, below the list — not `headerExtra`**, which is where the scalar
   dial groups sit. A grid is a full-width table with buttons and a dialog; the header card is already
@@ -1521,10 +1531,16 @@ things to know before writing that one:
 - **A refused column *rename* is rendered on the dialog's name field.** `useCurveManager` drops
   `updateCurve`'s return value — harmless on `/config/curves`, where CORE-02 filters both dials off
   the list, and a silent failure on a page that draws one.
+- **The three read modes are stated, never offered** (TICKET-RES-06,
+  [v4.2 D8](../../../docs/v4.2_core_dials/overview.md#d8--a-core-dials-read-modes-are-the-engines-and-are-shown-rather-than-offered)).
+  `curveEditing.ts`'s `readModeSentence` builds one sentence off the curve; `CurveCard`'s three
+  selects stay off an embedded section, because `xp_thresholds` read `forward` would stop deriving
+  every level in the ruleset and nothing protects those fields the way CORE-02 protects a name.
 
 **The curve-editing rules and writes are shared between the two hosts** (TICKET-STAT-06):
 `config/curves/curveEditing.ts` is the pure half — the identifier rule, `ColumnFormData`,
-`reviewColumnSubmission`, `columnRenamePatch` — and `config/curves/useCurveTableActions.ts` is the
+`reviewColumnSubmission`, `columnRenamePatch`, and the two sentences both hosts show
+(`regenerationSentence`, `readModeSentence`) — and `config/curves/useCurveTableActions.ts` is the
 store half, the eight table actions both `useCurveManager` and `useCoreCurve` subscribe to. It
 deliberately excludes `addCurve` / `deleteCurve`, which a core dial's host must never reach.
 

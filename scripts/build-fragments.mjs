@@ -1004,21 +1004,63 @@ export function buildCurves(reference) {
     lookupDirection: 'forward',
   };
 
-  const xpThresholds = {
+  return [pointBuy, buildXpThresholds()];
+}
+
+/** The generator `freshConfiguration.ts` seeds, spelled the same way (v4.2 D6) */
+const XP_THRESHOLD_GENERATOR = 'round(100 * (1.15 ^ (key - 1) - 1) / 0.15)';
+
+/** How many levels the seeded table prices — `XP_THRESHOLD_LEVELS` in `freshConfiguration.ts` */
+const XP_THRESHOLD_LEVELS = 30;
+
+/**
+ * `xp_thresholds` — the one curve that is **not** the sheet's, and says so
+ *
+ * **Neither workbook has an XP table**; the sheet hand-types the level. That was true when this
+ * fragment shipped one placeholder row and it is still true. What changed at TICKET-RES-06 is that
+ * the *app* gained a default the User supplied
+ * ([v4.2 D6](../docs/v4.2_core_dials/overview.md#d6--the-xp-curve-ships-a-real-default-and-it-is-the-users-shape-user)):
+ * increments compounding at 15%, summed, which closes as
+ * `round(100 * (1.15 ^ (level - 1) - 1) / 0.15)`.
+ *
+ * The corpus carries that default rather than the placeholder, because `ducklets.json` is a ruleset
+ * somebody *plays* — and a corpus where nobody can level while a blank new ruleset prices thirty
+ * levels would be the corpus being worse than empty. It is **not invented sheet data**: it is the
+ * app's own seed, and `sheetImport.test.ts` asserts the two are the same table rather than trusting
+ * this file to keep them in step.
+ *
+ * The arithmetic is spelled here because a build script cannot import the TypeScript that owns it;
+ * the generator string travels with the values, so a User who regenerates the column in the app gets
+ * exactly these numbers back.
+ *
+ * @returns The `xp_thresholds` curve
+ */
+function buildXpThresholds() {
+  const rows = [];
+  for (let level = 1; level <= XP_THRESHOLD_LEVELS; level++) {
+    const compounded = 1.15 ** (level - 1);
+    const cumulative = (100 * (compounded - 1)) / 0.15;
+    // Half-away-from-zero, which is what the engine's `round` does — every value here is positive,
+    // so `Math.round` is that function on this domain
+    const threshold = Math.round(cumulative);
+    rows.push({ key: level, values: [threshold] });
+  }
+
+  return {
     id: 'curve-xp-thresholds',
     name: 'xp_thresholds',
     displayName: 'XP thresholds',
     description:
-      'Total experience needed for each level. Read backwards: given the XP, which level. Placeholder — neither workbook has this table.',
+      'Total experience needed for each level. Read backwards: given the XP, which level. Each level costs 15% more than the one before, accumulated — and both numbers are in the generator, so retuning the whole progression is one edit.',
     keyName: 'level',
-    columns: [{ id: 'curve-xp-thresholds-col-xp', name: 'xp_required' }],
-    rows: [{ key: 1, values: [0], overridden: [true] }],
+    columns: [
+      { id: 'curve-xp-thresholds-col-xp', name: 'xp_required', generator: XP_THRESHOLD_GENERATOR },
+    ],
+    rows,
     interpolation: 'step',
     outOfRange: 'extrapolate',
     lookupDirection: 'reverse',
   };
-
-  return [pointBuy, xpThresholds];
 }
 
 /* ------------------------------------------------------------------------------------------------
@@ -1725,12 +1767,12 @@ function writeRulesetFragments(sources, currencyTiers) {
     tickets: ['TICKET-CRV-01', 'TICKET-CRV-02', 'TICKET-CRV-03'],
     concept: '05 · Archetypes and point buy',
     ranges: ['Background References Character!J3:M55'],
-    confidence: 'confirmed / xp_thresholds absent',
+    confidence: 'confirmed / xp_thresholds is the app’s default, not the sheet’s',
     notes: [
       `point_buy carries all ${pointBuyRows} rows the sheet has (0–50 points). The main column is 0.75 × (points + 1) on every one of them, so it ships as a generator; non and sub are hand-entered and marked overridden so regeneration cannot straighten them.`,
       "**The new workbook's table is the old workbook's table** — re-read, not assumed. The online HTML view *displays* it as integers, which read as a new integer table; the xlsx shows that was cell formatting and the underlying values are the old decimals (overview D3). Re-sourcing it therefore reproduces v2.0's curve exactly, anomalies included, which is the point of reading it again.",
       'The two anomalies come across as the sheet has them, deliberately: sub at 9 points is 4.64285714285714 and non at 50 is 12.0665306122449, where every neighbour is an integer. That decision is still the User\'s to make, and it is not made here.',
-      'xp_thresholds is shape only. **Neither workbook has an XP table** — the sheet hand-types the level — so the one row is a placeholder and the curve waits for the User. "Set level to N" prices N through this curve and refuses when it cannot, which is why the curve exists at all rather than being absent.',
+      'xp_thresholds is **not the sheet\'s**. Neither workbook has an XP table — the sheet hand-types the level — so what the corpus carries is the app\'s own seeded default (v4.2 D6, TICKET-RES-06): thirty levels of increments compounding at 15%, summed, generated by `round(100 * (1.15 ^ (key - 1) - 1) / 0.15)`. It shipped as a single placeholder row until the User supplied that shape; the corpus took the default rather than the placeholder because `ducklets.json` is a ruleset somebody plays, and one where nobody can level is worse than a blank one. `sheetImport.test.ts` asserts it against `createFreshConfiguration` so the two cannot drift.',
     ],
     data: { curves },
   });

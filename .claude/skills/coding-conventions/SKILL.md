@@ -265,6 +265,17 @@ Two families of judgement, both concrete here rather than generic.
   `modifiableStats`, because *the skills a bonus may target* is `config.skills` — not the
   sort-and-filter-out-derived-stats expression it superficially resembles. Two look-alikes that differ
   in *behaviour* stay duplicated.
+- **Name the ticket that will pay the third-caller debt, in the hotspot row, and then pay it there.**
+  TICKET-SKL-06 forecast a `CoreDialGroup` at the fourth panel; TICKET-STAT-06 corrected the count
+  (a curve section differs in *behaviour*, so it was not a third instance) and named TICKET-RES-06,
+  which built it with three concrete callers in hand and shrank both existing panels. The two halves
+  that make this work are the correction and the name: a forecast nobody owns is a forecast that
+  turns into either a premature abstraction or a fourth copy.
+- **A pending extraction is not a reason to abstract the wrong thing.** What was actually shared
+  across the three dial groups was two Tailwind class strings and a heading pairing — the part that
+  rots silently, and already written two ways in one folder. What was *not* shared was behaviour;
+  the component takes `heading`, `guidance`, `dials` and one `nested` variant, and gained no prop
+  named after a caller.
 - **A panel must never write a document its own importer refuses.** The identity gates are stated in
   two places on purpose (the hook's form and the import shape gate), and the failure mode is always
   the same: the writer's rule is *narrower* than the gate's. TICKET-ITEM-01's case is the one to

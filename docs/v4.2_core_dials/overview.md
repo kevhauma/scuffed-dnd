@@ -68,7 +68,7 @@ Not gathered onto one *Core rules* page. The dial sits next to what it affects:
 | [`/config/races`](../../src/client/components/config/races) | `race_count`, `race_blend_divisor` |
 | [`/config/skills`](../../src/client/components/config/skills) | `bonus_divider`, `focus_chosen`, `focus_other` |
 | [`/config/stats`](../../src/client/components/config/stats) | `point_buy` |
-| `/config/progression` *(new)* | `points_per_level`, `xp_thresholds` |
+| [`/config/progression`](../../src/client/components/config/progression) *(minted by TICKET-RES-06)* | `points_per_level`, `xp_thresholds` |
 
 `point_buy` and `xp_thresholds` are **tables, not scalars**, so their "dedicated field" is an
 embedded [`CurveGrid`](../../src/client/components/config/curves/CurveGrid.tsx) — the same grid the
@@ -110,7 +110,21 @@ Curves panel draws, in a panel that owns it.
 >
 > **What it did not build**: `CurveCard`'s three read-mode selects (`interpolation`, `outOfRange`,
 > `lookupDirection`) are not on an embedded section, so those three settings stay import-only for both
-> curve dials. TICKET-RES-06 owns that decision, since `xp_thresholds` is the one it bites.
+> curve dials. TICKET-RES-06 owns that decision, since `xp_thresholds` is the one it bites —
+> **and it decided not to add them**; see [D8](#d8--a-core-dials-read-modes-are-the-engines-and-are-shown-rather-than-offered).
+>
+> **TICKET-RES-06 built the third scalar caller and took the extraction SKL-06 forecast.**
+> `points_per_level` on the new `/config/progression` is the third panel to want a titled group of
+> dial fields, so the frame — the rule above it, the heading, the sentence and the two-column grid —
+> is now
+> [`config/shared/CoreDialGroup.tsx`](../../src/client/components/config/shared/CoreDialGroup.tsx),
+> and Races and Skills compose it. The house rule is *no abstraction before its third caller exists*,
+> and STAT-06 was right that it was not that caller: a curve section differs in **behaviour**, not
+> just in data. What was actually being copied is the part that rots quietly — two Tailwind class
+> strings and an `h5`/`h3` pairing already written two ways elsewhere in the folder — which is the
+> `BaseSkillPanel` divergence `ConfigPanelShell` exists to end, one layer in. **Nothing about what
+> Races or Skills shows changed**; a `nested` group is Skills' focus pair keeping its sub-heading
+> under the same rule.
 
 ### D3 — Hiding a dial from the Constants and Curves tabs is a **display filter, not a data move**
 
@@ -213,6 +227,21 @@ Seeded over levels 1–30: `0, 100, 215, 347, 499, 674, …, 1679 (10), 4050 (15
 Monotonic, integer, and `0` at level 1 without needing an override — which matters, because the
 lookup is `reverse` and `outOfRange` is `extrapolate`.
 
+> **TICKET-RES-06 shipped exactly that table**, generated through the formula engine rather than
+> written out, and every spot value above is asserted in `freshConfiguration.test.ts`. Two things
+> the decision did not predict:
+>
+> - **The corpus took the default too.** `docs/imports/curves.json` carried the one-row placeholder
+>   because *neither workbook has an XP table*, which is still true — but `ducklets.json` is a
+>   ruleset somebody **plays**, and a corpus where nobody can level while a blank new ruleset prices
+>   thirty levels is a corpus that is worse than empty. So the fragment carries the app's own seed,
+>   labelled in its `notes` as the app's default rather than the sheet's, and `sheetImport.test.ts`
+>   asserts the corpus table *equals* `createFreshConfiguration`'s so the build script's second copy
+>   of the arithmetic cannot drift.
+> - **The seed never reaches an existing ruleset.** Seeding applies to documents being created, and
+>   TICKET-CORE-02's backfill only adds a *missing* curve — `coreDialBackfill.test.ts` now says so
+>   for this dial by name, because it is the mistake this ticket was most likely to make.
+
 ### D7 — *Give level* writes experience, and everyone may press it on their own character (User)
 
 *"Give the DM (or player) a 'give level' button that gives xp based on the curve."*
@@ -251,11 +280,34 @@ able to say which of them did it (the `dm-` prefix exists for exactly that).
 experience and nothing else — it grants no access to anybody else's sheet, and every other `dm-`
 action stays the DM's.
 
-**The milestone's one remaining open assumption** is **D2's new `/config/progression` section**
-(TICKET-RES-06):
-`points_per_level` funds stat *and* skill points from one shared budget (TICKET-RES-05) and
-`xp_thresholds` is what level derives from, so neither belongs to Stats or Skills alone and there is
-no existing panel that owns them.
+### D8 — A core dial's read modes are the **engine's**, and are shown rather than offered
+
+*Made by TICKET-RES-06, 2026-09-08, on the question TICKET-STAT-06 handed it.*
+
+STAT-06 left `CurveCard`'s three selects — `interpolation`, `outOfRange`, `lookupDirection` — off
+`CoreCurveSection` as outside its criteria, and named `xp_thresholds` as the dial the gap bites.
+**The decision is not to add them**, and it is a decision rather than a deferral.
+
+`xp_thresholds` is the case that settles it. Its `lookupDirection: 'reverse'` is what makes *which
+level has this XP* answerable at all, and its `outOfRange: 'extrapolate'` is what lets a character
+past the last seeded row keep levelling. A select offering `forward` or `error` would be a control
+with two outcomes: the working one, and a ruleset whose every level silently stops deriving. Nothing
+protects those fields the way TICKET-CORE-02 protects a dial's *name* and `point_buy`'s *columns* —
+and inventing that protection (which dial admits which mode, refused where, worded how) is a decision
+of its own rather than a field on a panel.
+
+What the ticket did instead is make the contract **visible**: the section states the three modes in
+one sentence built by
+[`curveEditing.ts`](../../src/client/components/config/curves/curveEditing.ts)'s
+`readModeSentence`, read off the curve itself, so both dials say it and neither host spells it. A
+setting a User cannot change is still one they should be able to see. Requirement 23.8b goes on
+recording what stays import-only — the display name, the description, and now these three.
+
+**The milestone's one open assumption is closed.** It was **D2's new `/config/progression` section**
+(TICKET-RES-06): `points_per_level` funds stat *and* skill points from one shared budget
+(TICKET-RES-05) and `xp_thresholds` is what level derives from, so neither belongs to Stats or Skills
+alone and no existing panel owned them. RES-06 built the section, and it is the milestone's only new
+navigation entry.
 
 ## Build order
 
@@ -270,9 +322,9 @@ once rather than built DM-only and then widened.
 - [x] [TICKET-RACE-06](./tickets/TICKET-RACE-06-races-state-their-own-rules.md) — Races state their own rules (D2; Req 8.1, **11.2**, 21.4, 21.5, 21.7) — needs CORE-01 and CORE-02; independent of the three below, and the one panel whose dial already has a numbered requirement behind it
 - [x] [TICKET-SKL-06](./tickets/TICKET-SKL-06-skills-state-their-own-dials.md) — Skills state their own dials (D2, D4; Req 21.4, 21.5, 21.7; Concepts 02, 05) — needs CORE-01 and CORE-02; carries the one exemption, so it is the ticket to read before assuming every dial is seeded
 - [x] [TICKET-STAT-06](./tickets/TICKET-STAT-06-stats-state-what-a-point-buys.md) — Stats state what a point buys (D2; Req 21.4, 21.5, 21.7; Concepts 03, 06) — needs CORE-01 and CORE-02; the first of the two embedded grids, so it sets the idiom TICKET-RES-06 follows
-- [ ] [TICKET-RES-06](./tickets/TICKET-RES-06-progression-and-a-real-xp-curve.md) — Progression, and an XP curve that ships a real default (D2, D6; Req 19.4, 21.4, 21.5, 21.7; Concept 06 open question #8) — needs CORE-01, CORE-02 and STAT-06's grid idiom; the only ticket here that mints a navigation entry, and the one carrying the User's XP shape
+- [x] [TICKET-RES-06](./tickets/TICKET-RES-06-progression-and-a-real-xp-curve.md) — Progression, and an XP curve that ships a real default (D2, D6; Req 19.4, 21.4, 21.5, 21.7; Concept 06 open question #8) — needs CORE-01, CORE-02 and STAT-06's grid idiom; the only ticket here that mints a navigation entry, and the one carrying the User's XP shape
 - [ ] [TICKET-PLY-02](./tickets/TICKET-PLY-02-a-player-levels-themselves.md) — A Player levels their own character (D7; **v3 Req 42.1 amended**, 42.2, 42.6; v3 Req 44.4, 45.1) — needs TICKET-RES-06; server-side only and no UI, so it lands before the button rather than inside it: a new player action, its route, its Event, and the requirement amendment that permits it
-- [ ] [TICKET-DM-06](./tickets/TICKET-DM-06-give-a-level-in-one-click.md) — Give a level in one click (D7; v3 Req 42.2, 42.7, 49.1; v3 D9) — **last**, needs TICKET-RES-06 and TICKET-PLY-02: the button reads `xp_thresholds`, and against today's one-row seed it can price no level but 1. Built **once**, for the DM and for the Player, signed in and signed out — which is why PLY-02 goes first, so no criterion here is written and then reversed
+- [ ] [TICKET-DM-06](./tickets/TICKET-DM-06-give-a-level-in-one-click.md) — Give a level in one click (D7; v3 Req 42.2, 42.7, 49.1; v3 D9) — **last**, needs TICKET-RES-06 and TICKET-PLY-02: the button reads `xp_thresholds`, which until RES-06 landed was a one-row seed that could price no level but 1 — it now prices thirty and extrapolates past them, which is what makes the button worth having. Built **once**, for the DM and for the Player, signed in and signed out — which is why PLY-02 goes first, so no criterion here is written and then reversed
 
 ## Prefixes
 
