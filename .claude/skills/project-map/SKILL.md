@@ -837,6 +837,9 @@ each later ticket adds.
   ones. **Two refusals are conditional rather than table-driven** (TICKET-AUTH-02), both failing
   closed: half an OAuth credential pair names the missing half, and a configured provider with no
   `AUTH_ALLOWED_HOSTS` refuses to start.
+- `http/jacket.ts` (TICKET-POL-06) — a copy of jacket's fetch-handler snippet (its README is the
+  source), wrapped around the API in `apiRouter.ts`. `JACKET_URL` switches it on, and `entry.ts`
+  hands the same address to the render, where `__root.tsx` draws jacket's `s.js` tag.
 - `http/AppError.ts` — the one error a handler throws on purpose: status + `ERROR_CODE` + a
   sentence. `notFound()` is deliberately the answer to both "missing" and "not yours" (v3 Req 32.5).
 - `http/pipeline.ts` — `defineHandler`. A handler **returns data and throws refusals**; it never

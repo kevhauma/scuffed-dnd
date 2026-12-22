@@ -14,7 +14,7 @@
 import { describe, expect, it } from 'vitest';
 import { AUTH_PREFIX } from '../auth/paths';
 import { withTestDatabase } from '../testing/database';
-import { API_PREFIX, handleApiRequest, PATTERN_ROUTES, ROUTES } from './apiRouter';
+import { API_PREFIX, handleApiRequest, PATTERN_ROUTES, ROUTES, reportedRoute } from './apiRouter';
 import { ERROR_CODE } from './appError';
 
 /**
@@ -275,5 +275,24 @@ describe('handleApiRequest', () => {
     }
 
     expect(seen).toStrictEqual([undefined]);
+  });
+});
+
+describe('reportedRoute (TICKET-POL-06)', () => {
+  it('reports the template, never a code, id or token from the path', () => {
+    expect(reportedRoute('/api/invites/Ab3dE6gH9k')).toBe('/api/invites/:code');
+    expect(reportedRoute('/api/rulesets/7f0c1d2e-0000-4000-8000-000000000000')).toBe(
+      '/api/rulesets/:id'
+    );
+    expect(reportedRoute(`${AUTH_PREFIX}/reset-password/secret-token`)).toBe(`${AUTH_PREFIX}/*`);
+    expect(reportedRoute('/api/nothing/here')).toBe(`${API_PREFIX}(unknown)`);
+  });
+
+  it('keeps a literal path as it is', () => {
+    const literal = Object.keys(ROUTES)
+      .map((key) => key.split(' ')[1] ?? '')
+      .find((path) => !path.startsWith(AUTH_PREFIX));
+    expect(literal).toBeDefined();
+    expect(reportedRoute(literal ?? '')).toBe(literal);
   });
 });

@@ -151,6 +151,18 @@ export const ENV_VARIABLES = {
     required: false,
     description: 'The secret paired with DISCORD_CLIENT_ID. Server-only, like the Google one.',
   },
+  JACKET_URL: {
+    required: false,
+    description:
+      "The owner's usage tracker, jacket (TICKET-POL-06). Set: every page loads its `s.js` and " +
+      'each `/api` call is reported to it. Unset — dev, a fresh checkout — nothing is sent and no ' +
+      'timer starts.',
+  },
+  JACKET_TOKEN: {
+    required: false,
+    description:
+      "This site's token from jacket's `sites.json`, sent with the `/api` reports. Server-only.",
+  },
 } as const satisfies Record<string, EnvVariable>;
 
 /** The builds the server distinguishes */
@@ -424,6 +436,22 @@ export function readEnv(source: Record<string, string | undefined> = process.env
       AUTH_DEFAULTS.SIGNIN_WINDOW_SECONDS
     ),
   };
+}
+
+/**
+ * jacket's two settings (TICKET-POL-06), read apart from {@link serverEnv}
+ *
+ * `http/jacket.ts` reads them as it loads, and {@link readEnv} would refuse there over a missing
+ * *required* variable — the backup command, which starts nothing, imports that module too.
+ *
+ * @param source Where to read from; defaults to the real one
+ * @returns The tracker's address and this site's token, each `undefined` when unset
+ */
+export function jacketEnv(source: Record<string, string | undefined> = process.env): {
+  url: string | undefined;
+  token: string | undefined;
+} {
+  return { url: value(source, 'JACKET_URL'), token: value(source, 'JACKET_TOKEN') };
 }
 
 /** Read once, then reused — the environment does not change under a running process */

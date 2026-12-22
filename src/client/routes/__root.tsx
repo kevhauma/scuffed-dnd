@@ -20,6 +20,7 @@ import {
   useRouterState,
 } from '@tanstack/react-router';
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools';
+import { getGlobalStartContext } from '@tanstack/react-start';
 
 import { AppShell } from '../components/shared/AppShell';
 import { IncompatibleDataNotice } from '../components/shared/IncompatibleDataNotice';
@@ -32,7 +33,17 @@ import { useAppHydration } from '../components/shared/useAppHydration';
 import appCss from '../styles.css?url';
 
 export const Route = createRootRoute({
-  head: () => ({
+  // jacket's address, from the request context the server entry hands the render (TICKET-POL-06).
+  // Only the server's answer matters: the tag is in its HTML, and once hydrated TanStack drops head
+  // scripts from the DOM anyway, so the browser's `undefined` on a later navigation changes nothing.
+  loader: () => {
+    // Untyped (`never`) unless a `Register` declares a request context; naming it here is smaller
+    const requestContext = getGlobalStartContext() as { jacketUrl?: string } | undefined;
+    return { jacketUrl: requestContext?.jacketUrl };
+  },
+  head: ({ loaderData }) => ({
+    // Page views for jacket — only where JACKET_URL is set, i.e. production
+    scripts: loaderData?.jacketUrl ? [{ src: `${loaderData.jacketUrl}/s.js`, defer: true }] : [],
     meta: [
       {
         charSet: 'utf-8',

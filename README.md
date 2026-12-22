@@ -168,7 +168,7 @@ yarn start
 `yarn start` is `node --env-file-if-exists=.env scripts/serve.mjs`. That one process serves the
 client bundle, the API **and** the live WebSocket on the same port — there is no static host to run
 beside it, no second port and no second thing to keep alive. Nothing in the bundle or in the
-variables below names an origin: the browser addresses the API by relative path and the socket from
+variables below names this app's origin (`JACKET_URL` names the usage tracker's, not this app's): the browser addresses the API by relative path and the socket from
 `window.location`, so changing `PORT` moves all three together.
 
 Variables can come from a `.env` beside the app or from the environment your supervisor sets —
@@ -203,9 +203,11 @@ Every variable the server reads, and nothing else. `src/server/env.test.ts` fail
 | `GOOGLE_CLIENT_SECRET` | Optional | — | The secret paired with it. Server-only. |
 | `DISCORD_CLIENT_ID` | Optional | — | OAuth client id from the Discord developer portal, on the same terms. |
 | `DISCORD_CLIENT_SECRET` | Optional | — | The secret paired with it. Server-only. |
+| `JACKET_URL` | Optional | unset | The base address of the owner's usage tracker, jacket, with its scheme. Set: pages load its `s.js` and `/api` calls are reported to it. Unset: nothing is sent. |
+| `JACKET_TOKEN` | Optional | unset | This site's token from jacket's `sites.json`, for the `/api` reports. Server-only. |
 
-Both OAuth providers are **independently optional** and are the only external integrations there
-are: with neither set, email and password is the whole of sign-in and nothing else changes. Half a
+Both OAuth providers are **independently optional** and are the only external integrations for
+sign-in (jacket, above, only receives usage): with neither set, email and password is the whole of sign-in and nothing else changes. Half a
 pair is a start-up failure naming the missing half, rather than a silently absent button. A missing
 **required** variable names *all* of them at once, so filling in a `.env` is one round trip.
 

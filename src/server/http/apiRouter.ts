@@ -92,6 +92,7 @@ import {
 } from '../routes/sessions';
 import { uploadPrompt } from '../routes/uploadPrompt';
 import { methodNotAllowed, notFound } from './appError';
+import { withJacket } from './jacket';
 import { defineHandler } from './pipeline';
 
 /** Everything under here is the API; everything else is the app */
@@ -310,6 +311,29 @@ function lookupMethod(method: string): string {
 }
 
 /**
+ * The route an API call is reported to jacket as: the table's template, never the path itself
+ *
+ * A path can carry an invite code or a Better Auth token, which must not leave the app, so the
+ * auth subtree is one name and a path no table answers is another (TICKET-POL-06).
+ *
+ * @param pathname The path that arrived, already known to be under {@link API_PREFIX}
+ * @returns The literal path, the matching pattern, or a fixed name
+ */
+export function reportedRoute(pathname: string): string {
+  if (pathname === AUTH_PREFIX || pathname.startsWith(`${AUTH_PREFIX}/`)) return `${AUTH_PREFIX}/*`;
+  if (KNOWN_PATHS.has(pathname)) return pathname;
+  return (
+    KNOWN_PATTERNS.find((pattern) => matchesPattern(pattern, pathname)) ?? `${API_PREFIX}(unknown)`
+  );
+}
+
+/**
+ * Every API call, reported to jacket when `JACKET_URL` is set and returned as is when it is not
+ * (TICKET-POL-06). Page renders never reach it, so they are never counted as API calls.
+ */
+const reportedApiRequest = withJacket(answerApiRequest, reportedRoute);
+
+/**
  * Answer an API request, or decline to
  *
  * @param request The incoming request
@@ -317,7 +341,17 @@ function lookupMethod(method: string): string {
  */
 export async function handleApiRequest(request: Request): Promise<Response | null> {
   const { pathname } = new URL(request.url);
-  if (!pathname.startsWith(API_PREFIX)) return null;
+  return pathname.startsWith(API_PREFIX) ? reportedApiRequest(request) : null;
+}
+
+/**
+ * Answer a request already known to be under {@link API_PREFIX}
+ *
+ * @param request The incoming request
+ * @returns The response
+ */
+async function answerApiRequest(request: Request): Promise<Response> {
+  const { pathname } = new URL(request.url);
 
   // Better Auth owns a whole subtree rather than a list of paths, and its handler already produces
   // a finished `Response` with `Set-Cookie` on it (TICKET-AUTH-01). It is matched before the table

@@ -28,7 +28,7 @@ import type { RequestHandler } from '@tanstack/react-start/server';
 import { createStartHandler, defaultStreamHandler } from '@tanstack/react-start/server';
 import { backupDatabase } from './db/backup';
 import { runMigrations } from './db/migrate';
-import { serverEnv } from './env';
+import { jacketEnv, serverEnv } from './env';
 import { handleApiRequest } from './http/apiRouter';
 import { type RunningServer, startServer, stopOnSignals } from './serve';
 
@@ -102,9 +102,15 @@ export interface ServerEntry {
   fetch: RequestHandler<Register>;
 }
 
+/** Where the page-view tag points (TICKET-POL-06); `undefined` renders no tag */
+const { url: jacketUrl } = jacketEnv();
+
 const entry: ServerEntry = {
-  async fetch(...args) {
-    return (await handleApiRequest(args[0])) ?? renderApp(...args);
+  async fetch(request, options) {
+    // The render is handed jacket's address as request context, which `__root.tsx` reads: the
+    // client root cannot import `env.ts`, and the tag has to be in the server's HTML
+    const context = { ...options?.context, jacketUrl };
+    return (await handleApiRequest(request)) ?? renderApp(request, { ...options, context });
   },
 };
 
